@@ -22,6 +22,7 @@ var skill_gem_panel: SkillGemPanel
 var character_sheet: CharacterSheet
 var info_box: ItemInfoBox
 var pause_menu: PauseMenu
+var death_screen: DeathScreen
 
 
 func setup(player_: BaseCharacter) -> void:
@@ -41,6 +42,18 @@ func setup(player_: BaseCharacter) -> void:
 	add_child(info_box)
 
 	set_mode(Mode.NONE)
+	player.died.connect(_on_player_died)
+
+
+func _on_player_died() -> void:
+	set_mode(Mode.NONE)
+	if pause_menu != null:
+		pause_menu.queue_free()
+		pause_menu = null
+	death_screen = DeathScreen.new()
+	death_screen.level_reached = player.level
+	add_child(death_screen)
+	get_tree().paused = true
 
 
 func _add_panel(panel: UIPanel, title: String, left_side: bool) -> UIPanel:
@@ -91,8 +104,8 @@ func open_pause_menu() -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
-	if pause_menu != null:
-		return  # the pause menu handles its own keys
+	if pause_menu != null or death_screen != null:
+		return  # those menus handle their own keys
 	if event.is_action_pressed("pause"):
 		if mode != Mode.NONE:
 			set_mode(Mode.NONE)

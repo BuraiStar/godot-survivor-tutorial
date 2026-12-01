@@ -1,5 +1,5 @@
 extends Node2D
-## The game world: spawns the player and the UI.
+## The game world: spawns the player, the enemy spawner and the UI.
 
 enum PlayerClass { WITCH, RANGER, BARBARIAN }
 
@@ -20,6 +20,10 @@ func _ready() -> void:
 	# Test items until there is loot.
 	for item in StarterItems.create_test_items():
 		player.inventory.add_item(item)
+
+	var spawner := EnemySpawner.new()
+	spawner.name = "EnemySpawner"
+	add_child(spawner)
 
 	var ui := GameUI.new()
 	add_child(ui)

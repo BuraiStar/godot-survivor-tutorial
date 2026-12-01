@@ -16,7 +16,9 @@ Drag items between the inventory, equipment slots and gem sockets.
 
 ## Code layout
 
-- `scripts/characters/` – `BaseCharacter` and the Witch, Ranger and Barbarian classes
+- `scripts/characters/` – `BaseCharacter`, the Witch, Ranger and Barbarian classes, and `Enemy`
+- `scripts/characters/enemies/` – Zombie and Skeleton
+- `scripts/enemy_spawner.gd` – spawns enemies around the player
 - `scripts/weapons/` – `Weapon`, projectiles and the starting weapons
 - `scripts/skills/` – weapons granted by skill gems
 - `scripts/items/` – items, gems, equipment, inventory, skill slots

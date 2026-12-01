@@ -1,0 +1,63 @@
+extends Node2D
+class_name EnemySpawner
+## Spawns enemies just outside the screen around the player, faster over time.
+
+## Seconds between spawns at the start.
+@export var start_interval: float = 2.0
+## Fastest it can get.
+@export var min_interval: float = 0.25
+## How much the interval shrinks per minute of play.
+@export var interval_drop_per_minute: float = 0.4
+## Stops spawning above this many enemies (performance).
+@export var max_enemies: int = 200
+## Distance from the player (screen is 640x360, so ~370 is just off-screen).
+@export var spawn_radius: float = 380.0
+
+## [enemy script, weight]. Higher weight = spawns more often.
+var spawn_table: Array = [
+	[Zombie, 7],
+	[Skeleton, 3],
+]
+
+var elapsed: float = 0.0
+var _time_to_next: float = 0.0
+
+
+func _physics_process(delta: float) -> void:
+	elapsed += delta
+	_time_to_next -= delta
+	if _time_to_next > 0.0:
+		return
+	_time_to_next = get_spawn_interval()
+
+	var player := get_tree().get_first_node_in_group("player") as BaseCharacter
+	if player == null or player.health <= 0.0:
+		return
+	if get_tree().get_nodes_in_group("enemy").size() >= max_enemies:
+		return
+	spawn(_pick_enemy(), player.global_position + Vector2.RIGHT.rotated(randf() * TAU) * spawn_radius)
+
+
+func get_spawn_interval() -> float:
+	return maxf(start_interval - elapsed / 60.0 * interval_drop_per_minute, min_interval)
+
+
+func spawn(enemy_script: Script, at: Vector2, type: Enemy.EnemyType = Enemy.EnemyType.NORMAL) -> Enemy:
+	var enemy: Enemy = enemy_script.new()
+	enemy.enemy_type = type
+	enemy.position = at
+	# Added to the spawner's parent (the world), not the spawner itself.
+	get_parent().add_child(enemy)
+	return enemy
+
+
+func _pick_enemy() -> Script:
+	var total := 0
+	for entry in spawn_table:
+		total += entry[1]
+	var roll := randi_range(1, total)
+	for entry in spawn_table:
+		roll -= entry[1]
+		if roll <= 0:
+			return entry[0]
+	return spawn_table[0][0]

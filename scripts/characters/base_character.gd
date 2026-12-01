@@ -52,7 +52,7 @@ const LEVELS_PER_SKILL_SLOT := 5
 @export_group("Progression")
 @export var level: int = 1
 @export var exp: float = 0.0
-@export var max_exp: float = 100.0
+@export var max_exp: float = 30.0
 
 # Current values. They start full in _ready().
 var health: float
@@ -298,7 +298,7 @@ func character_update(_delta: float) -> void:
 
 ## Damage goes to shield first, then energy shield, then health.
 func take_damage(amount: float) -> void:
-	if amount <= 0.0:
+	if amount <= 0.0 or health <= 0.0:
 		return
 
 	if shield > 0.0:
@@ -351,7 +351,11 @@ func add_shield(amount: float) -> void:
 
 func die() -> void:
 	died.emit()
-	queue_free()
+	if is_enemy_type:
+		queue_free()
+	else:
+		# Keep the player node (and its camera) around for the death screen.
+		hide()
 
 
 func gain_exp(amount: float) -> void:

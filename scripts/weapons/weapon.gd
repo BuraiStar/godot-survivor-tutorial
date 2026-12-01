@@ -114,7 +114,7 @@ func find_target() -> BaseCharacter:
 
 	for node in get_tree().get_nodes_in_group(target_group):
 		var other := node as BaseCharacter
-		if other == null:
+		if other == null or other.health <= 0.0:
 			continue
 		var distance_sq := wielder.global_position.distance_squared_to(other.global_position)
 		if distance_sq <= max_distance_sq and distance_sq < closest_distance_sq:
