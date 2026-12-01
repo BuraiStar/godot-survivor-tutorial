@@ -12,7 +12,7 @@ class_name ProjectileWeapon
 func attack(target: BaseCharacter) -> void:
 	var wielder := get_wielder()
 	var base_direction := wielder.global_position.direction_to(target.global_position)
-	var count := maxi(projectile_count, 1)
+	var count := maxi(get_projectile_count(), 1)
 
 	for i in count:
 		# Spread evenly around the aim direction, e.g. 3 arrows -> -12°, 0°, +12°

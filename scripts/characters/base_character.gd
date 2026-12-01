@@ -10,6 +10,8 @@ signal shield_changed(current_shield: float)
 signal died
 signal leveled_up(new_level: int)
 signal skill_slots_changed(slot_count: int)
+## Something in the inventory, equipment or skill gems changed (for the UI).
+signal gear_changed
 
 const BASE_SKILL_SLOTS := 2
 const MAX_SKILL_SLOTS := 4
@@ -17,6 +19,10 @@ const LEVELS_PER_SKILL_SLOT := 5
 
 @export var character_name: String = "Character"
 @export var is_enemy_type: bool = false
+## Pixels per second.
+@export var move_speed: float = 100.0
+## Optional: flipped to face the direction the character moves.
+@export var sprite: Sprite2D
 
 @export_group("Stats")
 @export var max_health: float = 100.0
@@ -59,9 +65,8 @@ var shield: float = 0.0
 var equipment := Equipment.new()
 ## Players only (null for enemies).
 var inventory: Inventory
-## Players only. One entry per unlocked skill slot; null = empty.
-## Skills don't exist yet, so this is untyped for now.
-var skill_slots: Array = []
+## Players only. One entry per unlocked skill slot.
+var skill_slots: Array[SkillSlot] = []
 
 var _weapon_nodes := {}  # Equipment.Slot -> Weapon spawned for that slot
 
@@ -76,6 +81,7 @@ func _ready() -> void:
 
 	if not is_enemy_type:
 		inventory = Inventory.new()
+		inventory.changed.connect(func(): gear_changed.emit())
 		_update_skill_slots()
 
 	# Give the class its starting weapon, unless the scene already has one.
@@ -105,7 +111,59 @@ func get_spell_block() -> float:
 	return spell_block + equipment.get_total("spell_block")
 
 
-# --- Equipment ---------------------------------------------------------------
+# --- Moving items (inventory, equipment, skill gems, support gems) -------------
+
+## The item at a location, or null.
+func get_item_at(location: ItemLocation) -> Item:
+	match location.kind:
+		ItemLocation.Kind.INVENTORY:
+			return inventory.get_item(location.index) if inventory != null else null
+		ItemLocation.Kind.EQUIPMENT:
+			return equipment.get_item(location.index)
+		ItemLocation.Kind.SKILL:
+			if location.index < skill_slots.size():
+				return skill_slots[location.index].skill_gem
+		ItemLocation.Kind.SUPPORT:
+			if location.index < skill_slots.size():
+				return skill_slots[location.index].support_gems[location.support_index]
+	return null
+
+
+## Whether the item may be put at the location (null = leaving it empty).
+func can_place_at(location: ItemLocation, item: Item) -> bool:
+	match location.kind:
+		ItemLocation.Kind.INVENTORY:
+			return inventory != null
+		ItemLocation.Kind.EQUIPMENT:
+			return item == null or Equipment.can_go_in_slot(item, location.index)
+		ItemLocation.Kind.SKILL:
+			return location.index < skill_slots.size() and (item == null or item is SkillGem)
+		ItemLocation.Kind.SUPPORT:
+			return location.index < skill_slots.size() and (item == null or item is SupportGem)
+	return false
+
+
+## Whether move_item(from, to) would work. The item at "to" (if any) swaps
+## into "from", so it must be allowed there too.
+func can_move_item(from: ItemLocation, to: ItemLocation) -> bool:
+	if from.equals(to):
+		return false
+	var moving := get_item_at(from)
+	if moving == null:
+		return false
+	return can_place_at(to, moving) and can_place_at(from, get_item_at(to))
+
+
+## Moves the item at "from" to "to", swapping with whatever is there.
+func move_item(from: ItemLocation, to: ItemLocation) -> bool:
+	if not can_move_item(from, to):
+		return false
+	var moving := get_item_at(from)
+	var replaced := get_item_at(to)
+	_set_item_at(from, replaced)
+	_set_item_at(to, moving)
+	return true
+
 
 ## Equips an item that is not in the inventory (e.g. a starting item or a pickup).
 ## Whatever was in the slot goes to the inventory. Returns false if the item
@@ -124,37 +182,54 @@ func equip_item(item: Item, slot: Equipment.Slot) -> bool:
 
 ## Equips the item at an inventory index; the old item (if any) takes its place.
 func equip_from_inventory(index: int, slot: Equipment.Slot) -> bool:
-	if inventory == null:
-		return false
-	var item := inventory.get_item(index)
-	if not Equipment.can_go_in_slot(item, slot):
-		return false
-	var old := equipment.set_item(slot, item)
-	inventory.set_item(index, old)
-	return true
+	return move_item(ItemLocation.inventory(index), ItemLocation.equipment(slot))
 
 
-## Moves an equipped item into the inventory. Returns false if the slot is
-## empty or the inventory is full.
+## Moves an equipped item into the first free inventory cell.
 func unequip_to_inventory(slot: Equipment.Slot) -> bool:
-	if inventory == null or inventory.is_full() or equipment.get_item(slot) == null:
+	if inventory == null or inventory.is_full():
 		return false
-	inventory.add_item(equipment.set_item(slot, null))
-	return true
+	return move_item(ItemLocation.equipment(slot), ItemLocation.inventory(inventory.find_empty_slot()))
+
+
+func _set_item_at(location: ItemLocation, item: Item) -> void:
+	match location.kind:
+		ItemLocation.Kind.INVENTORY:
+			inventory.set_item(location.index, item)
+		ItemLocation.Kind.EQUIPMENT:
+			equipment.set_item(location.index, item)
+		ItemLocation.Kind.SKILL:
+			skill_slots[location.index].skill_gem = item
+			_refresh_skill(location.index)
+		ItemLocation.Kind.SUPPORT:
+			skill_slots[location.index].support_gems[location.support_index] = item
+			_refresh_skill(location.index)
 
 
 func _on_item_equipped(slot: Equipment.Slot, item: Item) -> void:
 	if item.weapon_script != null:
-		var weapon: Weapon = item.weapon_script.new()
-		weapon.name = item.item_name.to_pascal_case()
+		var weapon := _spawn_weapon(item)
 		_weapon_nodes[slot] = weapon
-		add_child(weapon)
+	gear_changed.emit()
 
 
 func _on_item_unequipped(slot: Equipment.Slot, _item: Item) -> void:
 	if _weapon_nodes.has(slot):
-		_weapon_nodes[slot].queue_free()
+		_remove_weapon(_weapon_nodes[slot])
 		_weapon_nodes.erase(slot)
+	gear_changed.emit()
+
+
+func _spawn_weapon(item: Item) -> Weapon:
+	var weapon: Weapon = item.weapon_script.new()
+	weapon.name = item.item_name.to_pascal_case()
+	add_child(weapon)
+	return weapon
+
+
+func _remove_weapon(weapon: Weapon) -> void:
+	remove_child(weapon)  # removed right away, so it can't attack again this frame
+	weapon.queue_free()
 
 
 # --- Skill slots ---------------------------------------------------------------
@@ -166,9 +241,25 @@ func get_skill_slot_count() -> int:
 
 func _update_skill_slots() -> void:
 	var count := get_skill_slot_count()
-	if skill_slots.size() != count:
-		skill_slots.resize(count)  # keeps existing skills, new slots are null
+	if skill_slots.size() < count:
+		while skill_slots.size() < count:
+			skill_slots.append(SkillSlot.new())
 		skill_slots_changed.emit(count)
+
+
+## Makes the skill's Weapon node match the gems in its slot.
+func _refresh_skill(index: int) -> void:
+	var slot: SkillSlot = skill_slots[index]
+	if slot.weapon_node != null and (slot.skill_gem == null \
+			or slot.weapon_node.get_meta("gem") != slot.skill_gem):
+		_remove_weapon(slot.weapon_node)
+		slot.weapon_node = null
+	if slot.skill_gem != null and slot.weapon_node == null:
+		slot.weapon_node = _spawn_weapon(slot.skill_gem)
+		slot.weapon_node.set_meta("gem", slot.skill_gem)
+	if slot.weapon_node != null:
+		slot.weapon_node.support_gems = slot.get_active_supports()
+	gear_changed.emit()
 
 
 ## Main loop, runs every physics frame (60 times a second by default).
@@ -178,6 +269,12 @@ func _physics_process(delta: float) -> void:
 		return
 	if mana < max_mana and mana_regen > 0.0:
 		restore_mana(mana_regen * delta)
+
+	velocity = get_move_direction() * move_speed
+	move_and_slide()
+	if sprite != null and absf(velocity.x) > 0.1:
+		sprite.flip_h = velocity.x < 0.0
+
 	character_update(delta)
 	# The character drives its weapons, so if it is stunned/dead later on,
 	# skipping this loop stops all of its attacks at once.
@@ -186,7 +283,15 @@ func _physics_process(delta: float) -> void:
 			child.tick(delta)
 
 
-## Override in subclasses for per-frame logic (movement, AI, regen, ...).
+## Which way to move this frame (length 0 to 1). Players use WASD;
+## enemies stand still until they get their own AI (override this).
+func get_move_direction() -> Vector2:
+	if is_enemy_type:
+		return Vector2.ZERO
+	return Input.get_vector("move_left", "move_right", "move_up", "move_down")
+
+
+## Override in subclasses for extra per-frame logic (AI, regen, ...).
 func character_update(_delta: float) -> void:
 	pass
 

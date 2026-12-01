@@ -1,0 +1,16 @@
+extends ProjectileWeapon
+class_name MagicBolt
+## Skill gem: a slow magic bolt.
+
+
+func _init() -> void:
+	weapon_name = "Magic Bolt"
+	attack_type = AttackType.SPELL
+	min_damage = 8.0
+	max_damage = 14.0
+	attack_range = 200.0
+	attack_size = 1.5
+	attacks_per_second = 1.0
+	mana_cost = 5.0
+	projectile_speed = 260.0
+	projectile_color = Color(0.4, 0.8, 1.0)

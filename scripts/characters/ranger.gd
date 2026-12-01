@@ -8,6 +8,7 @@ func _init() -> void:
 	max_health = 90.0
 	max_energy_shield = 0.0
 	max_mana = 60.0
+	move_speed = 110.0
 	strength = 10
 	intelligence = 8
 	dexterity = 20

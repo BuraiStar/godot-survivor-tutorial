@@ -24,6 +24,9 @@ enum AttackType { MELEE, RANGED, AOE, SPELL }
 ## Projectiles fired per attack (bows, spells). Melee weapons ignore it.
 @export var projectile_count: int = 1
 
+## Support gems linked to this weapon (only for skills from skill gems).
+var support_gems: Array[SupportGem] = []
+
 var _cooldown_left: float = 0.0
 
 
@@ -43,19 +46,21 @@ func tick(delta: float) -> void:
 		_cooldown_left = 0.0
 		return
 
-	if mana_cost > 0.0 and not get_wielder().spend_mana(mana_cost):
+	var cost := get_mana_cost()
+	if cost > 0.0 and not get_wielder().spend_mana(cost):
 		_cooldown_left = 0.0
 		return
 
 	attack(target)
 	# += (not =) keeps leftover time, so the attack rate stays accurate.
-	_cooldown_left = maxf(_cooldown_left + 1.0 / attacks_per_second, 0.0)
+	_cooldown_left = maxf(_cooldown_left + 1.0 / get_attacks_per_second(), 0.0)
 
 
-# Final values = weapon's base value * wielder's multiplier.
+# Final values = weapon's base value * wielder's multiplier * support gems.
 ## Rolls a new random value every call, so call it once per hit.
 func get_damage() -> float:
-	return randf_range(min_damage, max_damage) * get_wielder().damage_multiplier
+	return randf_range(min_damage, max_damage) * get_wielder().damage_multiplier \
+		* _support_product("damage_multiplier")
 
 
 func get_attack_range() -> float:
@@ -63,7 +68,36 @@ func get_attack_range() -> float:
 
 
 func get_attack_size() -> float:
-	return attack_size * get_wielder().attack_size_multiplier
+	return attack_size * get_wielder().attack_size_multiplier \
+		* _support_product("attack_size_multiplier")
+
+
+## Final (min, max) damage after all multipliers, for showing in the UI.
+func get_damage_range() -> Vector2:
+	var multiplier := get_wielder().damage_multiplier * _support_product("damage_multiplier")
+	return Vector2(min_damage, max_damage) * multiplier
+
+
+func get_attacks_per_second() -> float:
+	return attacks_per_second * _support_product("attack_speed_multiplier")
+
+
+func get_mana_cost() -> float:
+	return mana_cost * _support_product("mana_cost_multiplier")
+
+
+func get_projectile_count() -> int:
+	var count := projectile_count
+	for gem in support_gems:
+		count += gem.added_projectiles
+	return count
+
+
+func _support_product(property: StringName) -> float:
+	var result := 1.0
+	for gem in support_gems:
+		result *= gem.get(property)
+	return result
 
 
 ## Nearest opponent inside this weapon's range, or null.
