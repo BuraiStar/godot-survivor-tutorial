@@ -3,7 +3,6 @@ extends Control
 ## The buttons are stacked in a column 30% of the screen wide.
 
 const GAME_TITLE := "Exile Onslaught"
-const GAME_SCENE := "res://scenes/game.tscn"
 ## Share of the screen width used by the button column.
 const COLUMN_WIDTH := 0.3
 
@@ -36,7 +35,7 @@ func _ready() -> void:
 	spacer.custom_minimum_size.y = 12
 	column.add_child(spacer)
 
-	_add_button(column, "Play", func(): get_tree().change_scene_to_file(GAME_SCENE))
+	_add_button(column, "Play", func(): SceneTransition.change_scene(RunState.HERO_SELECT_SCENE))
 	_add_button(column, "Powerup", func(): add_child(PowerupMenu.new()))
 	_add_button(column, "Options", func(): add_child(OptionsMenu.new()))
 	_add_button(column, "Exit", func(): get_tree().quit())

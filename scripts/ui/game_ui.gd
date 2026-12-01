@@ -22,7 +22,9 @@ var skill_gem_panel: SkillGemPanel
 var character_sheet: CharacterSheet
 var info_box: ItemInfoBox
 var pause_menu: PauseMenu
-var death_screen: DeathScreen
+var end_screen: RunEndScreen
+var objective_label: Label
+var banner_label: Label
 
 
 func setup(player_: BaseCharacter) -> void:
@@ -38,6 +40,10 @@ func setup(player_: BaseCharacter) -> void:
 	character_sheet = _add_panel(CharacterSheet.new(), "Character", true)
 	inventory_panel = _add_panel(InventoryPanel.new(), "Inventory", false)
 
+	objective_label = _make_centered_label(16, 10)
+	banner_label = _make_centered_label(24, 150)
+	banner_label.hide()
+
 	info_box = ItemInfoBox.new()  # added last so it's drawn on top
 	add_child(info_box)
 
@@ -46,14 +52,43 @@ func setup(player_: BaseCharacter) -> void:
 
 
 func _on_player_died() -> void:
+	show_end_screen(false)
+
+
+## "You Died" (victory = false) or "Victory!" screen.
+func show_end_screen(victory: bool) -> void:
 	set_mode(Mode.NONE)
 	if pause_menu != null:
 		pause_menu.queue_free()
 		pause_menu = null
-	death_screen = DeathScreen.new()
-	death_screen.level_reached = player.level
-	add_child(death_screen)
+	end_screen = RunEndScreen.new()
+	end_screen.victory = victory
+	end_screen.level_reached = player.level
+	add_child(end_screen)
 	get_tree().paused = true
+
+
+## Text at the top of the screen, e.g. "Survive 0:24". Empty hides it.
+func set_objective(text: String) -> void:
+	objective_label.text = text
+
+
+## Big text in the middle of the screen, e.g. "Room cleared!".
+func show_banner(text: String) -> void:
+	banner_label.text = text
+	banner_label.show()
+
+
+func _make_centered_label(font_size: int, y: float) -> Label:
+	var label := Label.new()
+	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	label.add_theme_font_size_override("font_size", font_size)
+	label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(label)
+	label.anchor_left = 0.0
+	label.anchor_right = 1.0
+	label.offset_top = y
+	return label
 
 
 func _add_panel(panel: UIPanel, title: String, left_side: bool) -> UIPanel:
@@ -83,6 +118,7 @@ func set_mode(new_mode: Mode) -> void:
 	character_sheet.visible = mode == Mode.CHARACTER
 	inventory_panel.visible = mode == Mode.INVENTORY or mode == Mode.SKILLS
 	hud.visible = mode == Mode.NONE
+	objective_label.visible = mode == Mode.NONE
 	if mode == Mode.CHARACTER:
 		character_sheet.refresh()  # health/mana change all the time
 	info_box.hide_box()
@@ -104,7 +140,7 @@ func open_pause_menu() -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
-	if pause_menu != null or death_screen != null:
+	if pause_menu != null or end_screen != null or SceneTransition.is_busy():
 		return  # those menus handle their own keys
 	if event.is_action_pressed("pause"):
 		if mode != Mode.NONE:

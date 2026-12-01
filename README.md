@@ -2,6 +2,13 @@
 
 A Vampire Survivors x Path of Exile style game, made with Godot 4.2.
 
+## How a run works
+
+Main menu → **Play** → pick a hero → floor map. Climb 10 floors from the
+start room to the boss. Monster rooms: survive 30s. Elite rooms: survive 45s
+against magic and rare enemies. Event rooms: something happens on the map.
+Boss: kill it to win. Your level, items and health carry over between rooms.
+
 ## Controls
 
 | Key | Action |
@@ -22,5 +29,8 @@ Drag items between the inventory, equipment slots and gem sockets.
 - `scripts/weapons/` – `Weapon`, projectiles and the starting weapons
 - `scripts/skills/` – weapons granted by skill gems
 - `scripts/items/` – items, gems, equipment, inventory, skill slots
-- `scripts/ui/` – HUD, panels and menus
-- `scenes/` – `main_menu.tscn` and `game.tscn`
+- `scripts/map/` – floor map rooms and the map generator (rules are at the top)
+- `scripts/autoload/` – `SceneTransition` (fades) and `RunState` (hero, map, progress)
+- `scripts/game.gd` – one room (objectives, room cleared, boss)
+- `scripts/ui/` – HUD, panels, menus, hero select and map screen
+- `scenes/` – `main_menu`, `hero_select`, `map` and `game`

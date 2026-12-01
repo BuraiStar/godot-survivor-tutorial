@@ -21,7 +21,11 @@ func build() -> void:
 	hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	content.add_child(hint)
 
-	character.skill_slots_changed.connect(func(_count): _build_rows())
+	character.skill_slots_changed.connect(_on_skill_slots_changed)
+	_build_rows()
+
+
+func _on_skill_slots_changed(_count: int) -> void:
 	_build_rows()
 
 

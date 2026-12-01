@@ -36,6 +36,6 @@ func _open_options() -> void:
 	options.closed.connect(_menu.show)
 
 
+## Ends the run (the hero is lost) and goes back to the main menu.
 func _exit_to_main_menu() -> void:
-	get_tree().paused = false
-	get_tree().change_scene_to_file(MAIN_MENU_SCENE)
+	SceneTransition.change_scene(MAIN_MENU_SCENE, RunState.end_run)

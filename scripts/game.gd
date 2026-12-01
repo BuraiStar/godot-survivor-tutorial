@@ -1,64 +1,93 @@
 extends Node2D
-## The game world: spawns the player, the enemy spawner and the UI.
+## One room of the run. What you have to do depends on the room type:
+##   Monster - survive MONSTER_TIME seconds
+##   Elite   - survive ELITE_TIME seconds; many magic and rare enemies
+##   Boss    - kill the boss
+## Then it's back to the map (or the victory screen after the boss).
 
-enum PlayerClass { WITCH, RANGER, BARBARIAN }
-
-## Which class to play (until there is a class select screen).
-@export var player_class: PlayerClass = PlayerClass.RANGER
-
-const PLAYER_TEXTURE := preload("res://assets/characters/player.png")
+const MONSTER_TIME := 30.0
+const ELITE_TIME := 45.0
 const GRID_SIZE := 32
 const GRID_EXTENT := 2048
 
 var player: BaseCharacter
+var room_type: MapNode.RoomType
+var spawner: EnemySpawner
+var ui: GameUI
+var boss: Enemy
+
+var _time_left := 0.0
+var _room_done := false
 
 
 func _ready() -> void:
-	player = _create_player()
+	if not RunState.is_running():
+		# Launched game.tscn directly from the editor: start a quick test run.
+		RunState.start_run(1)
+		RunState.enter_node(RunState.map[1][0])
+	room_type = RunState.current_node.type
+
+	player = RunState.player
+	player.position = Vector2.ZERO
+	player.velocity = Vector2.ZERO
 	add_child(player)
 
-	# Test items until there is loot.
-	for item in StarterItems.create_test_items():
-		player.inventory.add_item(item)
-
-	var spawner := EnemySpawner.new()
+	spawner = EnemySpawner.new()
 	spawner.name = "EnemySpawner"
+	spawner.health_multiplier = RunState.get_difficulty()
+	spawner.magic_chance = 0.03 * RunState.get_floor()
 	add_child(spawner)
 
-	var ui := GameUI.new()
+	ui = GameUI.new()
 	add_child(ui)
 	ui.setup(player)
 
+	match room_type:
+		MapNode.RoomType.ELITE:
+			_time_left = ELITE_TIME
+			spawner.magic_chance = 0.35
+			spawner.rare_chance = 0.15
+		MapNode.RoomType.BOSS:
+			boss = spawner.spawn(Zombie, Vector2(0, -200), Enemy.EnemyType.BOSS)
+			boss.character_name = "Zombie Lord"
+			boss.died.connect(_complete_room)
+		_:
+			_time_left = MONSTER_TIME
 
-func _create_player() -> BaseCharacter:
-	var character: BaseCharacter
-	match player_class:
-		PlayerClass.WITCH:
-			character = Witch.new()
-		PlayerClass.RANGER:
-			character = Ranger.new()
-		PlayerClass.BARBARIAN:
-			character = Barbarian.new()
-	character.name = "Player"
-	character.add_to_group("player")
-	character.collision_layer = 1 << 1  # "Player" layer
-	character.collision_mask = 1 << 0   # collides with "Terrain"
 
-	var sprite := Sprite2D.new()
-	sprite.texture = PLAYER_TEXTURE
-	character.add_child(sprite)
-	character.sprite = sprite
+func _physics_process(delta: float) -> void:
+	if _room_done or player.health <= 0.0:
+		return
+	if room_type == MapNode.RoomType.BOSS:
+		ui.set_objective("Defeat the %s" % boss.character_name if is_instance_valid(boss) else "")
+		return
+	_time_left -= delta
+	ui.set_objective("Survive %d" % ceili(maxf(_time_left, 0.0)))
+	if _time_left <= 0.0:
+		_complete_room()
 
-	var collision := CollisionShape2D.new()
-	var circle := CircleShape2D.new()
-	circle.radius = 5.0
-	collision.shape = circle
-	character.add_child(collision)
 
-	var camera := Camera2D.new()
-	camera.position_smoothing_enabled = true
-	character.add_child(camera)
-	return character
+func _complete_room() -> void:
+	if _room_done or player.health <= 0.0:
+		return
+	_room_done = true
+	spawner.queue_free()
+	for enemy in get_tree().get_nodes_in_group("enemy"):
+		enemy.queue_free()
+	for projectile in find_children("*", "Projectile", false, false):
+		projectile.queue_free()
+	ui.set_objective("")
+
+	if room_type == MapNode.RoomType.BOSS:
+		ui.show_banner("The %s is dead!" % boss.character_name)
+		await get_tree().create_timer(1.5).timeout
+		ui.show_end_screen(true)
+		return
+
+	ui.show_banner("Room cleared!")
+	await get_tree().create_timer(1.5).timeout
+	# Take the player out before this scene is freed, so it survives to the next room.
+	SceneTransition.change_scene(RunState.MAP_SCENE, func(): remove_child(player))
 
 
 ## Placeholder ground: a grid, so you can see yourself move.

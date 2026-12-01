@@ -24,6 +24,11 @@ config/icon="res://icon.png"
 config/macos_native_icon="res://icon.icns"
 config/windows_native_icon="res://icon.ico"
 
+[autoload]
+
+SceneTransition="*res://scripts/autoload/scene_transition.gd"
+RunState="*res://scripts/autoload/run_state.gd"
+
 [debug]
 
 gdscript/warnings/unused_parameter=0

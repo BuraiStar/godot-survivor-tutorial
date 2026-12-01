@@ -19,6 +19,12 @@ var spawn_table: Array = [
 	[Skeleton, 3],
 ]
 
+## Chance for each spawn to be magic / rare instead of normal.
+@export_range(0, 1) var magic_chance: float = 0.0
+@export_range(0, 1) var rare_chance: float = 0.0
+## Multiplies enemy health (goes up with the floor).
+@export var health_multiplier: float = 1.0
+
 var elapsed: float = 0.0
 var _time_to_next: float = 0.0
 
@@ -35,7 +41,7 @@ func _physics_process(delta: float) -> void:
 		return
 	if get_tree().get_nodes_in_group("enemy").size() >= max_enemies:
 		return
-	spawn(_pick_enemy(), player.global_position + Vector2.RIGHT.rotated(randf() * TAU) * spawn_radius)
+	spawn(_pick_enemy(), player.global_position + Vector2.RIGHT.rotated(randf() * TAU) * spawn_radius, _roll_type())
 
 
 func get_spawn_interval() -> float:
@@ -45,10 +51,20 @@ func get_spawn_interval() -> float:
 func spawn(enemy_script: Script, at: Vector2, type: Enemy.EnemyType = Enemy.EnemyType.NORMAL) -> Enemy:
 	var enemy: Enemy = enemy_script.new()
 	enemy.enemy_type = type
+	enemy.max_health *= health_multiplier
 	enemy.position = at
 	# Added to the spawner's parent (the world), not the spawner itself.
 	get_parent().add_child(enemy)
 	return enemy
+
+
+func _roll_type() -> Enemy.EnemyType:
+	var roll := randf()
+	if roll < rare_chance:
+		return Enemy.EnemyType.RARE
+	if roll < rare_chance + magic_chance:
+		return Enemy.EnemyType.MAGIC
+	return Enemy.EnemyType.NORMAL
 
 
 func _pick_enemy() -> Script:

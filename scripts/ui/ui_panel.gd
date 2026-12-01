@@ -27,7 +27,11 @@ func setup(character_: BaseCharacter, title: String) -> void:
 	build()
 	refresh()
 	character.gear_changed.connect(refresh)
-	character.leveled_up.connect(func(_level): refresh())
+	character.leveled_up.connect(_on_leveled_up)
+
+
+func _on_leveled_up(_level: int) -> void:
+	refresh()
 
 
 ## Override: create the panel's controls.

@@ -68,10 +68,23 @@ var inventory: Inventory
 ## Players only. One entry per unlocked skill slot.
 var skill_slots: Array[SkillSlot] = []
 
+var _initialized := false
 var _weapon_nodes := {}  # Equipment.Slot -> Weapon spawned for that slot
 
 
 func _ready() -> void:
+	initialize()
+
+
+## Sets health/mana to full, creates the inventory and gives the starting weapon.
+## Runs once, from _ready(); call it yourself to use a character before it is
+## added to the scene (e.g. the player is created on the hero select screen).
+## Note: _ready() only runs the first time a node enters the tree, so the
+## player keeps its health etc. when it moves from room to room.
+func initialize() -> void:
+	if _initialized:
+		return
+	_initialized = true
 	health = max_health
 	mana = max_mana
 	energy_shield = max_energy_shield
