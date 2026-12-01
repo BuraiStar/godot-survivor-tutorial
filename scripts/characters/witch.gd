@@ -14,5 +14,5 @@ func _init() -> void:
 	mana_regen = 5.0
 
 
-func create_starting_weapon() -> Weapon:
-	return TreeBranch.new()
+func create_starting_item() -> Item:
+	return Item.create_weapon("Tree Branch", TreeBranch)

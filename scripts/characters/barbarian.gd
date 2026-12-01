@@ -13,5 +13,5 @@ func _init() -> void:
 	dexterity = 10
 
 
-func create_starting_weapon() -> Weapon:
-	return PoorlyMadeAxe.new()
+func create_starting_item() -> Item:
+	return Item.create_weapon("Poorly Made Axe", PoorlyMadeAxe)

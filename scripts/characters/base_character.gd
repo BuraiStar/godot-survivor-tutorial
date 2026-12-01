@@ -9,6 +9,11 @@ signal energy_shield_changed(current_energy_shield: float, max_energy_shield: fl
 signal shield_changed(current_shield: float)
 signal died
 signal leveled_up(new_level: int)
+signal skill_slots_changed(slot_count: int)
+
+const BASE_SKILL_SLOTS := 2
+const MAX_SKILL_SLOTS := 4
+const LEVELS_PER_SKILL_SLOT := 5
 
 @export var character_name: String = "Character"
 @export var is_enemy_type: bool = false
@@ -22,6 +27,14 @@ signal leveled_up(new_level: int)
 @export var strength: int = 10
 @export var intelligence: int = 10
 @export var dexterity: int = 10
+
+@export_group("Defences")
+## Base values; equipped items add on top (see get_defence() etc.).
+## How they reduce damage is not decided yet, so take_damage() ignores them for now.
+@export var defence: float = 0.0
+@export var evasion: float = 0.0
+## Chance (in %) to block spell damage.
+@export var spell_block: float = 0.0
 
 @export_group("Multipliers")
 ## These scale every weapon the character holds. 1.0 = no change.
@@ -43,23 +56,119 @@ var energy_shield: float
 ## does not recharge; it is used up before energy shield and health.
 var shield: float = 0.0
 
+var equipment := Equipment.new()
+## Players only (null for enemies).
+var inventory: Inventory
+## Players only. One entry per unlocked skill slot; null = empty.
+## Skills don't exist yet, so this is untyped for now.
+var skill_slots: Array = []
+
+var _weapon_nodes := {}  # Equipment.Slot -> Weapon spawned for that slot
+
 
 func _ready() -> void:
 	health = max_health
 	mana = max_mana
 	energy_shield = max_energy_shield
 
+	equipment.item_equipped.connect(_on_item_equipped)
+	equipment.item_unequipped.connect(_on_item_unequipped)
+
+	if not is_enemy_type:
+		inventory = Inventory.new()
+		_update_skill_slots()
+
 	# Give the class its starting weapon, unless the scene already has one.
 	var has_weapon := get_children().any(func(child): return child is Weapon)
-	if not has_weapon:
-		var weapon := create_starting_weapon()
-		if weapon != null:
-			add_child(weapon)
+	if not has_weapon and equipment.get_item(Equipment.Slot.MAIN_HAND) == null:
+		var item := create_starting_item()
+		if item != null:
+			equip_item(item, Equipment.Slot.MAIN_HAND)
 
 
-## Override in subclasses to return the class's starting weapon.
-func create_starting_weapon() -> Weapon:
+## Override in subclasses to return the class's starting weapon item.
+func create_starting_item() -> Item:
 	return null
+
+
+# --- Defences (base + equipped items) ---------------------------------------
+
+func get_defence() -> float:
+	return defence + equipment.get_total("defence")
+
+
+func get_evasion() -> float:
+	return evasion + equipment.get_total("evasion")
+
+
+func get_spell_block() -> float:
+	return spell_block + equipment.get_total("spell_block")
+
+
+# --- Equipment ---------------------------------------------------------------
+
+## Equips an item that is not in the inventory (e.g. a starting item or a pickup).
+## Whatever was in the slot goes to the inventory. Returns false if the item
+## can't go in that slot, or the old item has nowhere to go.
+func equip_item(item: Item, slot: Equipment.Slot) -> bool:
+	if not Equipment.can_go_in_slot(item, slot):
+		return false
+	var old := equipment.get_item(slot)
+	if old != null and inventory != null and inventory.is_full():
+		return false
+	equipment.set_item(slot, item)
+	if old != null and inventory != null:
+		inventory.add_item(old)
+	return true
+
+
+## Equips the item at an inventory index; the old item (if any) takes its place.
+func equip_from_inventory(index: int, slot: Equipment.Slot) -> bool:
+	if inventory == null:
+		return false
+	var item := inventory.get_item(index)
+	if not Equipment.can_go_in_slot(item, slot):
+		return false
+	var old := equipment.set_item(slot, item)
+	inventory.set_item(index, old)
+	return true
+
+
+## Moves an equipped item into the inventory. Returns false if the slot is
+## empty or the inventory is full.
+func unequip_to_inventory(slot: Equipment.Slot) -> bool:
+	if inventory == null or inventory.is_full() or equipment.get_item(slot) == null:
+		return false
+	inventory.add_item(equipment.set_item(slot, null))
+	return true
+
+
+func _on_item_equipped(slot: Equipment.Slot, item: Item) -> void:
+	if item.weapon_script != null:
+		var weapon: Weapon = item.weapon_script.new()
+		weapon.name = item.item_name.to_pascal_case()
+		_weapon_nodes[slot] = weapon
+		add_child(weapon)
+
+
+func _on_item_unequipped(slot: Equipment.Slot, _item: Item) -> void:
+	if _weapon_nodes.has(slot):
+		_weapon_nodes[slot].queue_free()
+		_weapon_nodes.erase(slot)
+
+
+# --- Skill slots ---------------------------------------------------------------
+
+## 2 at level 1, +1 every 5 levels (level 5 -> 3, level 10 -> 4), max 4.
+func get_skill_slot_count() -> int:
+	return mini(BASE_SKILL_SLOTS + level / LEVELS_PER_SKILL_SLOT, MAX_SKILL_SLOTS)
+
+
+func _update_skill_slots() -> void:
+	var count := get_skill_slot_count()
+	if skill_slots.size() != count:
+		skill_slots.resize(count)  # keeps existing skills, new slots are null
+		skill_slots_changed.emit(count)
 
 
 ## Main loop, runs every physics frame (60 times a second by default).
@@ -151,5 +260,7 @@ func gain_exp(amount: float) -> void:
 func level_up() -> void:
 	level += 1
 	max_exp *= 1.2
+	if not is_enemy_type:
+		_update_skill_slots()
 	leveled_up.emit(level)
 
