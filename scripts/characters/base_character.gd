@@ -10,21 +10,23 @@ signal shield_changed(current_shield: float)
 signal died
 signal leveled_up(new_level: int)
 
-enum AttackType { MELEE, RANGED, AOE, SPELL }
-
 @export var character_name: String = "Character"
 @export var is_enemy_type: bool = false
-@export var attack_type: AttackType = AttackType.MELEE
 
 @export_group("Stats")
 @export var max_health: float = 100.0
 @export var max_mana: float = 50.0
 @export var max_energy_shield: float = 0.0
-@export var damage: float = 10.0
 @export var strength: int = 10
 @export var intelligence: int = 10
 @export var dexterity: int = 10
-@export var attack_range: float = 50.0
+
+@export_group("Multipliers")
+## These scale every weapon the character holds. 1.0 = no change.
+## Later the skill tree will raise them (e.g. 1.2 = +20%).
+@export var damage_multiplier: float = 1.0
+@export var attack_range_multiplier: float = 1.0
+@export var attack_size_multiplier: float = 1.0
 
 @export_group("Progression")
 @export var level: int = 1

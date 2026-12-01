@@ -4,11 +4,18 @@ class_name Weapon
 ## Add it as a direct child of a BaseCharacter; the character calls tick() every frame.
 ## Subclasses override attack() for their own behaviour (projectiles, AoE, ...).
 
+enum AttackType { MELEE, RANGED, AOE, SPELL }
+
 @export var weapon_name: String = "Weapon"
+@export var attack_type: AttackType = AttackType.MELEE
+@export var damage: float = 10.0
+## How far away a target can be (in pixels).
+@export var attack_range: float = 50.0
+## Size of the attack itself: AoE radius, projectile scale, swing arc, ...
+## Not used by the default instant hit; subclasses use get_attack_size().
+@export var attack_size: float = 1.0
 ## How many attacks per second. 2.0 = one attack every 0.5 seconds.
 @export var attacks_per_second: float = 1.0
-## Multiplies the wielder's damage stat.
-@export var damage_multiplier: float = 1.0
 ## Mana spent per attack. 0 = free.
 @export var mana_cost: float = 0.0
 
@@ -40,18 +47,28 @@ func tick(delta: float) -> void:
 	_cooldown_left = maxf(_cooldown_left + 1.0 / attacks_per_second, 0.0)
 
 
+# Final values = weapon's base value * wielder's multiplier.
 func get_damage() -> float:
-	return get_wielder().damage * damage_multiplier
+	return damage * get_wielder().damage_multiplier
 
 
-## Nearest opponent inside the wielder's attack_range, or null.
+func get_attack_range() -> float:
+	return attack_range * get_wielder().attack_range_multiplier
+
+
+func get_attack_size() -> float:
+	return attack_size * get_wielder().attack_size_multiplier
+
+
+## Nearest opponent inside this weapon's range, or null.
 func find_target() -> BaseCharacter:
 	var wielder := get_wielder()
 	if wielder == null:
 		return null
 
 	var target_group := "player" if wielder.is_enemy_type else "enemy"
-	var max_distance_sq := wielder.attack_range * wielder.attack_range
+	var max_range := get_attack_range()
+	var max_distance_sq := max_range * max_range
 	var closest: BaseCharacter = null
 	var closest_distance_sq := INF
 
