@@ -11,3 +11,8 @@ func _init() -> void:
 	strength = 6
 	intelligence = 20
 	dexterity = 10
+	mana_regen = 5.0
+
+
+func create_starting_weapon() -> Weapon:
+	return TreeBranch.new()

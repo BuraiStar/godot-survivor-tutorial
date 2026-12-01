@@ -1,0 +1,31 @@
+extends Weapon
+class_name ProjectileWeapon
+## Weapon that fires projectile_count projectiles per attack, fanned out
+## around the direction of the target. Used by bows and spells.
+
+@export var projectile_speed: float = 300.0
+## Angle between neighbouring projectiles when firing more than one.
+@export var spread_degrees: float = 12.0
+@export var projectile_color: Color = Color.WHITE
+
+
+func attack(target: BaseCharacter) -> void:
+	var wielder := get_wielder()
+	var base_direction := wielder.global_position.direction_to(target.global_position)
+	var count := maxi(projectile_count, 1)
+
+	for i in count:
+		# Spread evenly around the aim direction, e.g. 3 arrows -> -12°, 0°, +12°
+		var offset := (i - (count - 1) / 2.0) * spread_degrees
+		var projectile := Projectile.new()
+		projectile.direction = base_direction.rotated(deg_to_rad(offset))
+		projectile.speed = projectile_speed
+		projectile.damage = get_damage()  # rolled per projectile
+		projectile.target_group = "player" if wielder.is_enemy_type else "enemy"
+		projectile.hit_radius = 8.0 * get_attack_size()
+		projectile.scale = Vector2.ONE * get_attack_size()
+		projectile.max_distance = get_attack_range() * 1.5
+		projectile.color = projectile_color
+		# Added next to the wielder (not as its child), so it doesn't move with it.
+		wielder.get_parent().add_child(projectile)
+		projectile.global_position = wielder.global_position

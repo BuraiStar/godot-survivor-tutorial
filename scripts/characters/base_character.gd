@@ -17,6 +17,8 @@ signal leveled_up(new_level: int)
 @export var max_health: float = 100.0
 @export var max_mana: float = 50.0
 @export var max_energy_shield: float = 0.0
+## Mana regained per second.
+@export var mana_regen: float = 1.0
 @export var strength: int = 10
 @export var intelligence: int = 10
 @export var dexterity: int = 10
@@ -47,12 +49,26 @@ func _ready() -> void:
 	mana = max_mana
 	energy_shield = max_energy_shield
 
+	# Give the class its starting weapon, unless the scene already has one.
+	var has_weapon := get_children().any(func(child): return child is Weapon)
+	if not has_weapon:
+		var weapon := create_starting_weapon()
+		if weapon != null:
+			add_child(weapon)
+
+
+## Override in subclasses to return the class's starting weapon.
+func create_starting_weapon() -> Weapon:
+	return null
+
 
 ## Main loop, runs every physics frame (60 times a second by default).
 ## delta = seconds since the last frame, so multiply anything time-based by it.
 func _physics_process(delta: float) -> void:
 	if health <= 0.0:
 		return
+	if mana < max_mana and mana_regen > 0.0:
+		restore_mana(mana_regen * delta)
 	character_update(delta)
 	# The character drives its weapons, so if it is stunned/dead later on,
 	# skipping this loop stops all of its attacks at once.

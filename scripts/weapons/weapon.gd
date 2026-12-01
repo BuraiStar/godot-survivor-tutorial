@@ -4,11 +4,14 @@ class_name Weapon
 ## Add it as a direct child of a BaseCharacter; the character calls tick() every frame.
 ## Subclasses override attack() for their own behaviour (projectiles, AoE, ...).
 
+# AOE is reserved for later; no weapon uses it yet.
 enum AttackType { MELEE, RANGED, AOE, SPELL }
 
 @export var weapon_name: String = "Weapon"
 @export var attack_type: AttackType = AttackType.MELEE
-@export var damage: float = 10.0
+## Each hit rolls a random damage between min and max.
+@export var min_damage: float = 8.0
+@export var max_damage: float = 12.0
 ## How far away a target can be (in pixels).
 @export var attack_range: float = 50.0
 ## Size of the attack itself: AoE radius, projectile scale, swing arc, ...
@@ -18,6 +21,8 @@ enum AttackType { MELEE, RANGED, AOE, SPELL }
 @export var attacks_per_second: float = 1.0
 ## Mana spent per attack. 0 = free.
 @export var mana_cost: float = 0.0
+## Projectiles fired per attack (bows, spells). Melee weapons ignore it.
+@export var projectile_count: int = 1
 
 var _cooldown_left: float = 0.0
 
@@ -48,8 +53,9 @@ func tick(delta: float) -> void:
 
 
 # Final values = weapon's base value * wielder's multiplier.
+## Rolls a new random value every call, so call it once per hit.
 func get_damage() -> float:
-	return damage * get_wielder().damage_multiplier
+	return randf_range(min_damage, max_damage) * get_wielder().damage_multiplier
 
 
 func get_attack_range() -> float:

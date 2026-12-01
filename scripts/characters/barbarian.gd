@@ -11,3 +11,7 @@ func _init() -> void:
 	strength = 20
 	intelligence = 6
 	dexterity = 10
+
+
+func create_starting_weapon() -> Weapon:
+	return PoorlyMadeAxe.new()

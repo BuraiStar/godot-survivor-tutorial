@@ -11,3 +11,7 @@ func _init() -> void:
 	strength = 10
 	intelligence = 8
 	dexterity = 20
+
+
+func create_starting_weapon() -> Weapon:
+	return RottenBow.new()
