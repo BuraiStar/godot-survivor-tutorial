@@ -1,4 +1,4 @@
-# godot-survivor-tutorial
+# Exile Onslaught
 
 A Vampire Survivors x Path of Exile style game, made with Godot 4.2.
 
