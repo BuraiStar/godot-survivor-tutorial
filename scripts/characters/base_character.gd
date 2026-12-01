@@ -3,7 +3,10 @@ class_name BaseCharacter
 ## Parent class for every character in the game (players and enemies).
 ## Subclasses (Witch, Ranger, Barbarian, ...) set their own defaults in _init().
 
-signal health_changed(current_health: float)
+signal health_changed(current_health: float, max_health: float)
+signal mana_changed(current_mana: float, max_mana: float)
+signal energy_shield_changed(current_energy_shield: float, max_energy_shield: float)
+signal shield_changed(current_shield: float)
 signal died
 signal leveled_up(new_level: int)
 
@@ -14,9 +17,10 @@ enum AttackType { MELEE, RANGED, AOE, SPELL }
 @export var attack_type: AttackType = AttackType.MELEE
 
 @export_group("Stats")
-@export var health: float = 100.0
+@export var max_health: float = 100.0
+@export var max_mana: float = 50.0
+@export var max_energy_shield: float = 0.0
 @export var damage: float = 10.0
-@export var mana: float = 50.0
 @export var strength: int = 10
 @export var intelligence: int = 10
 @export var dexterity: int = 10
@@ -27,12 +31,72 @@ enum AttackType { MELEE, RANGED, AOE, SPELL }
 @export var exp: float = 0.0
 @export var max_exp: float = 100.0
 
+# Current values. They start full in _ready().
+var health: float
+var mana: float
+var energy_shield: float
+## Temporary extra protection (e.g. from a skill or potion). Has no maximum and
+## does not recharge; it is used up before energy shield and health.
+var shield: float = 0.0
 
+
+func _ready() -> void:
+	health = max_health
+	mana = max_mana
+	energy_shield = max_energy_shield
+
+
+## Damage goes to shield first, then energy shield, then health.
 func take_damage(amount: float) -> void:
-	health = max(health - amount, 0.0)
-	health_changed.emit(health)
-	if health <= 0.0:
-		die()
+	if amount <= 0.0:
+		return
+
+	if shield > 0.0:
+		var absorbed := minf(shield, amount)
+		shield -= absorbed
+		amount -= absorbed
+		shield_changed.emit(shield)
+
+	if amount > 0.0 and energy_shield > 0.0:
+		var absorbed := minf(energy_shield, amount)
+		energy_shield -= absorbed
+		amount -= absorbed
+		energy_shield_changed.emit(energy_shield, max_energy_shield)
+
+	if amount > 0.0:
+		health = maxf(health - amount, 0.0)
+		health_changed.emit(health, max_health)
+		if health <= 0.0:
+			die()
+
+
+func heal(amount: float) -> void:
+	health = minf(health + amount, max_health)
+	health_changed.emit(health, max_health)
+
+
+func restore_mana(amount: float) -> void:
+	mana = minf(mana + amount, max_mana)
+	mana_changed.emit(mana, max_mana)
+
+
+## Returns false (and spends nothing) if there is not enough mana.
+func spend_mana(amount: float) -> bool:
+	if mana < amount:
+		return false
+	mana -= amount
+	mana_changed.emit(mana, max_mana)
+	return true
+
+
+func recharge_energy_shield(amount: float) -> void:
+	energy_shield = minf(energy_shield + amount, max_energy_shield)
+	energy_shield_changed.emit(energy_shield, max_energy_shield)
+
+
+func add_shield(amount: float) -> void:
+	shield += amount
+	shield_changed.emit(shield)
 
 
 func die() -> void:

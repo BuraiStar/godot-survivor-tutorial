@@ -6,9 +6,10 @@ class_name Barbarian
 func _init() -> void:
 	character_name = "Barbarian"
 	attack_type = AttackType.MELEE
-	health = 150.0
+	max_health = 150.0
+	max_energy_shield = 0.0
 	damage = 18.0
-	mana = 30.0
+	max_mana = 30.0
 	strength = 20
 	intelligence = 6
 	dexterity = 10
