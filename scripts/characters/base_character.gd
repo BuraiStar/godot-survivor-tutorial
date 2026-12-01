@@ -46,6 +46,24 @@ func _ready() -> void:
 	energy_shield = max_energy_shield
 
 
+## Main loop, runs every physics frame (60 times a second by default).
+## delta = seconds since the last frame, so multiply anything time-based by it.
+func _physics_process(delta: float) -> void:
+	if health <= 0.0:
+		return
+	character_update(delta)
+	# The character drives its weapons, so if it is stunned/dead later on,
+	# skipping this loop stops all of its attacks at once.
+	for child in get_children():
+		if child is Weapon:
+			child.tick(delta)
+
+
+## Override in subclasses for per-frame logic (movement, AI, regen, ...).
+func character_update(_delta: float) -> void:
+	pass
+
+
 ## Damage goes to shield first, then energy shield, then health.
 func take_damage(amount: float) -> void:
 	if amount <= 0.0:
@@ -117,7 +135,3 @@ func level_up() -> void:
 	max_exp *= 1.2
 	leveled_up.emit(level)
 
-
-## Override in subclasses to give each class its own attack.
-func attack(_target: Node2D) -> void:
-	pass

@@ -62,30 +62,6 @@ func pick_upgrades() -> Array[AbilityUpgrade]:
 	return chosen_upgrades
 
 
-## Get random upgrades from pool (up to 2), without duplicates
-#func pick_upgrades() -> Array[AbilityUpgrade]:
-	##assert(upgrade_pool.size() >= 2, "upgrade pool size should >= 2")
-	#var picked := {}  # <index, null>
-	#var next_idx: int
-	#var max_pick_size: int = min(upgrade_pool.size(), 2)
-	#if max_pick_size == 0:
-		#return []
-#
-	#while true:
-		#next_idx = rng.randi_range(0, upgrade_pool.size() - 1)
-		#if picked.has(next_idx):
-			#continue
-		#
-		#picked[next_idx] = null
-		#
-		#if picked.size() >= max_pick_size:
-			#break
-	#
-	## https://github.com/godotengine/godot/issues/72566
-	#var ret: Array[AbilityUpgrade]
-	#ret.assign(picked.keys().map(func(i): return upgrade_pool[i]))
-	#return ret
-
 
 func on_level_up(current_level: int):
 	var upgrade_screen_instance = upgrade_screen_scene.instantiate()

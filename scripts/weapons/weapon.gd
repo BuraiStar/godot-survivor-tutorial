@@ -1,0 +1,72 @@
+extends Node2D
+class_name Weapon
+## Base class for weapons and attack skills.
+## Add it as a direct child of a BaseCharacter; the character calls tick() every frame.
+## Subclasses override attack() for their own behaviour (projectiles, AoE, ...).
+
+@export var weapon_name: String = "Weapon"
+## How many attacks per second. 2.0 = one attack every 0.5 seconds.
+@export var attacks_per_second: float = 1.0
+## Multiplies the wielder's damage stat.
+@export var damage_multiplier: float = 1.0
+## Mana spent per attack. 0 = free.
+@export var mana_cost: float = 0.0
+
+var _cooldown_left: float = 0.0
+
+
+func get_wielder() -> BaseCharacter:
+	return get_parent() as BaseCharacter
+
+
+## Called by the wielder every physics frame.
+func tick(delta: float) -> void:
+	_cooldown_left -= delta
+	if _cooldown_left > 0.0:
+		return
+
+	var target := find_target()
+	if target == null:
+		# Stay ready, so we attack the moment a target comes into range.
+		_cooldown_left = 0.0
+		return
+
+	if mana_cost > 0.0 and not get_wielder().spend_mana(mana_cost):
+		_cooldown_left = 0.0
+		return
+
+	attack(target)
+	# += (not =) keeps leftover time, so the attack rate stays accurate.
+	_cooldown_left = maxf(_cooldown_left + 1.0 / attacks_per_second, 0.0)
+
+
+func get_damage() -> float:
+	return get_wielder().damage * damage_multiplier
+
+
+## Nearest opponent inside the wielder's attack_range, or null.
+func find_target() -> BaseCharacter:
+	var wielder := get_wielder()
+	if wielder == null:
+		return null
+
+	var target_group := "player" if wielder.is_enemy_type else "enemy"
+	var max_distance_sq := wielder.attack_range * wielder.attack_range
+	var closest: BaseCharacter = null
+	var closest_distance_sq := INF
+
+	for node in get_tree().get_nodes_in_group(target_group):
+		var other := node as BaseCharacter
+		if other == null:
+			continue
+		var distance_sq := wielder.global_position.distance_squared_to(other.global_position)
+		if distance_sq <= max_distance_sq and distance_sq < closest_distance_sq:
+			closest = other
+			closest_distance_sq = distance_sq
+
+	return closest
+
+
+## Default: instant hit on the target. Override for projectiles, AoE, etc.
+func attack(target: BaseCharacter) -> void:
+	target.take_damage(get_damage())
