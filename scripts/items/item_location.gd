@@ -6,6 +6,10 @@ class_name ItemLocation
 
 enum Kind { INVENTORY, EQUIPMENT, SKILL, SUPPORT }
 
+## Skill slot index used for the basic Attack row (it is not one of the
+## numbered skill slots).
+const ATTACK_SLOT := -1
+
 var kind: Kind
 ## Inventory index, Equipment.Slot, or skill slot index.
 var index: int
@@ -35,6 +39,16 @@ static func skill(skill_slot_index: int) -> ItemLocation:
 
 static func support(skill_slot_index: int, socket: int) -> ItemLocation:
 	return _make(Kind.SUPPORT, skill_slot_index, socket)
+
+
+## The basic Attack gem's socket (locked).
+static func attack() -> ItemLocation:
+	return _make(Kind.SKILL, ATTACK_SLOT)
+
+
+## A support socket of the basic Attack.
+static func attack_support(socket: int) -> ItemLocation:
+	return _make(Kind.SUPPORT, ATTACK_SLOT, socket)
 
 
 func equals(other: ItemLocation) -> bool:

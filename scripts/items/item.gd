@@ -9,6 +9,8 @@ enum ItemType { WEAPON, SHIELD, HELMET, BODY_ARMOUR, GLOVES, BOOTS, BELT, RING, 
 @export var item_type: ItemType = ItemType.WEAPON
 @export_multiline var description: String = ""
 @export var icon: Texture2D
+## Locked items can't be moved out of their slot (e.g. the basic Attack gem).
+@export var locked: bool = false
 
 @export_group("Weapon")
 ## Weapons and skill gems: the weapon script that is spawned on the character when equipped.

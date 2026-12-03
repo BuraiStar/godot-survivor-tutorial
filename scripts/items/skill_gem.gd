@@ -8,6 +8,16 @@ func _init() -> void:
 	item_type = ItemType.SKILL_GEM
 
 
+## The built-in basic attack every player has: it uses your equipped
+## weapons, so it has no weapon_script of its own, and it can't be removed.
+static func create_basic_attack() -> SkillGem:
+	var gem := SkillGem.new()
+	gem.item_name = "Attack"
+	gem.locked = true
+	gem.description = "Attack with your equipped weapons.\nSupports here change your weapons.\nCan't be removed or swapped."
+	return gem
+
+
 static func create(name: String, script: Script, info: String = "") -> SkillGem:
 	var gem := SkillGem.new()
 	gem.item_name = name

@@ -46,10 +46,13 @@ func refresh() -> void:
 		_label.text = short_name(item.item_name)
 		_label.modulate = Color.WHITE
 		_style.bg_color = color_for(item.item_type)
+		# Gold border = locked in place (can't be dragged).
+		_style.border_color = Color(1.0, 0.8, 0.3) if item.locked else Color(0, 0, 0, 0.7)
 	else:
 		_label.text = empty_text
 		_label.modulate = Color(1, 1, 1, 0.35)
 		_style.bg_color = Color(0.08, 0.08, 0.1, 0.9)
+		_style.border_color = Color(0, 0, 0, 0.7)
 
 
 ## "Rotten Bow" -> "RB" (until we have item icons).
@@ -79,7 +82,7 @@ static func color_for(type: Item.ItemType) -> Color:
 
 func _get_drag_data(_at_position: Vector2) -> Variant:
 	var item := get_item()
-	if item == null:
+	if item == null or item.locked:
 		return null
 	var preview := Label.new()
 	preview.text = item.item_name

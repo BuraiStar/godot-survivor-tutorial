@@ -1,13 +1,15 @@
 extends UIPanel
 class_name SkillGemPanel
-## One row per skill slot: a skill gem socket + 6 support gem sockets.
+## The basic Attack row (locked Attack gem + 6 supports for your weapons),
+## then one row per skill slot: a skill gem socket + 6 support gem sockets.
 ## Locked slots show the level they unlock at.
 
 const SKILL_SIZE := Vector2(28, 28)
 const SUPPORT_SIZE := Vector2(20, 20)
 
 var _rows: VBoxContainer
-var _info_labels: Array[Label] = []
+## Skill slot index (ItemLocation.ATTACK_SLOT for Attack) -> its info label.
+var _info_labels := {}
 
 
 func build() -> void:
@@ -16,7 +18,7 @@ func build() -> void:
 	content.add_child(_rows)
 
 	var hint := Label.new()
-	hint.text = "Big socket: skill gem. Small sockets: support gems."
+	hint.text = "Big socket: skill gem. Small: supports.\nA: your basic weapon attack."
 	hint.modulate = Color(1, 1, 1, 0.5)
 	hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	content.add_child(hint)
@@ -34,6 +36,7 @@ func _build_rows() -> void:
 		child.queue_free()
 	_info_labels.clear()
 
+	_rows.add_child(_make_unlocked_row(ItemLocation.ATTACK_SLOT))
 	for i in BaseCharacter.MAX_SKILL_SLOTS:
 		if i < character.skill_slots.size():
 			_rows.add_child(_make_unlocked_row(i))
@@ -53,7 +56,8 @@ func _make_unlocked_row(index: int) -> Control:
 	var sockets := HBoxContainer.new()
 	sockets.add_theme_constant_override("separation", 2)
 	var number := Label.new()
-	number.text = "%d" % (index + 1)
+	var is_attack := index == ItemLocation.ATTACK_SLOT
+	number.text = "A" if is_attack else "%d" % (index + 1)
 	number.custom_minimum_size.x = 10
 	sockets.add_child(number)
 	sockets.add_child(ItemSlotUI.new().setup(character, ItemLocation.skill(index), SKILL_SIZE, "Skill"))
@@ -70,19 +74,36 @@ func _make_unlocked_row(index: int) -> Control:
 	var info := Label.new()
 	info.modulate = Color(1, 1, 1, 0.7)
 	row.add_child(info)
-	_info_labels.append(info)
+	_info_labels[index] = info
 	return row
 
 
 func refresh() -> void:
 	super()
-	for i in _info_labels.size():
-		var weapon := character.skill_slots[i].weapon_node
-		if weapon == null:
-			_info_labels[i].text = "   (empty)"
+	for index in _info_labels:
+		var weapons: Array[Weapon] = []
+		if index == ItemLocation.ATTACK_SLOT:
+			weapons = character.get_attack_weapons()
+		elif character.skill_slots[index].weapon_node != null:
+			weapons.append(character.skill_slots[index].weapon_node)
+		if weapons.is_empty():
+			_info_labels[index].text = "   (no weapon)" if index == ItemLocation.ATTACK_SLOT else "   (empty)"
 			continue
-		var damage := weapon.get_damage_range()
-		var text := "   %d-%d dmg  %.2f/s  %.1f mana" % [damage.x, damage.y, weapon.get_attacks_per_second(), weapon.get_mana_cost()]
-		if weapon is ProjectileWeapon:
-			text += "  %d proj" % weapon.get_projectile_count()
-		_info_labels[i].text = text
+		var lines: Array[String] = []
+		for weapon in weapons:
+			lines.append(_describe(weapon, index == ItemLocation.ATTACK_SLOT))
+		_info_labels[index].text = "\n".join(lines)
+
+
+## e.g. "   Rotten Bow: 4-8 dmg  1.20/s  1 proj"
+static func _describe(weapon: Weapon, with_name: bool) -> String:
+	var damage := weapon.get_damage_range()
+	var text := "   "
+	if with_name:
+		text += weapon.weapon_name + ": "
+	text += "%d-%d dmg  %.2f/s" % [damage.x, damage.y, weapon.get_attacks_per_second()]
+	if weapon.get_mana_cost() > 0.0:
+		text += "  %.1f mana" % weapon.get_mana_cost()
+	if weapon is ProjectileWeapon:
+		text += "  %d proj" % weapon.get_projectile_count()
+	return text

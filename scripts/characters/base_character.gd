@@ -67,6 +67,9 @@ var equipment := Equipment.new()
 var inventory: Inventory
 ## Players only. One entry per unlocked skill slot.
 var skill_slots: Array[SkillSlot] = []
+## Players only. The basic Attack: a locked gem + 6 support sockets whose
+## supports apply to the weapons you have equipped.
+var attack_slot: SkillSlot
 
 var _initialized := false
 var _weapon_nodes := {}  # Equipment.Slot -> Weapon spawned for that slot
@@ -93,6 +96,8 @@ func initialize() -> void:
 	equipment.item_unequipped.connect(_on_item_unequipped)
 
 	if not is_enemy_type:
+		attack_slot = SkillSlot.new()
+		attack_slot.skill_gem = SkillGem.create_basic_attack()
 		inventory = Inventory.new()
 		inventory.changed.connect(func(): gear_changed.emit())
 		_update_skill_slots()
@@ -134,11 +139,11 @@ func get_item_at(location: ItemLocation) -> Item:
 		ItemLocation.Kind.EQUIPMENT:
 			return equipment.get_item(location.index)
 		ItemLocation.Kind.SKILL:
-			if location.index < skill_slots.size():
-				return skill_slots[location.index].skill_gem
+			var slot := get_skill_slot(location.index)
+			return slot.skill_gem if slot != null else null
 		ItemLocation.Kind.SUPPORT:
-			if location.index < skill_slots.size():
-				return skill_slots[location.index].support_gems[location.support_index]
+			var slot := get_skill_slot(location.index)
+			return slot.support_gems[location.support_index] if slot != null else null
 	return null
 
 
@@ -150,9 +155,11 @@ func can_place_at(location: ItemLocation, item: Item) -> bool:
 		ItemLocation.Kind.EQUIPMENT:
 			return item == null or Equipment.can_go_in_slot(item, location.index)
 		ItemLocation.Kind.SKILL:
-			return location.index < skill_slots.size() and (item == null or item is SkillGem)
+			# The Attack socket never takes anything else.
+			return location.index != ItemLocation.ATTACK_SLOT \
+				and get_skill_slot(location.index) != null and (item == null or item is SkillGem)
 		ItemLocation.Kind.SUPPORT:
-			return location.index < skill_slots.size() and (item == null or item is SupportGem)
+			return get_skill_slot(location.index) != null and (item == null or item is SupportGem)
 	return false
 
 
@@ -162,9 +169,10 @@ func can_move_item(from: ItemLocation, to: ItemLocation) -> bool:
 	if from.equals(to):
 		return false
 	var moving := get_item_at(from)
-	if moving == null:
+	var replaced := get_item_at(to)
+	if moving == null or moving.locked or (replaced != null and replaced.locked):
 		return false
-	return can_place_at(to, moving) and can_place_at(from, get_item_at(to))
+	return can_place_at(to, moving) and can_place_at(from, replaced)
 
 
 ## Moves the item at "from" to "to", swapping with whatever is there.
@@ -212,10 +220,10 @@ func _set_item_at(location: ItemLocation, item: Item) -> void:
 		ItemLocation.Kind.EQUIPMENT:
 			equipment.set_item(location.index, item)
 		ItemLocation.Kind.SKILL:
-			skill_slots[location.index].skill_gem = item
+			get_skill_slot(location.index).skill_gem = item
 			_refresh_skill(location.index)
 		ItemLocation.Kind.SUPPORT:
-			skill_slots[location.index].support_gems[location.support_index] = item
+			get_skill_slot(location.index).support_gems[location.support_index] = item
 			_refresh_skill(location.index)
 
 
@@ -223,6 +231,8 @@ func _on_item_equipped(slot: Equipment.Slot, item: Item) -> void:
 	if item.weapon_script != null:
 		var weapon := _spawn_weapon(item)
 		_weapon_nodes[slot] = weapon
+		if attack_slot != null:
+			weapon.support_gems = attack_slot.get_active_supports()
 	gear_changed.emit()
 
 
@@ -260,8 +270,34 @@ func _update_skill_slots() -> void:
 		skill_slots_changed.emit(count)
 
 
+## A numbered skill slot, or the Attack slot for ItemLocation.ATTACK_SLOT.
+## null if that slot doesn't exist (locked, or an enemy).
+func get_skill_slot(index: int) -> SkillSlot:
+	if index == ItemLocation.ATTACK_SLOT:
+		return attack_slot
+	if index >= 0 and index < skill_slots.size():
+		return skill_slots[index]
+	return null
+
+
+## Weapons spawned from equipped items (main hand first). These are what the
+## basic Attack uses.
+func get_attack_weapons() -> Array[Weapon]:
+	var weapons: Array[Weapon] = []
+	for slot in [Equipment.Slot.MAIN_HAND, Equipment.Slot.OFF_HAND]:
+		if _weapon_nodes.has(slot):
+			weapons.append(_weapon_nodes[slot])
+	return weapons
+
+
 ## Makes the skill's Weapon node match the gems in its slot.
 func _refresh_skill(index: int) -> void:
+	if index == ItemLocation.ATTACK_SLOT:
+		# Attack supports go on every equipped weapon.
+		for weapon in get_attack_weapons():
+			weapon.support_gems = attack_slot.get_active_supports()
+		gear_changed.emit()
+		return
 	var slot: SkillSlot = skill_slots[index]
 	if slot.weapon_node != null and (slot.skill_gem == null \
 			or slot.weapon_node.get_meta("gem") != slot.skill_gem):
