@@ -1,5 +1,6 @@
 extends Control
-## Pick one of the 3 heroes, then press Play. Esc goes back to the main menu.
+## Pick one of the 3 heroes and a difficulty, then press Play.
+## Esc goes back to the main menu.
 
 const CARD_SIZE := Vector2(180, 250)
 const PORTRAIT_SIZE := Vector2(48, 48)
@@ -35,8 +36,14 @@ func _ready() -> void:
 	for i in RunState.heroes.size():
 		cards.add_child(_make_card(i, group))
 
-	var bottom := CenterContainer.new()
+	var bottom := HBoxContainer.new()
+	bottom.alignment = BoxContainer.ALIGNMENT_CENTER
+	bottom.add_theme_constant_override("separation", 4)
 	column.add_child(bottom)
+	_add_difficulty_buttons(bottom)
+	var gap := Control.new()
+	gap.custom_minimum_size.x = 16
+	bottom.add_child(gap)
 	_play_button = Button.new()
 	_play_button.text = "Play"
 	_play_button.custom_minimum_size = Vector2(192, 26)
@@ -52,7 +59,7 @@ func _unhandled_input(event: InputEvent) -> void:
 
 
 func _on_play_pressed() -> void:
-	RunState.start_run(_selected)
+	RunState.start_run(_selected, RunState.difficulty)
 	SceneTransition.change_scene(RunState.MAP_SCENE)
 
 
@@ -60,6 +67,33 @@ func _on_card_toggled(on: bool, index: int) -> void:
 	if on:
 		_selected = index
 		_play_button.disabled = false
+
+
+## Normal / Hard / Hell toggles. The choice is remembered for the next run.
+func _add_difficulty_buttons(parent: HBoxContainer) -> void:
+	var group := ButtonGroup.new()
+	for level in Difficulty.NAMES:
+		var button := Button.new()
+		button.text = Difficulty.NAMES[level]
+		button.toggle_mode = true
+		button.button_group = group
+		button.custom_minimum_size = Vector2(60, 26)
+		button.focus_mode = Control.FOCUS_NONE
+		button.tooltip_text = Difficulty.describe(level)
+		var colour: Color = Difficulty.COLOURS[level]
+		button.add_theme_color_override("font_color", colour.darkened(0.3))
+		button.add_theme_color_override("font_pressed_color", colour)
+		button.add_theme_color_override("font_hover_pressed_color", colour)
+		button.add_theme_stylebox_override("normal", _card_style(Color(0.16, 0.14, 0.18), Color(0.3, 0.27, 0.32)))
+		button.add_theme_stylebox_override("hover", _card_style(Color(0.22, 0.19, 0.24), colour.darkened(0.3)))
+		button.add_theme_color_override("font_hover_color", colour)
+		button.add_theme_stylebox_override("pressed", _card_style(Color(0.26, 0.21, 0.16), colour))
+		button.add_theme_stylebox_override("hover_pressed", _card_style(Color(0.3, 0.24, 0.18), colour))
+		button.button_pressed = level == RunState.difficulty
+		button.toggled.connect(func(on: bool):
+			if on:
+				RunState.difficulty = level)
+		parent.add_child(button)
 
 
 ## One hero card: portrait, name, stats and starting weapon. The whole card is a button.

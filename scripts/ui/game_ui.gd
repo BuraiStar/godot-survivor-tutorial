@@ -4,16 +4,19 @@ class_name GameUI
 ##   I   - equipment (left) + inventory (right)
 ##   O   - skill gems (left) + inventory (right)
 ##   C   - character sheet (left)
+##   M   - the floor map, to plan your next room (not on the map screen)
 ##   Esc - close open panels, or open the pause menu
 ## The game is paused while any panel or menu is open.
 
-enum Mode { NONE, INVENTORY, SKILLS, CHARACTER }
+enum Mode { NONE, INVENTORY, SKILLS, CHARACTER, MAP }
 
 const PANEL_WIDTH := 300
 const MARGIN := 8
 
 var player: BaseCharacter
 var mode := Mode.NONE
+## Set to false before setup() where M shouldn't open the map (the map screen).
+var map_enabled := true
 
 var hud: Hud
 var inventory_panel: InventoryPanel
@@ -25,6 +28,8 @@ var pause_menu: PauseMenu
 var end_screen: RunEndScreen
 var objective_label: Label
 var banner_label: Label
+## The M-key map; made when opened and freed when closed, so it's always current.
+var map_board: MapBoard
 
 
 func setup(player_: BaseCharacter) -> void:
@@ -117,6 +122,7 @@ func _add_panel(panel: UIPanel, title: String, left_side: bool) -> UIPanel:
 
 func set_mode(new_mode: Mode) -> void:
 	mode = new_mode
+	_set_map_visible(mode == Mode.MAP)
 	equipment_panel.visible = mode == Mode.INVENTORY
 	skill_gem_panel.visible = mode == Mode.SKILLS
 	character_sheet.visible = mode == Mode.CHARACTER
@@ -132,6 +138,19 @@ func set_mode(new_mode: Mode) -> void:
 ## Same key again closes the panel; another key switches to it.
 func toggle_mode(new_mode: Mode) -> void:
 	set_mode(Mode.NONE if mode == new_mode else new_mode)
+
+
+func _set_map_visible(show: bool) -> void:
+	if show and map_board == null:
+		map_board = MapBoard.new()
+		map_board.interactive = false
+		map_board.background_colour = Color(0.06, 0.05, 0.07, 0.92)
+		map_board.hint_text = "Hover a room to see\nits enemies.\n\nM / Esc: close"
+		add_child(map_board)
+		move_child(map_board, info_box.get_index())  # below the info box and drag preview
+	elif not show and map_board != null:
+		map_board.queue_free()
+		map_board = null
 
 
 func open_pause_menu() -> void:
@@ -157,6 +176,8 @@ func _unhandled_input(event: InputEvent) -> void:
 		toggle_mode(Mode.SKILLS)
 	elif event.is_action_pressed("open_character"):
 		toggle_mode(Mode.CHARACTER)
+	elif event.is_action_pressed("open_map") and map_enabled:
+		toggle_mode(Mode.MAP)
 	else:
 		return
 	get_viewport().set_input_as_handled()

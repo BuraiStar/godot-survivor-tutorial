@@ -1,12 +1,10 @@
 extends Node2D
 ## One room of the run. What you have to do depends on the room type:
-##   Monster - survive MONSTER_TIME seconds
-##   Elite   - survive ELITE_TIME seconds; many magic and rare enemies
+##   Monster - survive MapNode.MONSTER_TIME seconds
+##   Elite   - survive MapNode.ELITE_TIME seconds; many magic and rare enemies
 ##   Boss    - kill the boss
+## Which enemies spawn is set on the room (MapNode) when the map is made.
 ## Then it's back to the map (or the victory screen after the boss).
-
-const MONSTER_TIME := 30.0
-const ELITE_TIME := 45.0
 const GRID_SIZE := 32
 const GRID_EXTENT := 2048
 
@@ -25,7 +23,8 @@ func _ready() -> void:
 		# Launched game.tscn directly from the editor: start a quick test run.
 		RunState.start_run(1)
 		RunState.enter_node(RunState.map[1][0])
-	room_type = RunState.current_node.type
+	var room := RunState.current_node
+	room_type = room.type
 
 	player = RunState.player
 	player.position = Vector2.ZERO
@@ -34,8 +33,12 @@ func _ready() -> void:
 
 	spawner = EnemySpawner.new()
 	spawner.name = "EnemySpawner"
-	spawner.health_multiplier = RunState.get_difficulty()
-	spawner.magic_chance = 0.03 * RunState.get_floor()
+	spawner.difficulty = RunState.difficulty
+	spawner.health_multiplier = room.get_floor_health_multiplier()
+	spawner.magic_chance = room.get_magic_chance(RunState.difficulty)
+	spawner.rare_chance = room.get_rare_chance(RunState.difficulty)
+	if room.has_enemies():
+		spawner.spawn_table = room.spawn_table
 	add_child(spawner)
 
 	ui = GameUI.new()
@@ -44,15 +47,13 @@ func _ready() -> void:
 
 	match room_type:
 		MapNode.RoomType.ELITE:
-			_time_left = ELITE_TIME
-			spawner.magic_chance = 0.35
-			spawner.rare_chance = 0.15
+			_time_left = MapNode.ELITE_TIME
 		MapNode.RoomType.BOSS:
-			boss = spawner.spawn(Zombie, Vector2(0, -200), Enemy.EnemyType.BOSS)
-			boss.character_name = "Zombie Lord"
+			boss = spawner.spawn(room.boss_script, Vector2(0, -200), Enemy.EnemyType.BOSS)
+			boss.character_name = room.boss_name
 			boss.died.connect(_complete_room)
 		_:
-			_time_left = MONSTER_TIME
+			_time_left = MapNode.MONSTER_TIME
 
 
 func _physics_process(delta: float) -> void:

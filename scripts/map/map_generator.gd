@@ -34,12 +34,37 @@ static func generate() -> Array:
 			room.type = _pick_type(layer)
 			if count > 1:
 				room.offset = Vector2(randf_range(-8, 8), randf_range(-3, 3))
+			_pick_enemies(room)
 			rooms.append(room)
 		layers.append(rooms)
 
 	for layer in last:
 		_link(layers[layer], layers[layer + 1])
 	return layers
+
+
+## Enemy groups a fight room can have: [name, [[enemy script, weight], ...]].
+## (A function, not a const, because class names aren't constants.)
+static func get_rosters() -> Array:
+	return [
+		["Zombie Horde", [[Zombie, 9], [Skeleton, 1]]],
+		["Skeleton Archers", [[Skeleton, 7], [Zombie, 3]]],
+		["Restless Dead", [[Zombie, 6], [Skeleton, 4]]],
+	]
+
+
+## Decides which enemies live in a room (none for start and event rooms).
+static func _pick_enemies(room: MapNode) -> void:
+	match room.type:
+		MapNode.RoomType.MONSTER, MapNode.RoomType.ELITE:
+			var roster: Array = get_rosters().pick_random()
+			room.roster_name = roster[0]
+			room.spawn_table = roster[1]
+		MapNode.RoomType.BOSS:
+			room.roster_name = "The Zombie Lord's court"
+			room.spawn_table = [[Zombie, 7], [Skeleton, 3]]
+			room.boss_script = Zombie
+			room.boss_name = "Zombie Lord"
 
 
 static func _pick_type(layer: int) -> MapNode.RoomType:

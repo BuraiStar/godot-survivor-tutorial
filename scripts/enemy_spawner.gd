@@ -24,6 +24,8 @@ var spawn_table: Array = [
 @export_range(0, 1) var rare_chance: float = 0.0
 ## Multiplies enemy health (goes up with the floor).
 @export var health_multiplier: float = 1.0
+## Run difficulty: multiplies enemy health, damage, speed, exp and spawn rate.
+@export var difficulty: Difficulty.Level = Difficulty.Level.NORMAL
 
 var elapsed: float = 0.0
 var _time_to_next: float = 0.0
@@ -45,13 +47,17 @@ func _physics_process(delta: float) -> void:
 
 
 func get_spawn_interval() -> float:
-	return maxf(start_interval - elapsed / 60.0 * interval_drop_per_minute, min_interval)
+	var interval := maxf(start_interval - elapsed / 60.0 * interval_drop_per_minute, min_interval)
+	return interval / Difficulty.get_stat(difficulty, "spawn_rate")
 
 
 func spawn(enemy_script: Script, at: Vector2, type: Enemy.EnemyType = Enemy.EnemyType.NORMAL) -> Enemy:
 	var enemy: Enemy = enemy_script.new()
 	enemy.enemy_type = type
-	enemy.max_health *= health_multiplier
+	enemy.max_health *= health_multiplier * Difficulty.get_stat(difficulty, "health")
+	enemy.damage_multiplier *= Difficulty.get_stat(difficulty, "damage")
+	enemy.move_speed *= Difficulty.get_stat(difficulty, "move_speed")
+	enemy.exp_reward *= Difficulty.get_stat(difficulty, "exp")
 	enemy.position = at
 	# Added to the spawner's parent (the world), not the spawner itself.
 	get_parent().add_child(enemy)

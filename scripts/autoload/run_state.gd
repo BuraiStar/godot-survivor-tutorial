@@ -18,14 +18,17 @@ var player: BaseCharacter
 var map: Array = []
 ## The room you are in, or last cleared.
 var current_node: MapNode
+## Picked on the hero select screen; kept for the next run.
+var difficulty: Difficulty.Level = Difficulty.Level.NORMAL
 
 
 func is_running() -> bool:
 	return player != null
 
 
-func start_run(hero_index: int) -> void:
+func start_run(hero_index: int, difficulty_: Difficulty.Level = difficulty) -> void:
 	end_run()
+	difficulty = difficulty_
 	player = PlayerFactory.create(heroes[hero_index], HERO_TINTS[hero_index])
 	# Test items until there is loot.
 	for item in StarterItems.create_test_items():
@@ -60,7 +63,3 @@ func enter_node(node: MapNode) -> void:
 func get_floor() -> int:
 	return current_node.layer + 1 if current_node != null else 1
 
-
-## Enemy health multiplier: +15% per floor after the first fights.
-func get_difficulty() -> float:
-	return 1.0 + 0.15 * maxi(get_floor() - 2, 0)
