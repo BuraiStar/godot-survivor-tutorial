@@ -47,6 +47,10 @@ func setup(player_: BaseCharacter) -> void:
 	info_box = ItemInfoBox.new()  # added last so it's drawn on top
 	add_child(info_box)
 
+	var drag_preview := DragPreview.new()  # above everything, even the info box
+	add_child(drag_preview)
+	drag_preview.setup(player)
+
 	set_mode(Mode.NONE)
 	player.died.connect(_on_player_died)
 

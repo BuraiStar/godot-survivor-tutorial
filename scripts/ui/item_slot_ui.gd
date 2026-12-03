@@ -93,9 +93,9 @@ func _get_drag_data(_at_position: Vector2) -> Variant:
 	var item := get_item()
 	if item == null or item.locked:
 		return null
-	var preview := Label.new()
-	preview.text = item.item_name
-	set_drag_preview(preview)
+	# Godot draws its own drag preview below CanvasLayers (under our panels),
+	# so give it an empty one and let DragPreview (on top) draw the item instead.
+	set_drag_preview(Control.new())
 	return location
 
 
