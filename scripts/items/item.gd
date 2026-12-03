@@ -36,6 +36,8 @@ func get_info_text() -> String:
 	var lines: Array[String] = [item_name, ItemType.keys()[item_type].capitalize()]
 	if weapon_script != null:
 		var weapon: Weapon = weapon_script.new()
+		if not weapon.tags.is_empty():
+			lines.append("Tags: " + SkillTags.to_text(weapon.tags))
 		lines.append("%s damage: %d-%d" % [Weapon.AttackType.keys()[weapon.attack_type].capitalize(), weapon.min_damage, weapon.max_damage])
 		lines.append("Attacks per second: %.2f" % weapon.attacks_per_second)
 		lines.append("Range: %d" % weapon.attack_range)

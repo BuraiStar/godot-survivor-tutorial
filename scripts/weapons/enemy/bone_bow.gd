@@ -5,6 +5,7 @@ class_name BoneBow
 
 func _init() -> void:
 	weapon_name = "Bone Bow"
+	tags = [SkillTags.Tag.ATTACK, SkillTags.Tag.PROJECTILE, SkillTags.Tag.BOW, SkillTags.Tag.PHYSICAL]
 	attack_type = AttackType.RANGED
 	min_damage = 2.0
 	max_damage = 4.0

@@ -5,6 +5,7 @@ class_name TreeBranch
 
 func _init() -> void:
 	weapon_name = "Tree Branch"
+	tags = [SkillTags.Tag.SPELL, SkillTags.Tag.PROJECTILE]
 	attack_type = AttackType.SPELL
 	min_damage = 6.0
 	max_damage = 12.0

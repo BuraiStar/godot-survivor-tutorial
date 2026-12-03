@@ -5,6 +5,7 @@ class_name RottingClaws
 
 func _init() -> void:
 	weapon_name = "Rotting Claws"
+	tags = [SkillTags.Tag.ATTACK, SkillTags.Tag.MELEE, SkillTags.Tag.PHYSICAL]
 	attack_type = AttackType.MELEE
 	min_damage = 2.0
 	max_damage = 4.0

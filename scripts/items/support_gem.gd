@@ -9,14 +9,30 @@ class_name SupportGem
 @export var attack_size_multiplier: float = 1.0
 @export var mana_cost_multiplier: float = 1.0
 @export var added_projectiles: int = 0
+## The skill must have at least one of these tags. Empty = works with any skill.
+@export var supported_tags: Array[SkillTags.Tag] = []
 
 
 func _init() -> void:
 	item_type = ItemType.SUPPORT_GEM
 
 
+## Whether this support can link to a skill with these tags.
+func can_support(skill_tags: Array) -> bool:
+	if supported_tags.is_empty():
+		return true
+	for tag in supported_tags:
+		if skill_tags.has(tag):
+			return true
+	return false
+
+
 func get_info_text() -> String:
 	var lines: Array[String] = [item_name, "Support Gem"]
+	if supported_tags.is_empty():
+		lines.append("Supports: any skill")
+	else:
+		lines.append("Supports: %s skills" % SkillTags.to_text(supported_tags).replace(", ", " or "))
 	if damage_multiplier != 1.0:
 		lines.append("%+d%% more damage" % roundi((damage_multiplier - 1.0) * 100))
 	if attack_speed_multiplier != 1.0:

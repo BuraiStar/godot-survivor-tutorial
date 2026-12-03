@@ -5,6 +5,7 @@ class_name PoorlyMadeAxe
 
 func _init() -> void:
 	weapon_name = "Poorly Made Axe"
+	tags = [SkillTags.Tag.ATTACK, SkillTags.Tag.MELEE, SkillTags.Tag.STRIKE, SkillTags.Tag.PHYSICAL]
 	attack_type = AttackType.MELEE
 	min_damage = 10.0
 	max_damage = 18.0

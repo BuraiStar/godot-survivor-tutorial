@@ -18,7 +18,7 @@ func build() -> void:
 	content.add_child(_rows)
 
 	var hint := Label.new()
-	hint.text = "Big socket: skill gem. Small: supports.\nA: your basic weapon attack."
+	hint.text = "Big socket: skill gem. Small: supports.\nA: your basic weapon attack.\nRed support: doesn't fit the skill."
 	hint.modulate = Color(1, 1, 1, 0.5)
 	hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	content.add_child(hint)

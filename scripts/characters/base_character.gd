@@ -159,8 +159,39 @@ func can_place_at(location: ItemLocation, item: Item) -> bool:
 			return location.index != ItemLocation.ATTACK_SLOT \
 				and get_skill_slot(location.index) != null and (item == null or item is SkillGem)
 		ItemLocation.Kind.SUPPORT:
-			return get_skill_slot(location.index) != null and (item == null or item is SupportGem)
+			# Needs a skill in the slot that the support works with.
+			if get_skill_slot(location.index) == null:
+				return false
+			if item == null:
+				return true
+			return item is SupportGem and get_skill_slot(location.index).skill_gem != null \
+				and item.can_support(get_skill_tags(location.index))
 	return false
+
+
+## Tags of the skill in a slot. For the Attack row: the tags of all equipped
+## weapons combined (just ATTACK with no weapon).
+func get_skill_tags(index: int) -> Array:
+	if index == ItemLocation.ATTACK_SLOT:
+		var tags: Array = []
+		for weapon in get_attack_weapons():
+			for tag in weapon.tags:
+				if not tags.has(tag):
+					tags.append(tag)
+		return tags if not tags.is_empty() else [SkillTags.Tag.ATTACK]
+	var slot := get_skill_slot(index)
+	if slot == null or slot.skill_gem == null:
+		return []
+	return slot.skill_gem.get_tags()
+
+
+## Whether the support at this socket is doing anything. A support can go
+## inactive when the skill (or, for Attack, the weapon) is swapped for one it
+## doesn't work with.
+func is_support_active(location: ItemLocation) -> bool:
+	var support := get_item_at(location) as SupportGem
+	return support != null and get_skill_slot(location.index).skill_gem != null \
+		and support.can_support(get_skill_tags(location.index))
 
 
 ## Whether move_item(from, to) would work. The item at "to" (if any) swaps
@@ -232,7 +263,7 @@ func _on_item_equipped(slot: Equipment.Slot, item: Item) -> void:
 		var weapon := _spawn_weapon(item)
 		_weapon_nodes[slot] = weapon
 		if attack_slot != null:
-			weapon.support_gems = attack_slot.get_active_supports()
+			weapon.support_gems = _compatible_supports(attack_slot, weapon.tags)
 	gear_changed.emit()
 
 
@@ -282,6 +313,14 @@ func get_skill_slot(index: int) -> SkillSlot:
 
 ## Weapons spawned from equipped items (main hand first). These are what the
 ## basic Attack uses.
+func _compatible_supports(slot: SkillSlot, skill_tags: Array) -> Array[SupportGem]:
+	var result: Array[SupportGem] = []
+	for gem in slot.get_active_supports():
+		if gem.can_support(skill_tags):
+			result.append(gem)
+	return result
+
+
 func get_attack_weapons() -> Array[Weapon]:
 	var weapons: Array[Weapon] = []
 	for slot in [Equipment.Slot.MAIN_HAND, Equipment.Slot.OFF_HAND]:
@@ -294,8 +333,9 @@ func get_attack_weapons() -> Array[Weapon]:
 func _refresh_skill(index: int) -> void:
 	if index == ItemLocation.ATTACK_SLOT:
 		# Attack supports go on every equipped weapon.
+		# (each weapon only gets the ones that fit it, e.g. dual wield bow + axe).
 		for weapon in get_attack_weapons():
-			weapon.support_gems = attack_slot.get_active_supports()
+			weapon.support_gems = _compatible_supports(attack_slot, weapon.tags)
 		gear_changed.emit()
 		return
 	var slot: SkillSlot = skill_slots[index]
@@ -307,7 +347,7 @@ func _refresh_skill(index: int) -> void:
 		slot.weapon_node = _spawn_weapon(slot.skill_gem)
 		slot.weapon_node.set_meta("gem", slot.skill_gem)
 	if slot.weapon_node != null:
-		slot.weapon_node.support_gems = slot.get_active_supports()
+		slot.weapon_node.support_gems = _compatible_supports(slot, slot.skill_gem.get_tags())
 	gear_changed.emit()
 
 

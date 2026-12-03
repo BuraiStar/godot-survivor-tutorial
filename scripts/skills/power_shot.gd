@@ -5,6 +5,7 @@ class_name PowerShot
 
 func _init() -> void:
 	weapon_name = "Power Shot"
+	tags = [SkillTags.Tag.ATTACK, SkillTags.Tag.PROJECTILE, SkillTags.Tag.BOW, SkillTags.Tag.PHYSICAL]
 	attack_type = AttackType.RANGED
 	min_damage = 10.0
 	max_damage = 16.0

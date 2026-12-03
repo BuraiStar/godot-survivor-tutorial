@@ -48,6 +48,10 @@ func refresh() -> void:
 		_style.bg_color = color_for(item.item_type)
 		# Gold border = locked in place (can't be dragged).
 		_style.border_color = Color(1.0, 0.8, 0.3) if item.locked else Color(0, 0, 0, 0.7)
+		# Red and faded = support that doesn't fit the skill (does nothing).
+		if location.kind == ItemLocation.Kind.SUPPORT and not character.is_support_active(location):
+			_style.border_color = Color(0.9, 0.2, 0.2)
+			_label.modulate = Color(1, 1, 1, 0.4)
 	else:
 		_label.text = empty_text
 		_label.modulate = Color(1, 1, 1, 0.35)

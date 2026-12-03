@@ -9,6 +9,8 @@ enum AttackType { MELEE, RANGED, AOE, SPELL }
 
 @export var weapon_name: String = "Weapon"
 @export var attack_type: AttackType = AttackType.MELEE
+## What this skill/weapon is (melee, fire, aura...). Support gems check these.
+@export var tags: Array[SkillTags.Tag] = []
 ## Each hit rolls a random damage between min and max.
 @export var min_damage: float = 8.0
 @export var max_damage: float = 12.0

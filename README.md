@@ -19,7 +19,10 @@ Boss: kill it to win. Your level, items and health carry over between rooms.
 | C | Character sheet |
 | Esc | Close panels / pause menu |
 
-Drag items between the inventory, equipment slots and gem sockets.
+Drag items between the inventory, equipment slots and gem sockets. Support
+gems only fit skills with a matching tag (e.g. Multiple Projectiles needs a
+Projectile skill). The "A" row is your basic weapon attack: you can't remove
+it, but you can link supports to it.
 
 ## Code layout
 
@@ -27,7 +30,7 @@ Drag items between the inventory, equipment slots and gem sockets.
 - `scripts/characters/enemies/` – Zombie and Skeleton
 - `scripts/enemy_spawner.gd` – spawns enemies around the player
 - `scripts/weapons/` – `Weapon`, projectiles and the starting weapons
-- `scripts/skills/` – weapons granted by skill gems
+- `scripts/skills/` – weapons granted by skill gems, and `SkillTags` (the tag list)
 - `scripts/items/` – items, gems, equipment, inventory, skill slots
 - `scripts/map/` – floor map rooms and the map generator (rules are at the top)
 - `scripts/autoload/` – `SceneTransition` (fades) and `RunState` (hero, map, progress)

@@ -5,6 +5,7 @@ class_name MagicBolt
 
 func _init() -> void:
 	weapon_name = "Magic Bolt"
+	tags = [SkillTags.Tag.SPELL, SkillTags.Tag.PROJECTILE, SkillTags.Tag.LIGHTNING]
 	attack_type = AttackType.SPELL
 	min_damage = 8.0
 	max_damage = 14.0
