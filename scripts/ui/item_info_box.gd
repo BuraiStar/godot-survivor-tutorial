@@ -22,7 +22,7 @@ func show_for_slot(slot: ItemSlotUI) -> void:
 		hide_box()
 		return
 	_slot = slot
-	_label.text = item.get_info_text()
+	_label.text = item.get_info_text(slot.character)
 	reset_size()
 	show()
 

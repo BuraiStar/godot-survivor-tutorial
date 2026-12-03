@@ -86,6 +86,11 @@ func refresh() -> void:
 			weapons = character.get_attack_weapons()
 		elif character.skill_slots[index].weapon_node != null:
 			weapons.append(character.skill_slots[index].weapon_node)
+		elif character.skill_slots[index].skill_gem != null:
+			# Gem socketed but its weapon isn't equipped (e.g. Fireball with an axe).
+			var needed: Array = character.skill_slots[index].skill_gem.get_required_weapon_types()
+			_info_labels[index].text = "   (needs %s)" % Item.weapon_types_text(needed)
+			continue
 		if weapons.is_empty():
 			_info_labels[index].text = "   (no weapon)" if index == ItemLocation.ATTACK_SLOT else "   (empty)"
 			continue

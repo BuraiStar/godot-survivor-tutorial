@@ -24,6 +24,12 @@ gems only fit skills with a matching tag (e.g. Multiple Projectiles needs a
 Projectile skill). The "A" row is your basic weapon attack: you can't remove
 it, but you can link supports to it.
 
+Skills can need a weapon type (Fireball: a Wand or Staff; Heavy Strike: an
+Axe, Sword or Mace). Attack skills deal a share of your weapon's damage, so
+better weapons make them stronger. Items can need a level and Str/Dex/Int;
+heroes gain attributes each level. All weapons and armour are listed in
+`scripts/items/item_catalog.gd`.
+
 ## Code layout
 
 - `scripts/characters/` – `BaseCharacter`, the Witch, Ranger and Barbarian classes, and `Enemy`

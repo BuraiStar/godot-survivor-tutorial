@@ -1,11 +1,12 @@
 extends ProjectileWeapon
 class_name MagicBolt
-## Skill gem: a slow magic bolt.
+## Skill gem: a slow magic bolt. Needs a wand or staff.
 
 
 func _init() -> void:
 	weapon_name = "Magic Bolt"
 	tags = [SkillTags.Tag.SPELL, SkillTags.Tag.PROJECTILE, SkillTags.Tag.LIGHTNING]
+	required_weapon_types = [Item.WeaponType.WAND, Item.WeaponType.STAFF]
 	attack_type = AttackType.SPELL
 	min_damage = 8.0
 	max_damage = 14.0

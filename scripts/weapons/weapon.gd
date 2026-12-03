@@ -26,6 +26,20 @@ enum AttackType { MELEE, RANGED, AOE, SPELL }
 ## Projectiles fired per attack (bows, spells). Melee weapons ignore it.
 @export var projectile_count: int = 1
 
+@export_group("Skill")
+## Skills only: the skill needs one of these weapons equipped. Empty = no need.
+@export var required_weapon_types: Array[Item.WeaponType] = []
+## Attack skills: take damage and attack speed from the equipped weapon
+## (one of required_weapon_types) instead of min/max_damage/attacks_per_second.
+@export var uses_weapon_damage: bool = false
+## Attack skills: share of the weapon's damage dealt (1.6 = 160%).
+@export var damage_effectiveness: float = 1.0
+## Attack skills: share of the weapon's attack speed (0.75 = 75%).
+@export var weapon_speed_multiplier: float = 1.0
+
+## Weapons only: what kind of weapon this is (set from the item).
+var weapon_type: Item.WeaponType = Item.WeaponType.NONE
+
 ## Support gems linked to this weapon (only for skills from skill gems).
 var support_gems: Array[SupportGem] = []
 
@@ -61,8 +75,24 @@ func tick(delta: float) -> void:
 # Final values = weapon's base value * wielder's multiplier * support gems.
 ## Rolls a new random value every call, so call it once per hit.
 func get_damage() -> float:
-	return randf_range(min_damage, max_damage) * get_wielder().damage_multiplier \
+	var base := _base_damage()
+	return randf_range(base.x, base.y) * get_wielder().damage_multiplier \
 		* _support_product("damage_multiplier")
+
+
+## Attack skills: the equipped weapon they use, or null.
+func get_source_weapon() -> Weapon:
+	if not uses_weapon_damage or get_wielder() == null:
+		return null
+	return get_wielder().find_attack_weapon(required_weapon_types)
+
+
+## (min, max) before multipliers: the skill's own, or the weapon's for attack skills.
+func _base_damage() -> Vector2:
+	var source := get_source_weapon()
+	if source != null:
+		return Vector2(source.min_damage, source.max_damage) * damage_effectiveness
+	return Vector2(min_damage, max_damage)
 
 
 func get_attack_range() -> float:
@@ -77,11 +107,15 @@ func get_attack_size() -> float:
 ## Final (min, max) damage after all multipliers, for showing in the UI.
 func get_damage_range() -> Vector2:
 	var multiplier := get_wielder().damage_multiplier * _support_product("damage_multiplier")
-	return Vector2(min_damage, max_damage) * multiplier
+	return _base_damage() * multiplier
 
 
 func get_attacks_per_second() -> float:
-	return attacks_per_second * _support_product("attack_speed_multiplier")
+	var base := attacks_per_second
+	var source := get_source_weapon()
+	if source != null:
+		base = source.attacks_per_second * weapon_speed_multiplier
+	return base * _support_product("attack_speed_multiplier")
 
 
 func get_mana_cost() -> float:

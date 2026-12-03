@@ -11,8 +11,9 @@ func _init() -> void:
 	move_speed = 110.0
 	strength = 10
 	intelligence = 8
+	dexterity_per_level = 3
 	dexterity = 20
 
 
 func create_starting_item() -> Item:
-	return Item.create_weapon("Rotten Bow", RottenBow)
+	return ItemCatalog.create("Rotten Bow")

@@ -33,6 +33,10 @@ const LEVELS_PER_SKILL_SLOT := 5
 @export var strength: int = 10
 @export var intelligence: int = 10
 @export var dexterity: int = 10
+## Attributes gained per level up (heroes raise their main attribute faster).
+@export var strength_per_level: int = 1
+@export var dexterity_per_level: int = 1
+@export var intelligence_per_level: int = 1
 
 @export_group("Defences")
 ## Base values; equipped items add on top (see get_defence() etc.).
@@ -153,20 +157,56 @@ func can_place_at(location: ItemLocation, item: Item) -> bool:
 		ItemLocation.Kind.INVENTORY:
 			return inventory != null
 		ItemLocation.Kind.EQUIPMENT:
-			return item == null or Equipment.can_go_in_slot(item, location.index)
+			return item == null or (Equipment.can_go_in_slot(item, location.index) and meets_requirements(item))
 		ItemLocation.Kind.SKILL:
 			# The Attack socket never takes anything else.
-			return location.index != ItemLocation.ATTACK_SLOT \
-				and get_skill_slot(location.index) != null and (item == null or item is SkillGem)
+			if location.index == ItemLocation.ATTACK_SLOT or get_skill_slot(location.index) == null:
+				return false
+			if item == null:
+				return true
+			# Skill gems also need the right weapon equipped (e.g. Fireball: Wand or Staff).
+			return item is SkillGem and meets_requirements(item) \
+				and has_weapon_for(item.get_required_weapon_types())
 		ItemLocation.Kind.SUPPORT:
 			# Needs a skill in the slot that the support works with.
 			if get_skill_slot(location.index) == null:
 				return false
 			if item == null:
 				return true
-			return item is SupportGem and get_skill_slot(location.index).skill_gem != null \
+			return item is SupportGem and meets_requirements(item) \
+				and get_skill_slot(location.index).skill_gem != null \
 				and item.can_support(get_skill_tags(location.index))
 	return false
+
+
+## Level and Str/Dex/Int high enough for the item.
+func meets_requirements(item: Item) -> bool:
+	return level >= item.required_level and strength >= item.required_strength \
+		and dexterity >= item.required_dexterity and intelligence >= item.required_intelligence
+
+
+## Whether an equipped weapon is one of these types (empty list = always true).
+func has_weapon_for(weapon_types: Array) -> bool:
+	return weapon_types.is_empty() or find_attack_weapon(weapon_types) != null
+
+
+## First equipped weapon (main hand first) of one of these types; any
+## weapon if the list is empty. null if none.
+func find_attack_weapon(weapon_types: Array) -> Weapon:
+	for weapon in get_attack_weapons():
+		if weapon_types.is_empty() or weapon_types.has(weapon.weapon_type):
+			return weapon
+	return null
+
+
+## Whether a skill slot's skill can be used: it needs a gem, and the right
+## weapon if the gem asks for one. The Attack row is always usable.
+func is_skill_usable(index: int) -> bool:
+	if index == ItemLocation.ATTACK_SLOT:
+		return true
+	var slot := get_skill_slot(index)
+	return slot != null and slot.skill_gem != null \
+		and has_weapon_for(slot.skill_gem.get_required_weapon_types())
 
 
 ## Tags of the skill in a slot. For the Attack row: the tags of all equipped
@@ -264,6 +304,7 @@ func _on_item_equipped(slot: Equipment.Slot, item: Item) -> void:
 		_weapon_nodes[slot] = weapon
 		if attack_slot != null:
 			weapon.support_gems = _compatible_supports(attack_slot, weapon.tags)
+	_refresh_all_skills()  # skills may need (or lose) this weapon
 	gear_changed.emit()
 
 
@@ -271,11 +312,12 @@ func _on_item_unequipped(slot: Equipment.Slot, _item: Item) -> void:
 	if _weapon_nodes.has(slot):
 		_remove_weapon(_weapon_nodes[slot])
 		_weapon_nodes.erase(slot)
+	_refresh_all_skills()
 	gear_changed.emit()
 
 
 func _spawn_weapon(item: Item) -> Weapon:
-	var weapon: Weapon = item.weapon_script.new()
+	var weapon := item.create_weapon_node()
 	weapon.name = item.item_name.to_pascal_case()
 	add_child(weapon)
 	return weapon
@@ -299,6 +341,14 @@ func _update_skill_slots() -> void:
 		while skill_slots.size() < count:
 			skill_slots.append(SkillSlot.new())
 		skill_slots_changed.emit(count)
+
+
+func _refresh_all_skills() -> void:
+	if attack_slot != null:
+		for weapon in get_attack_weapons():
+			weapon.support_gems = _compatible_supports(attack_slot, weapon.tags)
+	for i in skill_slots.size():
+		_refresh_skill(i)
 
 
 ## A numbered skill slot, or the Attack slot for ItemLocation.ATTACK_SLOT.
@@ -339,11 +389,12 @@ func _refresh_skill(index: int) -> void:
 		gear_changed.emit()
 		return
 	var slot: SkillSlot = skill_slots[index]
-	if slot.weapon_node != null and (slot.skill_gem == null \
+	var usable := is_skill_usable(index)
+	if slot.weapon_node != null and (not usable \
 			or slot.weapon_node.get_meta("gem") != slot.skill_gem):
 		_remove_weapon(slot.weapon_node)
 		slot.weapon_node = null
-	if slot.skill_gem != null and slot.weapon_node == null:
+	if usable and slot.weapon_node == null:
 		slot.weapon_node = _spawn_weapon(slot.skill_gem)
 		slot.weapon_node.set_meta("gem", slot.skill_gem)
 	if slot.weapon_node != null:
@@ -458,6 +509,9 @@ func gain_exp(amount: float) -> void:
 func level_up() -> void:
 	level += 1
 	max_exp *= 1.2
+	strength += strength_per_level
+	dexterity += dexterity_per_level
+	intelligence += intelligence_per_level
 	if not is_enemy_type:
 		_update_skill_slots()
 	leveled_up.emit(level)

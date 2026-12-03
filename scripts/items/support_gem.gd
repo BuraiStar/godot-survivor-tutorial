@@ -27,8 +27,9 @@ func can_support(skill_tags: Array) -> bool:
 	return false
 
 
-func get_info_text() -> String:
+func get_info_text(character: BaseCharacter = null) -> String:
 	var lines: Array[String] = [item_name, "Support Gem"]
+	lines.append_array(_requirement_lines(character))
 	if supported_tags.is_empty():
 		lines.append("Supports: any skill")
 	else:

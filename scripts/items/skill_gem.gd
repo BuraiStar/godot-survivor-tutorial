@@ -19,19 +19,32 @@ static func create_basic_attack() -> SkillGem:
 
 
 var _tags_cache: Array = []
-var _tags_cached := false
+var _weapon_types_cache: Array = []
+var _cached := false
 
 
 ## The skill's tags (read from its weapon script). Empty for the Attack gem,
 ## whose tags come from your equipped weapons instead.
 func get_tags() -> Array:
-	if not _tags_cached:
-		_tags_cached = true
-		if weapon_script != null:
-			var weapon: Weapon = weapon_script.new()
-			_tags_cache = weapon.tags.duplicate()
-			weapon.free()
+	_read_script()
 	return _tags_cache
+
+
+## Weapon types the skill needs one of (empty = any weapon, or none).
+func get_required_weapon_types() -> Array:
+	_read_script()
+	return _weapon_types_cache
+
+
+func _read_script() -> void:
+	if _cached:
+		return
+	_cached = true
+	if weapon_script != null:
+		var weapon := create_weapon_node()
+		_tags_cache = weapon.tags.duplicate()
+		_weapon_types_cache = weapon.required_weapon_types.duplicate()
+		weapon.free()
 
 
 static func create(name: String, script: Script, info: String = "") -> SkillGem:

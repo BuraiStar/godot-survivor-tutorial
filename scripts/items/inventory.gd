@@ -4,7 +4,7 @@ class_name Inventory
 
 signal changed
 
-const SIZE := 30
+const SIZE := 60
 
 var slots: Array[Item] = []
 

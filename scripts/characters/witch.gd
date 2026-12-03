@@ -10,9 +10,10 @@ func _init() -> void:
 	max_mana = 120.0
 	strength = 6
 	intelligence = 20
+	intelligence_per_level = 3
 	dexterity = 10
 	mana_regen = 5.0
 
 
 func create_starting_item() -> Item:
-	return Item.create_weapon("Tree Branch", TreeBranch)
+	return ItemCatalog.create("Tree Branch")

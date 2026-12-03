@@ -1,11 +1,12 @@
 extends ProjectileWeapon
 class_name Fireball
-## Skill gem: a fiery bolt.
+## Skill gem: a fiery bolt. Needs a wand or staff.
 
 
 func _init() -> void:
 	weapon_name = "Fireball"
 	tags = [SkillTags.Tag.SPELL, SkillTags.Tag.PROJECTILE, SkillTags.Tag.FIRE]
+	required_weapon_types = [Item.WeaponType.WAND, Item.WeaponType.STAFF]
 	attack_type = AttackType.SPELL
 	min_damage = 10.0
 	max_damage = 16.0

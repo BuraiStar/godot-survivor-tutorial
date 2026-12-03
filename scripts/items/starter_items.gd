@@ -10,7 +10,9 @@ static func create_test_items() -> Array[Item]:
 	items.append(SkillGem.create("Magic Bolt", MagicBolt, "Fires a slow magic bolt."))
 	items.append(SkillGem.create("Fireball", Fireball, "Hurls a ball of fire."))
 	items.append(SkillGem.create("Power Shot", PowerShot, "Fires a powerful arrow."))
+	items.append(SkillGem.create("Split Shot", SplitShot, "Fires 3 arrows in a fan."))
 	items.append(SkillGem.create("Heavy Strike", HeavyStrike, "A slow, heavy melee hit."))
+	items.append(SkillGem.create("Cleave", Cleave, "Hits the target and enemies around it."))
 	items.append(SkillGem.create("Burning Aura", BurningAura, "Burns enemies around you."))
 
 	# Support gems: name, supported tags (empty = any skill), then effects.
@@ -23,15 +25,8 @@ static func create_test_items() -> Array[Item]:
 	items.append(_support("Searing Heat", [T.FIRE], {"damage_multiplier": 1.35}))
 	items.append(_support("Wide Aura", [T.AURA], {"attack_size_multiplier": 1.4}))
 
-	# Armour
-	items.append(_armour("Leather Cap", Item.ItemType.HELMET, 3, 5, 0))
-	items.append(_armour("Tattered Robe", Item.ItemType.BODY_ARMOUR, 2, 2, 0))
-	items.append(_armour("Wooden Buckler", Item.ItemType.SHIELD, 6, 2, 2))
-	items.append(_armour("Worn Gloves", Item.ItemType.GLOVES, 1, 2, 0))
-	items.append(_armour("Old Boots", Item.ItemType.BOOTS, 1, 3, 0))
-	items.append(_armour("Rope Belt", Item.ItemType.BELT, 2, 0, 0))
-	items.append(_armour("Iron Ring", Item.ItemType.RING, 0, 0, 3))
-	items.append(_armour("Copper Ring", Item.ItemType.RING, 1, 1, 0))
+	# Every weapon and armour piece (see ItemCatalog)
+	items.append_array(ItemCatalog.all_items())
 	return items
 
 
@@ -43,13 +38,3 @@ static func _support(name: String, supported_tags: Array, effects: Dictionary) -
 	for property in effects:
 		gem.set(property, effects[property])
 	return gem
-
-
-static func _armour(name: String, type: Item.ItemType, defence: float, evasion: float, spell_block: float) -> Item:
-	var item := Item.new()
-	item.item_name = name
-	item.item_type = type
-	item.defence = defence
-	item.evasion = evasion
-	item.spell_block = spell_block
-	return item
