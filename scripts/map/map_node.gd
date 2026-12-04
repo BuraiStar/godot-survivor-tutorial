@@ -5,6 +5,16 @@ class_name MapNode
 
 enum RoomType { START, MONSTER, ELITE, EVENT, BOSS, SHOP }
 
+## The room's shape (see Arena). Monster and elite rooms sometimes get a
+## special one (MapGenerator.LAYOUT_CHANCE); the rest are open fields with rocks.
+enum Layout { OPEN, VERTICAL, HORIZONTAL, CROSSES }
+const LAYOUT_NAMES := {
+	Layout.OPEN: "Open Field",
+	Layout.VERTICAL: "Narrow Pass (vertical)",
+	Layout.HORIZONTAL: "Narrow Pass (horizontal)",
+	Layout.CROSSES: "Crossroads Maze",
+}
+
 ## Seconds to survive in monster / elite rooms.
 const MONSTER_TIME := 30.0
 const ELITE_TIME := 45.0
@@ -26,8 +36,13 @@ var spawn_table: Array = []
 ## Boss rooms only.
 var boss_script: Script
 var boss_name := ""
+var layout: Layout = Layout.OPEN
 ## Shop rooms: what's for sale (made the first time you enter, see ShopStock).
 var shop_offers: Array = []
+
+
+func get_layout_name() -> String:
+	return LAYOUT_NAMES[layout]
 
 
 func has_enemies() -> bool:

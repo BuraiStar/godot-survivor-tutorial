@@ -1,0 +1,82 @@
+extends Node
+class_name GameSettings
+## Options the player picks, saved on this computer (user://settings.cfg).
+## The "Settings" autoload loads them when the game starts; read them
+## anywhere with e.g. GameSettings.auto_pickup, change them with
+## GameSettings.set_value() (applies and saves).
+
+const PATH := "user://settings.cfg"
+
+## Walk over items to pick them up (on by default). Off: use the pickup list / F key.
+static var auto_pickup := true
+## 0 to 1.
+static var music_volume := 1.0
+static var sfx_volume := 1.0
+## null = not chosen yet (the project default is used).
+static var fullscreen: Variant = null
+
+
+func _ready() -> void:
+	load_from_disk()
+
+
+static func load_from_disk() -> void:
+	var config := ConfigFile.new()
+	if config.load(PATH) == OK:
+		auto_pickup = config.get_value("gameplay", "auto_pickup", auto_pickup)
+		music_volume = config.get_value("audio", "music", music_volume)
+		sfx_volume = config.get_value("audio", "sfx", sfx_volume)
+		if config.has_section_key("display", "fullscreen"):
+			fullscreen = config.get_value("display", "fullscreen")
+	apply()
+
+
+## setting: "auto_pickup", "music_volume", "sfx_volume" or "fullscreen".
+static func set_value(setting: String, value: Variant) -> void:
+	match setting:
+		"auto_pickup":
+			auto_pickup = value
+		"music_volume":
+			music_volume = value
+		"sfx_volume":
+			sfx_volume = value
+		"fullscreen":
+			fullscreen = value
+	apply()
+	save()
+
+
+static func get_value(setting: String) -> Variant:
+	match setting:
+		"auto_pickup":
+			return auto_pickup
+		"music_volume":
+			return music_volume
+		"sfx_volume":
+			return sfx_volume
+	return fullscreen
+
+
+static func save() -> void:
+	var config := ConfigFile.new()
+	config.set_value("gameplay", "auto_pickup", auto_pickup)
+	config.set_value("audio", "music", music_volume)
+	config.set_value("audio", "sfx", sfx_volume)
+	if fullscreen != null:
+		config.set_value("display", "fullscreen", fullscreen)
+	config.save(PATH)
+
+
+static func apply() -> void:
+	_set_bus_volume("music", music_volume)
+	_set_bus_volume("sfx", sfx_volume)
+	if fullscreen != null and DisplayServer.get_name() != "headless":
+		var mode := DisplayServer.WINDOW_MODE_FULLSCREEN if fullscreen else DisplayServer.WINDOW_MODE_WINDOWED
+		if DisplayServer.window_get_mode() != mode:
+			DisplayServer.window_set_mode(mode)
+
+
+static func _set_bus_volume(bus_name: String, volume: float) -> void:
+	var bus := AudioServer.get_bus_index(bus_name)
+	if bus != -1:
+		AudioServer.set_bus_volume_db(bus, linear_to_db(volume))

@@ -13,7 +13,7 @@ const SKILLS := [
 	["Split Shot", "res://scripts/skills/split_shot.gd", "Fires 3 arrows in a fan.", "Ranger"],
 	["Mirror Shot", "res://scripts/skills/mirror_shot.gd", "An arrow that bounces between\nup to 3 enemies.", "Ranger"],
 	["Burning Arrow", "res://scripts/skills/burning_arrow.gd", "A flaming arrow that can ignite.", "Ranger"],
-	["Mirror Arrow", "res://scripts/skills/mirror_arrow.gd", "Every 15s, summons a clone with 15% of\nyour stats that taunts enemies.\nPut a skill gem in its FIRST socket:\nthe clone uses it, with the other supports.", "Ranger"],
+	["Mirror Arrow", "res://scripts/skills/mirror_arrow.gd", "Every 15s, summons a clone with 15% of\nyour stats that taunts enemies.\nPut a skill gem that costs mana (not an\naura) in its FIRST socket: the clone uses\nit, with the other supports.", "Ranger"],
 	["Heavy Strike", "res://scripts/skills/heavy_strike.gd", "A slow, heavy melee hit.", "Barbarian"],
 	["Cleave", "res://scripts/skills/cleave.gd", "Hits the target and enemies around it.", "Barbarian"],
 	["Cyclone", "res://scripts/skills/cyclone.gd", "Spin, rapidly hitting every\nenemy around you.", "Barbarian"],
@@ -63,6 +63,8 @@ static func all_supports() -> Array[Item]:
 	gems.append(_support("Heavy Blows", [T.MELEE], {"damage_multiplier": 1.4, "attack_speed_multiplier": 0.9}))
 	gems.append(_support("Searing Heat", [T.FIRE], {"damage_multiplier": 1.35}))
 	gems.append(_support("Wide Aura", [T.AURA], {"attack_size_multiplier": 1.4}))
+	gems.append(_support("Minion Life", [T.MINION], {"minion_life_multiplier": 1.6}))
+	gems.append(_support("Minion Damage", [T.MINION], {"minion_damage_multiplier": 1.5, "mana_cost_multiplier": 1.2}))
 	return gems
 
 

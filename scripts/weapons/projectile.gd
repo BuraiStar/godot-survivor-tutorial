@@ -38,6 +38,10 @@ func _physics_process(delta: float) -> void:
 	var step := speed * delta
 	global_position += direction * step
 	_distance_travelled += step
+	# Walls and rocks stop projectiles.
+	if Arena.current != null and Arena.current.is_blocked(global_position):
+		queue_free()
+		return
 
 	for target in BaseCharacter.find_living(get_tree(), target_groups):
 		if _already_hit.has(target):

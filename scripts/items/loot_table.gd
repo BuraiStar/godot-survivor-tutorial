@@ -35,8 +35,31 @@ static func roll(enemy_type: Enemy.EnemyType, player: BaseCharacter, floor_numbe
 	return items
 
 
-static func random_item(player: BaseCharacter, floor_number: int) -> Item:
-	match _pick(KINDS):
+## Chests: [kind, weight] (more gear), and how many items they hold.
+const CHEST_KINDS := [["gear", 60], ["orb", 25], ["skill", 8], ["support", 7]]
+const CHEST_ITEMS := Vector2i(2, 4)
+## Rare / unique enemies sometimes drop a chest instead of their items and gold.
+const CHEST_DROP_CHANCE := {Enemy.EnemyType.RARE: 0.08, Enemy.EnemyType.UNIQUE: 0.15}
+
+
+## How much better a chest's gear rarity is than normal: 2x on floor 1 up
+## to 5x on floor 10, sometimes up to 50% more on top.
+static func chest_rarity_boost(floor_number: int) -> float:
+	var base := clampf(2.0 + (floor_number - 1) / 3.0, 2.0, 5.0)
+	return base * (randf_range(1.0, 1.5) if randf() < 0.3 else 1.0)
+
+
+## What a chest holds (gold is added separately, see Chest).
+static func roll_chest(player: BaseCharacter, floor_number: int) -> Array[Item]:
+	var boost := chest_rarity_boost(floor_number)
+	var items: Array[Item] = []
+	for i in randi_range(CHEST_ITEMS.x, CHEST_ITEMS.y):
+		items.append(random_item(player, floor_number, boost, CHEST_KINDS))
+	return items
+
+
+static func random_item(player: BaseCharacter, floor_number: int, rarity_boost: float = 1.0, kinds: Array = KINDS) -> Item:
+	match _pick(kinds):
 		"orb":
 			return Currency.create(_pick(ORB_WEIGHTS))
 		"skill":
@@ -44,7 +67,7 @@ static func random_item(player: BaseCharacter, floor_number: int) -> Item:
 			return skills.pick_random()
 		"support":
 			return GemCatalog.all_supports().pick_random()
-	return ShopStock.random_gear(player, floor_number)
+	return ShopStock.random_gear(player, floor_number, rarity_boost)
 
 
 static func _pick(weighted: Array) -> Variant:

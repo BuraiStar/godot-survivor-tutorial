@@ -4,15 +4,23 @@ extends Node2D
 ##   Elite   - survive MapNode.ELITE_TIME seconds; many magic and rare enemies
 ##   Boss    - kill the boss
 ## Which enemies spawn is set on the room (MapNode) when the map is made.
-## Then it's back to the map (or the victory screen after the boss).
+## Once cleared, portals open to the next rooms on the map (walk into one),
+## or the victory screen after the last boss. Items left on the floor stay behind.
 const GRID_SIZE := 32
 const GRID_EXTENT := 2048
+## Chests per fight room: [count, weight].
+const CHEST_COUNTS := [[0, 40], [1, 45], [2, 15]]
+## Where chests can be (pixels from the start).
+const CHEST_DISTANCE := Vector2(150, 650)
+## How far above you the portals open.
+const PORTAL_DISTANCE := 80.0
 
 var player: BaseCharacter
 var room_type: MapNode.RoomType
 var spawner: EnemySpawner
 var ui: GameUI
 var boss: Enemy
+var arena: Arena
 
 var _time_left := 0.0
 var _room_done := false
@@ -32,6 +40,11 @@ func _ready() -> void:
 	ground.z_index = -10
 	ground.draw.connect(_draw_ground.bind(ground))
 	add_child(ground)
+
+	# Walls, rocks and the room's layout (see Arena).
+	arena = Arena.new(room.layout)
+	arena.name = "Arena"
+	add_child(arena)
 
 	player = RunState.player
 	player.position = Vector2.ZERO
@@ -62,11 +75,39 @@ func _ready() -> void:
 		MapNode.RoomType.ELITE:
 			_time_left = MapNode.ELITE_TIME
 		MapNode.RoomType.BOSS:
-			boss = spawner.spawn(room.boss_script, Vector2(0, -200), Enemy.EnemyType.BOSS)
+			boss = spawner.spawn(room.boss_script, arena.find_open_spot(Vector2(0, -200), 12.0), Enemy.EnemyType.BOSS)
 			boss.character_name = room.boss_name
 			boss.died.connect(_complete_room)
 		_:
 			_time_left = MapNode.MONSTER_TIME
+	_place_chests(room)
+	if room.layout != MapNode.Layout.OPEN:
+		ui.show_banner(room.get_layout_name(), 2.0)
+
+
+func _place_chests(room: MapNode) -> void:
+	var total := 0
+	for entry in CHEST_COUNTS:
+		total += entry[1]
+	var roll := randi_range(1, total)
+	var count := 0
+	for entry in CHEST_COUNTS:
+		roll -= entry[1]
+		if roll <= 0:
+			count = entry[0]
+			break
+	if room_type == MapNode.RoomType.ELITE:
+		count += 1
+	for i in count:
+		for attempt in 30:
+			var spot := Vector2.RIGHT.rotated(randf() * TAU) * randf_range(CHEST_DISTANCE.x, CHEST_DISTANCE.y)
+			if arena.is_walkable(spot, 12.0):
+				var chest := Chest.new()
+				chest.floor_number = room.get_floor()
+				chest.gold_multiplier = spawner.health_multiplier * Difficulty.get_stat(RunState.difficulty, "gold")
+				chest.position = spot
+				add_child(chest)
+				break
 
 
 func _physics_process(delta: float) -> void:
@@ -90,14 +131,9 @@ func _complete_room() -> void:
 		enemy.queue_free()
 	for projectile in find_children("*", "Projectile", false, false):
 		projectile.queue_free()
-	# Gold left on the ground is collected for you; items too (or kept for
-	# the next room if your inventory is still full).
+	# Gold left on the ground is collected for you (items you pick up yourself).
 	for pickup in get_tree().get_nodes_in_group("gold_pickup"):
 		pickup.collect(player)
-	for pickup in get_tree().get_nodes_in_group("item_pickup"):
-		if not player.inventory.add_item(pickup.item):
-			player.overflow_items.append(pickup.item)
-		pickup.queue_free()
 	ui.set_objective("")
 
 	# Only the boss on the last floor wins the run (codes can put bosses earlier).
@@ -107,10 +143,37 @@ func _complete_room() -> void:
 		ui.show_end_screen(true)
 		return
 
-	ui.show_banner("Room cleared!")
-	await get_tree().create_timer(1.5).timeout
+	ui.show_banner("Room cleared!", 2.0)
+	ui.set_objective("Walk into a portal (M: map)")
+	_open_portals()
+
+
+## One portal per room this one leads to, in an arc above the player.
+func _open_portals() -> void:
+	var room := RunState.current_node
+	var count := room.next.size()
+	for i in count:
+		var next: MapNode = RunState.map[room.layer + 1][room.next[i]]
+		var angle := -PI / 2.0 + (i - (count - 1) / 2.0) * 0.7
+		var portal := Portal.new()
+		portal.room = next
+		portal.position = arena.find_open_spot(player.position + Vector2.RIGHT.rotated(angle) * PORTAL_DISTANCE, 14.0)
+		portal.entered.connect(_enter_portal)
+		add_child(portal)
+
+
+func _enter_portal(next: MapNode) -> void:
+	if SceneTransition.is_busy():
+		return
 	# Take the player out before this scene is freed, so it survives to the next room.
-	SceneTransition.change_scene(RunState.MAP_SCENE, func(): remove_child(player))
+	var take_player := func(): remove_child(player)
+	if next.type in [MapNode.RoomType.MONSTER, MapNode.RoomType.ELITE, MapNode.RoomType.BOSS]:
+		RunState.enter_node(next)
+		SceneTransition.change_scene(RunState.GAME_SCENE, take_player)
+	else:
+		# Events and shops happen on the map screen.
+		RunState.pending_room = next
+		SceneTransition.change_scene(RunState.MAP_SCENE, take_player)
 
 
 ## Placeholder ground: a grid, so you can see yourself move.

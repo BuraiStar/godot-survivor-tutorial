@@ -21,6 +21,17 @@ func _ready() -> void:
 	_ui.map_enabled = false  # this screen already is the map
 	add_child(_ui)
 	_ui.setup(RunState.player)
+	if RunState.pending_room != null:
+		_open_pending_room()
+
+
+## Came through a portal to an event or shop: open it once the fade is done.
+func _open_pending_room() -> void:
+	var room := RunState.pending_room
+	RunState.pending_room = null
+	while SceneTransition.is_busy():
+		await get_tree().process_frame
+	_on_room_pressed(room)
 
 
 func _on_room_pressed(room: MapNode) -> void:

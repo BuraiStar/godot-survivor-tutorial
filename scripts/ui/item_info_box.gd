@@ -4,7 +4,8 @@ class_name ItemInfoBox
 ## ItemSlotUI calls show_for_slot / hide_for_slot through the "item_info" group.
 
 var _label: Label
-var _slot: ItemSlotUI
+## Whatever the box is showing for (a slot, a pickup row...).
+var _owner: Object
 
 
 func _ready() -> void:
@@ -21,19 +22,28 @@ func show_for_slot(slot: ItemSlotUI) -> void:
 	if item == null:
 		hide_box()
 		return
-	_slot = slot
-	_label.text = item.get_info_text(slot.character)
+	show_item(item, slot.character, slot)
+
+
+func hide_for_slot(slot: ItemSlotUI) -> void:
+	hide_for(slot)
+
+
+## Describes any item; source is whoever asked (hide_for(source) hides it again).
+func show_item(item: Item, character: BaseCharacter, source: Object) -> void:
+	_owner = source
+	_label.text = item.get_info_text(character)
 	reset_size()
 	show()
 
 
-func hide_for_slot(slot: ItemSlotUI) -> void:
-	if slot == _slot:
+func hide_for(source: Object) -> void:
+	if source == _owner:
 		hide_box()
 
 
 func hide_box() -> void:
-	_slot = null
+	_owner = null
 	hide()
 
 

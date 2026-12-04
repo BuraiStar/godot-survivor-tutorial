@@ -28,13 +28,15 @@ const ROOM_NAMES := {
 	MapNode.RoomType.BOSS: "Boss",
 	MapNode.RoomType.SHOP: "Shop",
 }
+## Same colours as the portals (see Portal): green event, blue monsters,
+## red elite, black boss, gold shop.
 const ROOM_COLOURS := {
 	MapNode.RoomType.START: Color(0.6, 0.6, 0.6),
-	MapNode.RoomType.MONSTER: Color(0.75, 0.3, 0.25),
-	MapNode.RoomType.ELITE: Color(0.9, 0.55, 0.15),
-	MapNode.RoomType.EVENT: Color(0.3, 0.55, 0.85),
-	MapNode.RoomType.BOSS: Color(0.6, 0.15, 0.6),
-	MapNode.RoomType.SHOP: Color(0.7, 0.55, 0.1),
+	MapNode.RoomType.MONSTER: Color(0.25, 0.45, 0.85),
+	MapNode.RoomType.ELITE: Color(0.85, 0.22, 0.2),
+	MapNode.RoomType.EVENT: Color(0.25, 0.7, 0.35),
+	MapNode.RoomType.BOSS: Color(0.12, 0.06, 0.14),
+	MapNode.RoomType.SHOP: Color(0.8, 0.62, 0.12),
 }
 
 ## False = rooms can't be clicked (the in-room overlay).
@@ -167,7 +169,7 @@ func _show_room_info(room: MapNode) -> void:
 		return
 
 	var difficulty := RunState.difficulty
-	_add_label(_info_box, "%s  (floor %d)" % [ROOM_NAMES[room.type], room.get_floor()], ROOM_COLOURS[room.type])
+	_add_label(_info_box, "%s  (floor %d)" % [ROOM_NAMES[room.type], room.get_floor()], ROOM_COLOURS[room.type].lightened(0.4))
 	if room.visited:
 		var here := room == RunState.current_node
 		var visited_text := "Visited" if not here else ("You are here\n(click to go back in)" if room.type == MapNode.RoomType.SHOP else "You are here")
@@ -181,6 +183,8 @@ func _show_room_info(room: MapNode) -> void:
 		return
 
 	_add_label(_info_box, room.roster_name, Color(1.0, 0.8, 0.4))
+	if room.layout != MapNode.Layout.OPEN:
+		_add_label(_info_box, "Map: " + room.get_layout_name(), Color(0.75, 1.0, 0.75))
 	if room.boss_script != null:
 		_add_enemy_row(room.boss_script, "Boss: " + room.boss_name, Enemy.TYPE_STATS[Enemy.EnemyType.BOSS][3])
 	var total := 0

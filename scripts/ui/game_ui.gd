@@ -5,6 +5,8 @@ class_name GameUI
 ##   O   - skill gems (left) + inventory (right)
 ##   C   - character sheet (left)
 ##   M   - the floor map, to plan your next room (not on the map screen)
+##   F   - pick up the nearest item on the floor
+## Drag an item out of a panel onto the game to throw it away.
 ## The shop (opened by the map screen) shows the shop left + inventory right.
 ##   Esc - close open panels, or open the pause menu
 ## The game is paused while any panel or menu is open.
@@ -36,11 +38,20 @@ var enemy_info_bar: EnemyInfoBar
 var exp_bar: ProgressBar
 ## The M-key map; made when opened and freed when closed, so it's always current.
 var map_board: MapBoard
+## Items on the floor near you, with Take buttons.
+var pickup_list: PickupList
+## Behind the panels: drag an item out onto the game to throw it away.
+var drop_zone: DropZone
 
 
 func setup(player_: BaseCharacter) -> void:
 	player = player_
 	process_mode = Node.PROCESS_MODE_ALWAYS  # keep working while the game is paused
+	add_to_group("game_ui")
+
+	drop_zone = DropZone.new()  # first, so every panel is on top of it
+	add_child(drop_zone)
+	drop_zone.setup(player)
 
 	hud = Hud.new()
 	add_child(hud)
@@ -63,8 +74,12 @@ func setup(player_: BaseCharacter) -> void:
 	add_child(enemy_info_bar)
 	_build_exp_bar()
 
+	pickup_list = PickupList.new()
+	add_child(pickup_list)
+
 	info_box = ItemInfoBox.new()  # added last so it's drawn on top
 	add_child(info_box)
+	pickup_list.setup(player, info_box)
 
 	var drag_preview := DragPreview.new()  # above everything, even the info box
 	add_child(drag_preview)
@@ -97,9 +112,14 @@ func set_objective(text: String) -> void:
 
 
 ## Big text in the middle of the screen, e.g. "Room cleared!".
-func show_banner(text: String) -> void:
+## Big text in the middle of the screen. duration > 0: hides it after that many seconds.
+func show_banner(text: String, duration: float = 0.0) -> void:
 	banner_label.text = text
 	banner_label.show()
+	if duration > 0.0:
+		await get_tree().create_timer(duration).timeout
+		if banner_label.text == text:
+			banner_label.hide()
 
 
 func _process(_delta: float) -> void:
@@ -166,6 +186,7 @@ func _make_centered_label(font_size: int, y: float) -> Label:
 
 func _add_panel(panel: UIPanel, title: String, left_side: bool) -> UIPanel:
 	add_child(panel)
+	panel.add_to_group("drop_blocker")  # dropping on a panel doesn't throw the item away
 	panel.setup(player, title)
 	panel.anchor_top = 0.0
 	panel.anchor_bottom = 1.0
@@ -195,6 +216,7 @@ func set_mode(new_mode: Mode) -> void:
 	hud.visible = mode == Mode.NONE
 	orb_hud.visible = mode == Mode.NONE
 	objective_label.visible = mode == Mode.NONE
+	pickup_list.visible = mode == Mode.NONE
 	if mode != Mode.NONE:
 		enemy_info_bar.show_enemy(null)
 	if mode == Mode.CHARACTER:
@@ -254,6 +276,8 @@ func _unhandled_input(event: InputEvent) -> void:
 		toggle_mode(Mode.CHARACTER)
 	elif event.is_action_pressed("open_map") and map_enabled:
 		toggle_mode(Mode.MAP)
+	elif event.is_action_pressed("pick_up") and mode == Mode.NONE:
+		pickup_list.pick_up_nearest()
 	else:
 		return
 	get_viewport().set_input_as_handled()

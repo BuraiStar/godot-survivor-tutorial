@@ -59,6 +59,10 @@ func attack(target: BaseCharacter) -> void:
 	_clone.position = wielder.position + direction * CLONE_DISTANCE
 	wielder.get_parent().add_child(_clone)
 	_clone.copy_from(wielder, CLONE_SHARE, CLONE_DURATION)
+	# Minion supports (Minion Life, Minion Damage) in this slot.
+	_clone.max_health *= _support_product("minion_life_multiplier")
+	_clone.health = _clone.max_health
+	_clone.damage_multiplier *= _support_product("minion_damage_multiplier")
 	_clone.use_skill(inner, supports)
 
 

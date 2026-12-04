@@ -30,6 +30,8 @@ func build() -> void:
 	center.add_child(grid)
 	scroll.add_child(center)
 
+	content.add_child(DropSlot.new().setup(character))
+
 	var hint := Label.new()
 	hint.text = "Drag items to move or equip them.\nRed name: requirements not met."
 	hint.modulate = Color(1, 1, 1, 0.5)

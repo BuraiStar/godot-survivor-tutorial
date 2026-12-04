@@ -22,6 +22,10 @@ const ROOM_WEIGHTS := [
 	[MapNode.RoomType.SHOP, 12],
 ]
 
+## Chance for a monster or elite room to get a special layout (map modifier).
+const LAYOUT_CHANCE := 0.3
+const SPECIAL_LAYOUTS := [MapNode.Layout.VERTICAL, MapNode.Layout.HORIZONTAL, MapNode.Layout.CROSSES]
+
 ## Codes (typed on the hero select screen, any case) -> room type for layers 2-9.
 const CODES := {
 	"boss": MapNode.RoomType.BOSS,
@@ -54,6 +58,8 @@ static func generate(code: String = "") -> Array:
 			if count > 1:
 				room.offset = Vector2(randf_range(-8, 8), randf_range(-3, 3))
 			_pick_enemies(room)
+			if room.type in [MapNode.RoomType.MONSTER, MapNode.RoomType.ELITE] and randf() < LAYOUT_CHANCE:
+				room.layout = SPECIAL_LAYOUTS.pick_random()
 			rooms.append(room)
 		layers.append(rooms)
 

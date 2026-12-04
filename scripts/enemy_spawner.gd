@@ -45,7 +45,20 @@ func _physics_process(delta: float) -> void:
 		return
 	if get_tree().get_nodes_in_group("enemy").size() >= max_enemies:
 		return
-	spawn(_pick_enemy(), player.global_position + Vector2.RIGHT.rotated(randf() * TAU) * spawn_radius, _roll_type())
+	var at := find_spawn_point(player.global_position)
+	if at != Vector2.INF:
+		spawn(_pick_enemy(), at, _roll_type())
+
+
+## A random spot about spawn_radius from the player that isn't inside a wall
+## (Vector2.INF if none was found this time).
+func find_spawn_point(around: Vector2) -> Vector2:
+	for attempt in 24:
+		var distance := spawn_radius * randf_range(0.8, 1.3)
+		var at := around + Vector2.RIGHT.rotated(randf() * TAU) * distance
+		if Arena.current == null or Arena.current.is_walkable(at, 8.0):
+			return at
+	return Vector2.INF
 
 
 func get_spawn_interval() -> float:

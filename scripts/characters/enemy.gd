@@ -161,10 +161,28 @@ func get_chase_target() -> BaseCharacter:
 	return closest
 
 
+## Line of sight to the target is re-checked this often (seconds).
+const SIGHT_CHECK_TIME := 0.2
+var _sight_timer := 0.0
+var _can_see_target := true
+
+
 func get_move_direction() -> Vector2:
 	var player := get_chase_target()
 	if player == null:
 		return Vector2.ZERO
+
+	# Something in the way: follow the arena's path around it.
+	var arena := Arena.current
+	if arena != null:
+		_sight_timer -= get_physics_process_delta_time()
+		if _sight_timer <= 0.0:
+			_sight_timer = SIGHT_CHECK_TIME * randf_range(0.8, 1.2)
+			_can_see_target = arena.has_line_of_sight(global_position, player.global_position)
+		if not _can_see_target:
+			var around := arena.get_flow_direction(global_position)
+			if around != Vector2.ZERO:
+				return around
 
 	var to_player := player.global_position - global_position
 	var distance := to_player.length()
@@ -217,8 +235,16 @@ func die() -> void:
 		player.gain_exp(exp_reward)
 	for modifier in modifiers:
 		modifier.on_death(self)
-	_drop_gold()
-	_drop_loot()
+	# Rare and unique enemies sometimes drop a chest instead of gold and items.
+	if randf() < LootTable.CHEST_DROP_CHANCE.get(enemy_type, 0.0) and get_parent() != null:
+		var chest := Chest.new()
+		chest.floor_number = floor_number
+		chest.gold_multiplier = gold_multiplier
+		chest.position = position
+		get_parent().add_child.call_deferred(chest)
+	else:
+		_drop_gold()
+		_drop_loot()
 	super()
 
 

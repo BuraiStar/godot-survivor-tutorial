@@ -68,16 +68,19 @@ static func _scale_price(price: int, floor_number: int) -> int:
 # --- Gear ----------------------------------------------------------------------
 
 ## A random weapon or armour piece for the player's class, with tier and
-## rarity depending on the floor.
-static func random_gear(player: BaseCharacter, floor_number: int) -> Item:
+## rarity depending on the floor. rarity_boost multiplies the magic and rare
+## chances (chests use 2-5x).
+static func random_gear(player: BaseCharacter, floor_number: int, rarity_boost: float = 1.0) -> Item:
 	var candidates := ItemCatalog.all_items().filter(func(item): return suits_class(item, player))
 	var weights := candidates.map(func(item): return tier_weight(get_tier(item), floor_number))
 	var item: Item = candidates[_weighted_index(weights)]
 	item.item_level = floor_number
+	var rare := minf(rare_chance(floor_number) * rarity_boost, 0.85)
+	var magic := minf(magic_chance(floor_number) * rarity_boost, 1.0 - rare)
 	var roll := randf()
-	if roll < rare_chance(floor_number):
+	if roll < rare:
 		Affixes.make_rare(item)
-	elif roll < rare_chance(floor_number) + magic_chance(floor_number):
+	elif roll < rare + magic:
 		Affixes.make_magic(item)
 	return item
 

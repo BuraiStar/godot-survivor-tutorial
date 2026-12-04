@@ -20,6 +20,7 @@ static func create_basic_attack() -> SkillGem:
 
 var _tags_cache: Array = []
 var _weapon_types_cache: Array = []
+var _mana_cost_cache := 0.0
 var _cached := false
 
 
@@ -28,6 +29,12 @@ var _cached := false
 func get_tags() -> Array:
 	_read_script()
 	return _tags_cache
+
+
+## Whether using the skill costs mana (auras and the Attack gem don't).
+func uses_mana() -> bool:
+	_read_script()
+	return _mana_cost_cache > 0.0
 
 
 ## Weapon types the skill needs one of (empty = any weapon, or none).
@@ -44,6 +51,7 @@ func _read_script() -> void:
 		var weapon := create_weapon_node()
 		_tags_cache = weapon.tags.duplicate()
 		_weapon_types_cache = weapon.required_weapon_types.duplicate()
+		_mana_cost_cache = weapon.mana_cost
 		weapon.free()
 
 

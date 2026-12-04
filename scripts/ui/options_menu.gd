@@ -1,6 +1,6 @@
 extends Control
 class_name OptionsMenu
-## Fullscreen toggle and volume sliders. Esc or Back closes it.
+## Fullscreen, volume and gameplay options (saved, see GameSettings). Esc or Back closes it.
 
 signal closed
 
@@ -15,8 +15,15 @@ func _ready() -> void:
 	fullscreen.toggled.connect(_on_fullscreen_toggled)
 	box.add_child(fullscreen)
 
-	_add_volume_slider(box, "Music", "music")
-	_add_volume_slider(box, "Sound effects", "sfx")
+	_add_volume_slider(box, "Music", "music_volume")
+	_add_volume_slider(box, "Sound effects", "sfx_volume")
+
+	var auto_pickup := CheckButton.new()
+	auto_pickup.text = "Auto pick up items"
+	auto_pickup.tooltip_text = "On: walk over items to pick them up.\nOff: pick them up from the list next to you (or press F)."
+	auto_pickup.button_pressed = GameSettings.auto_pickup
+	auto_pickup.toggled.connect(func(on: bool): GameSettings.set_value("auto_pickup", on))
+	box.add_child(auto_pickup)
 	MenuHelpers.add_button(box, "Back", close)
 
 
@@ -32,16 +39,11 @@ func close() -> void:
 
 
 func _on_fullscreen_toggled(on: bool) -> void:
-	if on:
-		DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_FULLSCREEN)
-	else:
-		DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_WINDOWED)
+	GameSettings.set_value("fullscreen", on)
 
 
-func _add_volume_slider(box: VBoxContainer, text: String, bus_name: String) -> void:
-	var bus := AudioServer.get_bus_index(bus_name)
-	if bus == -1:
-		return
+## setting: "music_volume" or "sfx_volume" (see GameSettings).
+func _add_volume_slider(box: VBoxContainer, text: String, setting: String) -> void:
 	var label := Label.new()
 	label.text = text
 	box.add_child(label)
@@ -50,6 +52,6 @@ func _add_volume_slider(box: VBoxContainer, text: String, bus_name: String) -> v
 	slider.min_value = 0.0
 	slider.max_value = 1.0
 	slider.step = 0.05
-	slider.value = db_to_linear(AudioServer.get_bus_volume_db(bus))
-	slider.value_changed.connect(func(value: float): AudioServer.set_bus_volume_db(bus, linear_to_db(value)))
+	slider.value = GameSettings.get_value(setting)
+	slider.value_changed.connect(func(value: float): GameSettings.set_value(setting, value))
 	box.add_child(slider)

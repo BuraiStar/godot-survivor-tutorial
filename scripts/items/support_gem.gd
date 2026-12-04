@@ -9,6 +9,9 @@ class_name SupportGem
 @export var attack_size_multiplier: float = 1.0
 @export var mana_cost_multiplier: float = 1.0
 @export var added_projectiles: int = 0
+## Minion supports: life and damage of minions (Mirror Arrow's clone).
+@export var minion_life_multiplier: float = 1.0
+@export var minion_damage_multiplier: float = 1.0
 ## The skill must have at least one of these tags. Empty = works with any skill.
 @export var supported_tags: Array[SkillTags.Tag] = []
 
@@ -40,6 +43,10 @@ func get_info_text(character: BaseCharacter = null) -> String:
 		lines.append("%+d%% more attack speed" % roundi((attack_speed_multiplier - 1.0) * 100))
 	if attack_size_multiplier != 1.0:
 		lines.append("%+d%% more attack size" % roundi((attack_size_multiplier - 1.0) * 100))
+	if minion_life_multiplier != 1.0:
+		lines.append("%+d%% more minion life" % roundi((minion_life_multiplier - 1.0) * 100))
+	if minion_damage_multiplier != 1.0:
+		lines.append("%+d%% more minion damage" % roundi((minion_damage_multiplier - 1.0) * 100))
 	if added_projectiles != 0:
 		lines.append("%+d projectiles" % added_projectiles)
 	if mana_cost_multiplier != 1.0:

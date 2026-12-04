@@ -22,6 +22,9 @@ var current_node: MapNode
 var difficulty: Difficulty.Level = Difficulty.Level.NORMAL
 ## Code entered on the hero select screen ("" = none). See MapGenerator.CODES.
 var map_code := ""
+## A room chosen through a portal that the map screen should open as soon as
+## it appears (events and shops happen there). null = none.
+var pending_room: MapNode
 
 
 func is_running() -> bool:
@@ -41,6 +44,7 @@ func start_run(hero_index: int, difficulty_: Difficulty.Level = difficulty) -> v
 
 
 func end_run() -> void:
+	pending_room = null
 	if is_instance_valid(player):
 		if player.get_parent() != null:
 			player.get_parent().remove_child(player)

@@ -267,9 +267,11 @@ func can_place_at(location: ItemLocation, item: Item) -> bool:
 				return false
 			if item == null:
 				return true
-			# A modifiable skill's first socket takes a skill gem instead.
+			# A modifiable skill's first socket takes a skill gem instead: one
+			# that costs mana (so no auras on minions) and isn't modifiable itself.
 			if is_skill_socket(location):
 				return item is SkillGem and not item.locked and meets_requirements(item) \
+					and item.uses_mana() \
 					and not item.get_tags().has(SkillTags.Tag.MODIFIABLE) \
 					and has_weapon_for(item.get_required_weapon_types())
 			return item is SupportGem and meets_requirements(item) \
@@ -438,6 +440,26 @@ func remove_item_at(location: ItemLocation) -> Item:
 	return item
 
 
+## Seconds before an item you threw away can be picked up again.
+const THROW_AWAY_PICKUP_DELAY := 30.0
+
+
+## Whether the item at location can be thrown away (not the locked Attack gem).
+func can_throw_away(location: ItemLocation) -> bool:
+	var item := get_item_at(location)
+	return item != null and not item.locked
+
+
+## Takes the item out and drops it on the floor (it can't be picked up for
+## THROW_AWAY_PICKUP_DELAY seconds). Outside a room (on the map) it's gone.
+func throw_away(location: ItemLocation) -> void:
+	if not can_throw_away(location):
+		return
+	var item := remove_item_at(location)
+	if item != null and is_inside_tree() and get_parent() is Node2D:
+		drop_item(item, THROW_AWAY_PICKUP_DELAY)
+
+
 ## Moves the item at "from" to "to", swapping with whatever is there.
 func move_item(from: ItemLocation, to: ItemLocation) -> bool:
 	if not can_move_item(from, to):
@@ -541,14 +563,15 @@ func give_item(item: Item) -> void:
 
 
 ## Drops an item on the floor next to you (or keeps it for the next room
-## when you're not in one).
-func drop_item(item: Item) -> void:
+## when you're not in one). pickup_delay: seconds before it can be picked up.
+func drop_item(item: Item, pickup_delay: float = 0.0) -> void:
 	var world := get_parent() as Node2D
 	if world == null or not is_inside_tree():
 		overflow_items.append(item)
 		return
 	var pickup := ItemPickup.new()
 	pickup.item = item
+	pickup.pickup_delay = pickup_delay
 	pickup.position = position + Vector2.RIGHT.rotated(randf() * TAU) * randf_range(14, 24)
 	world.add_child(pickup)
 
