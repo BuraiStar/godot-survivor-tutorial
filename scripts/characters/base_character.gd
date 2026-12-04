@@ -46,6 +46,10 @@ const LEVELS_PER_SKILL_SLOT := 5
 @export var max_energy_shield: float = 0.0
 ## Mana regained per second.
 @export var mana_regen: float = 1.0
+## Energy shield starts recharging after this many seconds without taking damage...
+@export var energy_shield_recharge_delay: float = 2.0
+## ...at this share of max energy shield per second (0.15 = 15%/s).
+@export var energy_shield_recharge_rate: float = 0.15
 @export var strength: int = 10
 @export var intelligence: int = 10
 @export var dexterity: int = 10
@@ -97,6 +101,9 @@ var chill_amount := 0.0
 var chill_time := 0.0
 var ignite_dps := 0.0
 var ignite_time := 0.0
+
+## Seconds since this character last took damage (for energy shield recharge).
+var time_since_damage := 999.0
 
 ## Players only (see _update_player_movement).
 var stamina: float
@@ -444,6 +451,7 @@ func _physics_process(delta: float) -> void:
 		return
 	if mana < max_mana and mana_regen > 0.0:
 		restore_mana(mana_regen * delta)
+	_update_energy_shield(delta)
 
 	_update_status_effects(delta)
 	if is_enemy_type:
@@ -577,6 +585,7 @@ func character_update(_delta: float) -> void:
 func take_damage(amount: float) -> void:
 	if amount <= 0.0 or health <= 0.0 or is_dashing():
 		return
+	time_since_damage = 0.0  # interrupts energy shield recharge
 
 	if shield > 0.0:
 		var absorbed := minf(shield, amount)
@@ -595,6 +604,18 @@ func take_damage(amount: float) -> void:
 		health_changed.emit(health, max_health)
 		if health <= 0.0:
 			die()
+
+
+## Energy shield recharges once you haven't been hit for a while.
+func _update_energy_shield(delta: float) -> void:
+	time_since_damage += delta
+	if is_recharging_energy_shield():
+		energy_shield = minf(energy_shield + max_energy_shield * energy_shield_recharge_rate * delta, max_energy_shield)
+		energy_shield_changed.emit(energy_shield, max_energy_shield)
+
+
+func is_recharging_energy_shield() -> bool:
+	return energy_shield < max_energy_shield and time_since_damage >= energy_shield_recharge_delay
 
 
 func heal(amount: float) -> void:

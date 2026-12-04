@@ -19,6 +19,7 @@ var mode := Mode.NONE
 var map_enabled := true
 
 var hud: Hud
+var orb_hud: OrbHud
 var inventory_panel: InventoryPanel
 var equipment_panel: EquipmentPanel
 var skill_gem_panel: SkillGemPanel
@@ -42,6 +43,9 @@ func setup(player_: BaseCharacter) -> void:
 	hud = Hud.new()
 	add_child(hud)
 	hud.setup(player)
+	orb_hud = OrbHud.new()
+	add_child(orb_hud)
+	orb_hud.setup(player)
 
 	equipment_panel = _add_panel(EquipmentPanel.new(), "Equipment", true)
 	skill_gem_panel = _add_panel(SkillGemPanel.new(), "Skill Gems", true)
@@ -136,8 +140,9 @@ func _build_exp_bar() -> void:
 	exp_bar.anchor_top = 1.0
 	exp_bar.anchor_bottom = 1.0
 	# Kept clear of the very bottom edge so it isn't hidden by a taskbar.
-	exp_bar.offset_left = 6
-	exp_bar.offset_right = -6
+	# Runs between the health and mana orbs.
+	exp_bar.offset_left = OrbHud.get_side_width()
+	exp_bar.offset_right = -OrbHud.get_side_width()
 	exp_bar.offset_top = -16
 	exp_bar.offset_bottom = -10
 	exp_bar.custom_minimum_size = Vector2.ZERO
@@ -183,6 +188,7 @@ func set_mode(new_mode: Mode) -> void:
 	character_sheet.visible = mode == Mode.CHARACTER
 	inventory_panel.visible = mode == Mode.INVENTORY or mode == Mode.SKILLS
 	hud.visible = mode == Mode.NONE
+	orb_hud.visible = mode == Mode.NONE
 	objective_label.visible = mode == Mode.NONE
 	if mode != Mode.NONE:
 		enemy_info_bar.show_enemy(null)

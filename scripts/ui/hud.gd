@@ -1,15 +1,12 @@
 extends MarginContainer
 class_name Hud
-## Health / energy shield / mana / stamina bars, dash cooldown and level,
-## top-left of the screen.
-## (The exp bar runs along the bottom of the screen; see GameUI.)
+## Name, level, stamina bar and dash cooldown, top-left of the screen.
+## (Health, energy shield and mana are orbs, see OrbHud; the exp bar runs
+## along the bottom, see GameUI.)
 
 const BAR_SIZE := Vector2(110, 6)
 
 var character: BaseCharacter
-var _health_bar: ProgressBar
-var _energy_shield_bar: ProgressBar
-var _mana_bar: ProgressBar
 var _stamina_bar: ProgressBar
 ## Fills back up while the dash is on cooldown.
 var _dash_bar: ProgressBar
@@ -27,11 +24,7 @@ func setup(character_: BaseCharacter) -> void:
 	add_child(box)
 	_level_label = Label.new()
 	box.add_child(_level_label)
-	_health_bar = _make_bar(Color(0.8, 0.2, 0.2), box)
-	_energy_shield_bar = _make_bar(Color(0.55, 0.75, 0.95), box)
-	_mana_bar = _make_bar(Color(0.25, 0.4, 0.9), box)
 	_stamina_bar = _make_bar(Color(0.45, 0.8, 0.3), box)
-	_stamina_bar.custom_minimum_size.y = 4
 	_dash_bar = _make_bar(Color(0.9, 0.9, 0.9), box)
 	_dash_bar.custom_minimum_size = Vector2(40, 3)
 	_dash_bar.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
@@ -40,10 +33,6 @@ func setup(character_: BaseCharacter) -> void:
 func _process(_delta: float) -> void:
 	if not is_instance_valid(character):
 		return
-	_set_bar(_health_bar, character.health, character.max_health)
-	_set_bar(_energy_shield_bar, character.energy_shield, character.max_energy_shield)
-	_energy_shield_bar.visible = character.max_energy_shield > 0.0
-	_set_bar(_mana_bar, character.mana, character.max_mana)
 	_set_bar(_stamina_bar, character.stamina, character.max_stamina)
 	# Stamina bar dims while exhausted (out of stamina, Shift still held).
 	_stamina_bar.modulate.a = 0.5 if character.exhausted else 1.0
