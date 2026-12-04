@@ -68,8 +68,10 @@ func show_enemy(new_enemy: Enemy) -> void:
 
 func _rebuild() -> void:
 	visible = enemy != null
+	# remove + queue_free (not free): this can run from a button's own signal.
 	for child in _modifier_box.get_children():
-		child.free()
+		_modifier_box.remove_child(child)
+		child.queue_free()
 	if enemy == null:
 		return
 	_name_label.text = enemy.get_display_name()

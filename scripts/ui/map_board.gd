@@ -74,8 +74,10 @@ func _ready() -> void:
 
 ## Rebuilds the rooms (call after the current room changes).
 func refresh() -> void:
+	# remove + queue_free (not free): this can run from a button's own signal.
 	for child in _canvas.get_children():
-		child.free()
+		_canvas.remove_child(child)
+		child.queue_free()
 	for layer in RunState.map:
 		for room: MapNode in layer:
 			_canvas.add_child(_make_room_button(room))
@@ -152,8 +154,10 @@ func _build_info_panel() -> void:
 
 func _show_room_info(room: MapNode) -> void:
 	_hovered = room
+	# remove + queue_free (not free): this can run from a button's own signal.
 	for child in _info_box.get_children():
-		child.free()
+		_info_box.remove_child(child)
+		child.queue_free()
 	_info_panel.visible = room != null
 	_info_panel.reset_size()
 	if room == null:
