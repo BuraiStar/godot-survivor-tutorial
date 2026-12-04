@@ -18,7 +18,7 @@ func build() -> void:
 	content.add_child(_rows)
 
 	var hint := Label.new()
-	hint.text = "Big socket: skill gem. Small: supports.\nA: your basic weapon attack.\nRed support: doesn't fit the skill."
+	hint.text = "Big socket: skill gem. Small: supports.\nA: your basic weapon attack. Red: doesn't fit.\nGreen socket: holds a skill gem (Mirror Arrow)."
 	hint.modulate = Color(1, 1, 1, 0.5)
 	hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	content.add_child(hint)
@@ -84,6 +84,12 @@ func refresh() -> void:
 		var weapons: Array[Weapon] = []
 		if index == ItemLocation.ATTACK_SLOT:
 			weapons = character.get_attack_weapons()
+		elif character.skill_slots[index].weapon_node is MirrorArrow:
+			_info_labels[index].text = character.skill_slots[index].weapon_node.describe(character)
+			continue
+		elif character.is_modifiable_slot(index) and character.get_inner_skill(index) == null:
+			_info_labels[index].text = "   (put a skill gem in the first socket)"
+			continue
 		elif character.skill_slots[index].weapon_node != null:
 			weapons.append(character.skill_slots[index].weapon_node)
 		elif character.skill_slots[index].skill_gem != null:

@@ -38,6 +38,8 @@ const TYPE_STATS := {
 
 ## Scales the gold this enemy drops (set by the spawner from floor and difficulty).
 var gold_multiplier := 1.0
+## Floor it spawned on: decides the tier and rarity of the gear it drops.
+var floor_number := 1
 
 ## Rolled in _ready() for magic and rare enemies. Set it before adding the
 ## enemy to the scene to choose them yourself.
@@ -136,6 +138,7 @@ func on_hit(target: BaseCharacter, damage: float) -> void:
 
 
 func character_update(delta: float) -> void:
+	_show_dot_numbers(delta)
 	for modifier in modifiers:
 		modifier.update(self, delta)
 
@@ -146,9 +149,21 @@ func get_player() -> BaseCharacter:
 	return _player
 
 
+## Who to walk towards: the closest of you and your clones (clones taunt).
+func get_chase_target() -> BaseCharacter:
+	var closest: BaseCharacter = null
+	var closest_distance := INF
+	for other in get_opponents():
+		var distance := global_position.distance_squared_to(other.global_position)
+		if distance < closest_distance:
+			closest = other
+			closest_distance = distance
+	return closest
+
+
 func get_move_direction() -> Vector2:
-	var player := get_player()
-	if player == null or player.health <= 0.0:
+	var player := get_chase_target()
+	if player == null:
 		return Vector2.ZERO
 
 	var to_player := player.global_position - global_position
@@ -163,10 +178,37 @@ func get_move_direction() -> Vector2:
 	return to_player.normalized()
 
 
-func take_damage(amount: float) -> void:
-	super(amount)
+func take_damage(amount: float, damage_type: int = SkillTags.Tag.PHYSICAL, crit: bool = false) -> void:
+	super(amount, damage_type, crit)
 	if not is_damage_over_time:
 		_flash()
+
+
+## Burning damage is added up and shown every DOT_NUMBER_INTERVAL seconds,
+## instead of a number every frame.
+const DOT_NUMBER_INTERVAL := 0.5
+var _dot_total := 0.0
+var _dot_type := SkillTags.Tag.FIRE
+var _dot_timer := 0.0
+
+
+func _on_damage_taken(amount: float, damage_type: int, crit: bool) -> void:
+	if get_parent() == null:
+		return
+	if is_damage_over_time:
+		_dot_total += amount
+		_dot_type = damage_type
+		return
+	DamageNumber.spawn(get_parent(), global_position, amount, damage_type, crit)
+
+
+func _show_dot_numbers(delta: float) -> void:
+	_dot_timer += delta
+	if _dot_timer >= DOT_NUMBER_INTERVAL:
+		_dot_timer = 0.0
+		if _dot_total >= 0.5 and get_parent() != null:
+			DamageNumber.spawn(get_parent(), global_position, _dot_total, _dot_type, false)
+		_dot_total = 0.0
 
 
 func die() -> void:
@@ -176,7 +218,21 @@ func die() -> void:
 	for modifier in modifiers:
 		modifier.on_death(self)
 	_drop_gold()
+	_drop_loot()
 	super()
+
+
+## Gear, gems and orbs (see LootTable), scattered on the floor.
+func _drop_loot() -> void:
+	if get_parent() == null:
+		return
+	var items := LootTable.roll(enemy_type, get_player(), floor_number)
+	for i in items.size():
+		var pickup := ItemPickup.new()
+		pickup.item = items[i]
+		# Stacked in a column so the names don't overlap.
+		pickup.position = position + Vector2(randf_range(-6, 6), (i - (items.size() - 1) / 2.0) * 18.0)
+		get_parent().add_child.call_deferred(pickup)
 
 
 func _drop_gold() -> void:

@@ -26,6 +26,13 @@ func _ready() -> void:
 	var room := RunState.current_node
 	room_type = room.type
 
+	# The ground sits below everything, so pickups (z_index -1) still show over it.
+	var ground := Node2D.new()
+	ground.name = "Ground"
+	ground.z_index = -10
+	ground.draw.connect(_draw_ground.bind(ground))
+	add_child(ground)
+
 	player = RunState.player
 	player.position = Vector2.ZERO
 	player.velocity = Vector2.ZERO
@@ -34,12 +41,18 @@ func _ready() -> void:
 	spawner = EnemySpawner.new()
 	spawner.name = "EnemySpawner"
 	spawner.difficulty = RunState.difficulty
+	spawner.floor_number = room.get_floor()
 	spawner.health_multiplier = room.get_floor_health_multiplier()
 	spawner.magic_chance = room.get_magic_chance(RunState.difficulty)
 	spawner.rare_chance = room.get_rare_chance(RunState.difficulty)
 	if room.has_enemies():
 		spawner.spawn_table = room.spawn_table
 	add_child(spawner)
+
+	# Items that didn't fit in the inventory on the map land next to you.
+	for item in player.overflow_items:
+		player.drop_item.call_deferred(item)
+	player.overflow_items.clear()
 
 	ui = GameUI.new()
 	add_child(ui)
@@ -77,9 +90,14 @@ func _complete_room() -> void:
 		enemy.queue_free()
 	for projectile in find_children("*", "Projectile", false, false):
 		projectile.queue_free()
-	# Gold left on the ground is collected for you.
+	# Gold left on the ground is collected for you; items too (or kept for
+	# the next room if your inventory is still full).
 	for pickup in get_tree().get_nodes_in_group("gold_pickup"):
 		pickup.collect(player)
+	for pickup in get_tree().get_nodes_in_group("item_pickup"):
+		if not player.inventory.add_item(pickup.item):
+			player.overflow_items.append(pickup.item)
+		pickup.queue_free()
 	ui.set_objective("")
 
 	# Only the boss on the last floor wins the run (codes can put bosses earlier).
@@ -96,9 +114,9 @@ func _complete_room() -> void:
 
 
 ## Placeholder ground: a grid, so you can see yourself move.
-func _draw() -> void:
-	draw_rect(Rect2(-GRID_EXTENT, -GRID_EXTENT, GRID_EXTENT * 2, GRID_EXTENT * 2), Color(0.16, 0.14, 0.17))
+func _draw_ground(ground: Node2D) -> void:
+	ground.draw_rect(Rect2(-GRID_EXTENT, -GRID_EXTENT, GRID_EXTENT * 2, GRID_EXTENT * 2), Color(0.16, 0.14, 0.17))
 	var line_color := Color(1, 1, 1, 0.05)
 	for i in range(-GRID_EXTENT, GRID_EXTENT + 1, GRID_SIZE):
-		draw_line(Vector2(i, -GRID_EXTENT), Vector2(i, GRID_EXTENT), line_color)
-		draw_line(Vector2(-GRID_EXTENT, i), Vector2(GRID_EXTENT, i), line_color)
+		ground.draw_line(Vector2(i, -GRID_EXTENT), Vector2(i, GRID_EXTENT), line_color)
+		ground.draw_line(Vector2(-GRID_EXTENT, i), Vector2(GRID_EXTENT, i), line_color)

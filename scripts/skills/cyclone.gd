@@ -26,11 +26,8 @@ func get_attack_range() -> float:
 
 func attack(_target: BaseCharacter) -> void:
 	var radius := get_attack_range()
-	var target_group := "player" if get_wielder().is_enemy_type else "enemy"
-	for node in get_tree().get_nodes_in_group(target_group):
-		var other := node as BaseCharacter
-		if other != null and other.health > 0.0 \
-				and other.global_position.distance_to(global_position) <= radius:
+	for other in get_wielder().get_opponents():
+		if other.global_position.distance_to(global_position) <= radius:
 			hit(other, get_damage())
 	_spin_left = 0.3
 

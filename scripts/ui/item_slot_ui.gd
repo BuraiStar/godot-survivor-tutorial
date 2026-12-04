@@ -78,6 +78,13 @@ func refresh() -> void:
 		_label.modulate = Color(1, 1, 1, 0.35)
 		_style.bg_color = Color(0.08, 0.08, 0.1, 0.9)
 		_style.border_color = Color(0, 0, 0, 0.7)
+	# Green = this support socket holds a skill gem (first socket of Mirror Arrow).
+	if character.is_skill_socket(location):
+		_style.border_color = Color(0.35, 0.95, 0.45)
+		if item == null:
+			_label.text = "S"
+		elif character.is_support_active(location):
+			_label.modulate = Color.WHITE
 
 
 ## "Rotten Bow" -> "RB" (until we have item icons).

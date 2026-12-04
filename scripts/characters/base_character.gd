@@ -23,11 +23,22 @@ const LEVELS_PER_SKILL_SLOT := 5
 const LIFE_PER_STRENGTH := 2.0
 const SPEED_PER_DEXTERITY := 0.01   # +1% attack/cast speed
 const MANA_REGEN_PER_INTELLIGENCE := 0.1
+## Who attacks whom. Enemies go for you and your clones (group "ally");
+## you and your clones go for enemies.
+const ENEMY_TARGET_GROUPS := ["player", "ally"]
+const PLAYER_TARGET_GROUPS := ["enemy"]
+
+## true: changing a weapon takes out every skill gem. false: only the ones
+## the new weapons can't use (e.g. Cyclone when you swap your axe for a bow).
+const UNSOCKET_ALL_ON_WEAPON_CHANGE := false
+
 ## Free points to spend on the character sheet (C) per level up.
 const ATTRIBUTE_POINTS_PER_LEVEL := 3
 
 @export var character_name: String = "Character"
 @export var is_enemy_type: bool = false
+## The hero you control (WASD, dash, sprint). Clones and enemies are false.
+@export var is_player_controlled: bool = false
 ## Pixels per second.
 @export var move_speed: float = 100.0
 ## Optional: flipped to face the direction the character moves.
@@ -124,6 +135,15 @@ var is_damage_over_time := false
 ## Players only: unspent points for strength / dexterity / intelligence.
 var attribute_points := 0
 
+## Items that didn't fit in the inventory while not in a room (e.g. on the
+## map screen). The next room drops them on the floor next to you.
+var overflow_items: Array[Item] = []
+## Gems taken out of their sockets during an item move. They're handed back
+## (see _finish_item_change) only once the move is done, so they can't land
+## in the inventory slot the move is about to fill.
+var _items_to_return: Array[Item] = []
+var _weapons_changed := false
+
 ## Players only. Money for the shop; doesn't take an inventory slot.
 var gold: int = 0
 
@@ -179,6 +199,13 @@ func initialize() -> void:
 		var item := create_starting_item()
 		if item != null:
 			equip_item(item, Equipment.Slot.MAIN_HAND)
+	if is_player_controlled:
+		setup_starting_skills()
+
+
+## Override to socket skill gems the class starts with (heroes only).
+func setup_starting_skills() -> void:
+	pass
 
 
 ## Override in subclasses to return the class's starting weapon item.
@@ -240,10 +267,35 @@ func can_place_at(location: ItemLocation, item: Item) -> bool:
 				return false
 			if item == null:
 				return true
+			# A modifiable skill's first socket takes a skill gem instead.
+			if is_skill_socket(location):
+				return item is SkillGem and not item.locked and meets_requirements(item) \
+					and not item.get_tags().has(SkillTags.Tag.MODIFIABLE) \
+					and has_weapon_for(item.get_required_weapon_types())
 			return item is SupportGem and meets_requirements(item) \
 				and get_skill_slot(location.index).skill_gem != null \
 				and item.can_support(get_skill_tags(location.index))
 	return false
+
+
+## Whether the skill in this slot is MODIFIABLE (Mirror Arrow).
+func is_modifiable_slot(index: int) -> bool:
+	var slot := get_skill_slot(index)
+	return index != ItemLocation.ATTACK_SLOT and slot != null and slot.skill_gem != null \
+		and slot.skill_gem.get_tags().has(SkillTags.Tag.MODIFIABLE)
+
+
+## The first support socket of a modifiable skill: holds a skill gem.
+func is_skill_socket(location: ItemLocation) -> bool:
+	return location.kind == ItemLocation.Kind.SUPPORT and location.support_index == 0 \
+		and is_modifiable_slot(location.index)
+
+
+## The skill gem held in a modifiable skill's first socket, or null.
+func get_inner_skill(index: int) -> SkillGem:
+	if not is_modifiable_slot(index):
+		return null
+	return get_skill_slot(index).support_gems[0] as SkillGem
 
 
 ## Level and Str/Dex/Int high enough for the item.
@@ -272,8 +324,14 @@ func is_skill_usable(index: int) -> bool:
 	if index == ItemLocation.ATTACK_SLOT:
 		return true
 	var slot := get_skill_slot(index)
-	return slot != null and slot.skill_gem != null \
-		and has_weapon_for(slot.skill_gem.get_required_weapon_types())
+	if slot == null or slot.skill_gem == null \
+			or not has_weapon_for(slot.skill_gem.get_required_weapon_types()):
+		return false
+	# Mirror Arrow does nothing without a skill gem in its first socket.
+	if is_modifiable_slot(index):
+		var inner := get_inner_skill(index)
+		return inner != null and has_weapon_for(inner.get_required_weapon_types())
+	return true
 
 
 ## Tags of the skill in a slot. For the Attack row: the tags of all equipped
@@ -289,13 +347,23 @@ func get_skill_tags(index: int) -> Array:
 	var slot := get_skill_slot(index)
 	if slot == null or slot.skill_gem == null:
 		return []
-	return slot.skill_gem.get_tags()
+	# Modifiable: its own tags plus the held skill's (supports fit either).
+	var tags: Array = slot.skill_gem.get_tags().duplicate()
+	var inner := get_inner_skill(index)
+	if inner != null:
+		for tag in inner.get_tags():
+			if not tags.has(tag):
+				tags.append(tag)
+	return tags
 
 
 ## Whether the support at this socket is doing anything. A support can go
 ## inactive when the skill (or, for Attack, the weapon) is swapped for one it
 ## doesn't work with.
 func is_support_active(location: ItemLocation) -> bool:
+	if is_skill_socket(location):
+		var inner := get_item_at(location) as SkillGem
+		return inner != null and has_weapon_for(inner.get_required_weapon_types())
 	var support := get_item_at(location) as SupportGem
 	return support != null and get_skill_slot(location.index).skill_gem != null \
 		and support.can_support(get_skill_tags(location.index))
@@ -366,6 +434,7 @@ func remove_item_at(location: ItemLocation) -> Item:
 	var item := get_item_at(location)
 	if item != null:
 		_set_item_at(location, null)
+		_finish_item_change()
 	return item
 
 
@@ -377,6 +446,7 @@ func move_item(from: ItemLocation, to: ItemLocation) -> bool:
 	var replaced := get_item_at(to)
 	_set_item_at(from, replaced)
 	_set_item_at(to, moving)
+	_finish_item_change()
 	return true
 
 
@@ -392,6 +462,7 @@ func equip_item(item: Item, slot: Equipment.Slot) -> bool:
 	equipment.set_item(slot, item)
 	if old != null and inventory != null:
 		inventory.add_item(old)
+	_finish_item_change()
 	return true
 
 
@@ -414,14 +485,77 @@ func _set_item_at(location: ItemLocation, item: Item) -> void:
 		ItemLocation.Kind.EQUIPMENT:
 			equipment.set_item(location.index, item)
 		ItemLocation.Kind.SKILL:
-			get_skill_slot(location.index).skill_gem = item
+			var slot := get_skill_slot(location.index)
+			# A different skill: its supports come out (they were picked for the old one).
+			if slot.skill_gem != item:
+				_unsocket_supports(slot)
+			slot.skill_gem = item
 			_refresh_skill(location.index)
 		ItemLocation.Kind.SUPPORT:
 			get_skill_slot(location.index).support_gems[location.support_index] = item
 			_refresh_skill(location.index)
 
 
+## Takes every support (and a socketed skill, for Mirror Arrow) out of a slot.
+func _unsocket_supports(slot: SkillSlot) -> void:
+	for i in slot.support_gems.size():
+		if slot.support_gems[i] != null:
+			_items_to_return.append(slot.support_gems[i])
+			slot.support_gems[i] = null
+
+
+## Runs after every item move: takes out skills the weapons can't use any
+## more, then gives everything taken out back (inventory, or the floor if full).
+func _finish_item_change() -> void:
+	if _weapons_changed:
+		_weapons_changed = false
+		for i in skill_slots.size():
+			var slot := skill_slots[i]
+			if slot.skill_gem == null:
+				continue
+			if UNSOCKET_ALL_ON_WEAPON_CHANGE or not has_weapon_for(slot.skill_gem.get_required_weapon_types()):
+				_items_to_return.append(slot.skill_gem)
+				_unsocket_supports(slot)
+				slot.skill_gem = null
+			else:
+				# A skill held inside Mirror Arrow can need a weapon too.
+				var inner := slot.support_gems[0] as SkillGem
+				if inner != null and not has_weapon_for(inner.get_required_weapon_types()):
+					_items_to_return.append(inner)
+					slot.support_gems[0] = null
+			_refresh_skill(i)
+	if _items_to_return.is_empty():
+		return
+	var returning := _items_to_return.duplicate()
+	_items_to_return.clear()
+	for item in returning:
+		give_item(item)
+	gear_changed.emit()
+
+
+## Puts an item in the inventory; if it's full, drops it on the floor.
+func give_item(item: Item) -> void:
+	if inventory != null and inventory.add_item(item):
+		return
+	drop_item(item)
+
+
+## Drops an item on the floor next to you (or keeps it for the next room
+## when you're not in one).
+func drop_item(item: Item) -> void:
+	var world := get_parent() as Node2D
+	if world == null or not is_inside_tree():
+		overflow_items.append(item)
+		return
+	var pickup := ItemPickup.new()
+	pickup.item = item
+	pickup.position = position + Vector2.RIGHT.rotated(randf() * TAU) * randf_range(14, 24)
+	world.add_child(pickup)
+
+
 func _on_item_equipped(slot: Equipment.Slot, item: Item) -> void:
+	if item.item_type == Item.ItemType.WEAPON:
+		_weapons_changed = true
 	_apply_item_stats(item, 1)
 	if item.weapon_script != null:
 		var weapon := _spawn_weapon(item)
@@ -433,6 +567,8 @@ func _on_item_equipped(slot: Equipment.Slot, item: Item) -> void:
 
 
 func _on_item_unequipped(slot: Equipment.Slot, item: Item) -> void:
+	if item.item_type == Item.ItemType.WEAPON:
+		_weapons_changed = true
 	_apply_item_stats(item, -1)
 	if _weapon_nodes.has(slot):
 		_remove_weapon(_weapon_nodes[slot])
@@ -546,7 +682,7 @@ func _refresh_skill(index: int) -> void:
 		slot.weapon_node = _spawn_weapon(slot.skill_gem)
 		slot.weapon_node.set_meta("gem", slot.skill_gem)
 	if slot.weapon_node != null:
-		slot.weapon_node.support_gems = _compatible_supports(slot, slot.skill_gem.get_tags())
+		slot.weapon_node.support_gems = _compatible_supports(slot, get_skill_tags(index))
 	gear_changed.emit()
 
 
@@ -560,10 +696,10 @@ func _physics_process(delta: float) -> void:
 	_update_energy_shield(delta)
 
 	_update_status_effects(delta)
-	if is_enemy_type:
-		velocity = get_move_direction() * move_speed * (1.0 - chill_amount)
-	else:
+	if is_player_controlled:
 		velocity = _update_player_movement(delta)
+	else:
+		velocity = get_move_direction() * move_speed * (1.0 - chill_amount)
 	move_and_slide()
 	if sprite != null and absf(velocity.x) > 0.1:
 		sprite.flip_h = velocity.x < 0.0
@@ -572,7 +708,7 @@ func _physics_process(delta: float) -> void:
 	# The character drives its weapons, so if it is stunned/dead later on,
 	# skipping this loop stops all of its attacks at once.
 	for child in get_children():
-		if child is Weapon:
+		if child is Weapon and child.auto_attack:
 			child.tick(delta)
 
 
@@ -610,7 +746,7 @@ func _update_status_effects(delta: float) -> void:
 	if ignite_time > 0.0:
 		ignite_time -= delta
 		is_damage_over_time = true
-		take_damage(ignite_dps * delta)
+		take_damage(ignite_dps * delta, SkillTags.Tag.FIRE)
 		is_damage_over_time = false
 		if ignite_time <= 0.0:
 			ignite_dps = 0.0
@@ -692,7 +828,7 @@ func _spawn_dash_ghost() -> void:
 ## Which way to move this frame (length 0 to 1). Players use WASD;
 ## enemies stand still until they get their own AI (override this).
 func get_move_direction() -> Vector2:
-	if is_enemy_type:
+	if not is_player_controlled:
 		return Vector2.ZERO
 	return Input.get_vector("move_left", "move_right", "move_up", "move_down")
 
@@ -703,11 +839,14 @@ func character_update(_delta: float) -> void:
 
 
 ## Damage goes to shield first, then energy shield, then health.
-func take_damage(amount: float) -> void:
+## damage_type: a SkillTags.Tag (PHYSICAL, FIRE, COLD, LIGHTNING, CHAOS);
+## crit: whether it was a critical strike. Both only change how it's shown.
+func take_damage(amount: float, damage_type: int = SkillTags.Tag.PHYSICAL, crit: bool = false) -> void:
 	if amount <= 0.0 or health <= 0.0 or is_dashing():
 		return
 	time_since_damage = 0.0  # interrupts energy shield recharge
 	amount *= 1.0 + shock_amount
+	_on_damage_taken(amount, damage_type, crit)
 
 	if shield > 0.0:
 		var absorbed := minf(shield, amount)
@@ -726,6 +865,32 @@ func take_damage(amount: float) -> void:
 		health_changed.emit(health, max_health)
 		if health <= 0.0:
 			die()
+
+
+## Groups this character attacks (see ENEMY_TARGET_GROUPS).
+func get_target_groups() -> Array:
+	return ENEMY_TARGET_GROUPS if is_enemy_type else PLAYER_TARGET_GROUPS
+
+
+## Every living character in these groups.
+static func find_living(tree: SceneTree, groups: Array) -> Array[BaseCharacter]:
+	var result: Array[BaseCharacter] = []
+	for group in groups:
+		for node in tree.get_nodes_in_group(group):
+			var character := node as BaseCharacter
+			if character != null and character.health > 0.0:
+				result.append(character)
+	return result
+
+
+## Everyone this character fights that is still alive.
+func get_opponents() -> Array[BaseCharacter]:
+	return find_living(get_tree(), get_target_groups())
+
+
+## Called with every hit's final amount (enemies show damage numbers).
+func _on_damage_taken(_amount: float, _damage_type: int, _crit: bool) -> void:
+	pass
 
 
 ## Energy shield recharges once you haven't been hit for a while.

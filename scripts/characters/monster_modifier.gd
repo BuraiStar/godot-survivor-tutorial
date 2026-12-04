@@ -132,10 +132,10 @@ func get_stat(stat: String) -> float:
 func on_hit(enemy: Enemy, target: BaseCharacter, damage: float) -> void:
 	match id:
 		"frost":
-			target.take_damage(damage * ELEMENTAL_DAMAGE)
+			target.take_damage(damage * ELEMENTAL_DAMAGE, SkillTags.Tag.COLD)
 			target.apply_chill(CHILL_AMOUNT, CHILL_DURATION)
 		"flames":
-			target.take_damage(damage * ELEMENTAL_DAMAGE)
+			target.take_damage(damage * ELEMENTAL_DAMAGE, SkillTags.Tag.FIRE)
 			target.apply_ignite(damage * IGNITE_DPS, IGNITE_DURATION)
 		"leeching":
 			enemy.heal(damage * LEECH)

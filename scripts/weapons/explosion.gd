@@ -10,12 +10,13 @@ class_name Explosion
 const FLASH_TIME := 0.25
 @export var radius: float = 45.0
 @export var damage: float = 6.0
-## Group it damages.
-@export var target_group := "player"
+## Groups it damages (default: you and your clones).
+var target_groups: Array = BaseCharacter.ENEMY_TARGET_GROUPS
 @export var colour := Color(1.0, 0.85, 0.3)
 ## Elements (fire / cold / lightning) and crit, for ailments on the targets.
 var elements: Array = []
 var crit := false
+var damage_type: int = SkillTags.Tag.PHYSICAL
 ## Comet: also draw a comet falling onto the spot during the warning.
 var falling_comet := false
 
@@ -27,11 +28,9 @@ func _physics_process(delta: float) -> void:
 	_time += delta
 	if not _exploded and _time >= delay:
 		_exploded = true
-		for node in get_tree().get_nodes_in_group(target_group):
-			var target := node as BaseCharacter
-			if target != null and target.health > 0.0 \
-					and global_position.distance_to(target.global_position) <= radius:
-				target.take_damage(damage)
+		for target in BaseCharacter.find_living(get_tree(), target_groups):
+			if global_position.distance_to(target.global_position) <= radius:
+				target.take_damage(damage, damage_type, crit)
 				Weapon.apply_ailments(target, damage, elements, crit)
 	if _time >= delay + FLASH_TIME:
 		queue_free()

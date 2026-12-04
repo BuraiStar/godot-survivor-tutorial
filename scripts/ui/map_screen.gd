@@ -24,6 +24,11 @@ func _ready() -> void:
 
 
 func _on_room_pressed(room: MapNode) -> void:
+	# Back into the shop you're standing in: same stock, nothing restocked.
+	if room == RunState.current_node and room.type == MapNode.RoomType.SHOP:
+		if _event_popup == null and not SceneTransition.is_busy():
+			_ui.open_shop(room.shop_offers)
+		return
 	if not RunState.is_available(room) or SceneTransition.is_busy() or _event_popup != null:
 		return
 	RunState.enter_node(room)

@@ -28,7 +28,8 @@ func attack(target: BaseCharacter) -> void:
 	impact.damage = get_damage()
 	impact.crit = _last_roll_crit
 	impact.elements = get_elements()
-	impact.target_group = "player" if get_wielder().is_enemy_type else "enemy"
+	impact.damage_type = get_main_damage_type()
+	impact.target_groups = get_wielder().get_target_groups()
 	impact.colour = Color(0.55, 0.8, 1.0)
 	impact.falling_comet = true
 	impact.position = target.global_position

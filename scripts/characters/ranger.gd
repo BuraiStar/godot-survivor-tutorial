@@ -17,3 +17,11 @@ func _init() -> void:
 
 func create_starting_item() -> Item:
 	return ItemCatalog.create("Rotten Bow")
+
+
+## Starts with Mirror Arrow holding Burning Arrow in skill slot 1.
+func setup_starting_skills() -> void:
+	var slot := skill_slots[0]
+	slot.skill_gem = GemCatalog.create_by_name("Mirror Arrow")
+	slot.support_gems[0] = GemCatalog.create_by_name("Burning Arrow")
+	_refresh_skill(0)

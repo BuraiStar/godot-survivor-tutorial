@@ -25,7 +25,8 @@ func attack(target: BaseCharacter) -> void:
 		projectile.damage = get_damage()  # rolled per projectile
 		projectile.crit = _last_roll_crit
 		projectile.elements = get_elements()
-		projectile.target_group = "player" if wielder.is_enemy_type else "enemy"
+		projectile.damage_type = get_main_damage_type()
+		projectile.target_groups = wielder.get_target_groups()
 		projectile.hit_radius = 8.0 * get_attack_size()
 		projectile.scale = Vector2.ONE * get_attack_size()
 		projectile.max_distance = get_attack_range() * 1.5

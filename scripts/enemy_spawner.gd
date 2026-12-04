@@ -24,6 +24,8 @@ var spawn_table: Array = [
 @export_range(0, 1) var rare_chance: float = 0.0
 ## Multiplies enemy health (goes up with the floor).
 @export var health_multiplier: float = 1.0
+## Floor of the room: the tier and rarity of gear enemies drop.
+@export var floor_number: int = 1
 ## Run difficulty: multiplies enemy health, damage, speed, exp and spawn rate.
 @export var difficulty: Difficulty.Level = Difficulty.Level.NORMAL
 
@@ -60,6 +62,7 @@ func spawn(enemy_script: Script, at: Vector2, type: Enemy.EnemyType = Enemy.Enem
 	enemy.exp_reward *= Difficulty.get_stat(difficulty, "exp")
 	# Deeper floors and harder difficulties drop more gold.
 	enemy.gold_multiplier = health_multiplier * Difficulty.get_stat(difficulty, "gold")
+	enemy.floor_number = floor_number
 	enemy.position = at
 	# Added to the spawner's parent (the world), not the spawner itself.
 	get_parent().add_child(enemy)

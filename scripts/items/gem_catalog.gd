@@ -12,6 +12,8 @@ const SKILLS := [
 	["Power Shot", "res://scripts/skills/power_shot.gd", "Fires a powerful arrow.", "Ranger"],
 	["Split Shot", "res://scripts/skills/split_shot.gd", "Fires 3 arrows in a fan.", "Ranger"],
 	["Mirror Shot", "res://scripts/skills/mirror_shot.gd", "An arrow that bounces between\nup to 3 enemies.", "Ranger"],
+	["Burning Arrow", "res://scripts/skills/burning_arrow.gd", "A flaming arrow that can ignite.", "Ranger"],
+	["Mirror Arrow", "res://scripts/skills/mirror_arrow.gd", "Every 15s, summons a clone with 15% of\nyour stats that taunts enemies.\nPut a skill gem in its FIRST socket:\nthe clone uses it, with the other supports.", "Ranger"],
 	["Heavy Strike", "res://scripts/skills/heavy_strike.gd", "A slow, heavy melee hit.", "Barbarian"],
 	["Cleave", "res://scripts/skills/cleave.gd", "Hits the target and enemies around it.", "Barbarian"],
 	["Cyclone", "res://scripts/skills/cyclone.gd", "Spin, rapidly hitting every\nenemy around you.", "Barbarian"],
@@ -20,6 +22,14 @@ const SKILLS := [
 	["Storm Aura", "res://scripts/skills/storm_aura.gd", "Lightning around you that can shock\nenemies (they take more damage).", ""],
 	["Haste", "res://scripts/skills/haste_aura.gd", "+15% attack and cast speed,\n+10% movement speed.", ""],
 ]
+
+
+## A skill gem by name (null if there's none).
+static func create_by_name(gem_name: String) -> SkillGem:
+	for row in SKILLS:
+		if row[0] == gem_name:
+			return create_skill(row)
+	return null
 
 
 static func create_skill(row: Array) -> SkillGem:

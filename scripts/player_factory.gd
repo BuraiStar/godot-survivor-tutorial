@@ -8,6 +8,7 @@ static func create(hero_script: Script, tint: Color = Color.WHITE) -> BaseCharac
 	var character: BaseCharacter = hero_script.new()
 	character.name = "Player"
 	character.add_to_group("player")
+	character.is_player_controlled = true
 	character.collision_layer = 1 << 1  # "Player" layer
 	character.collision_mask = 1 << 0   # collides with "Terrain"
 

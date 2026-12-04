@@ -63,6 +63,10 @@ const SHOCK_CHANCE := 0.25
 const SHOCK_AMOUNT := 0.2
 const SHOCK_DURATION := 3.0
 
+## false = the wielder doesn't fire it on its own (a clone's copy of your
+## weapon, kept only so its attack skills can use the weapon's damage).
+var auto_attack := true
+
 ## Weapons only: what kind of weapon this is (set from the item).
 var weapon_type: Item.WeaponType = Item.WeaponType.NONE
 
@@ -125,6 +129,26 @@ func get_crit_chance() -> float:
 func get_own_damage_range() -> Vector2:
 	var added := added_fire_damage + added_cold_damage + added_lightning_damage
 	return Vector2(min_damage + added, max_damage + added)
+
+
+## The damage type a hit shows as (its number's colour): the skill's own
+## element if it has one (Fireball: fire), otherwise whichever of physical /
+## added fire / cold / lightning on the weapon is biggest.
+func get_main_damage_type() -> int:
+	for element in [SkillTags.Tag.FIRE, SkillTags.Tag.COLD, SkillTags.Tag.LIGHTNING, SkillTags.Tag.CHAOS]:
+		if tags.has(element):
+			return element
+	var source := get_source_weapon()
+	if source == null:
+		source = self
+	var best := SkillTags.Tag.PHYSICAL
+	var best_amount := (source.min_damage + source.max_damage) / 2.0
+	for pair in [[SkillTags.Tag.FIRE, source.added_fire_damage], [SkillTags.Tag.COLD, source.added_cold_damage],
+			[SkillTags.Tag.LIGHTNING, source.added_lightning_damage]]:
+		if pair[1] > best_amount:
+			best = pair[0]
+			best_amount = pair[1]
+	return best
 
 
 ## Elements this skill/weapon's hits have: from its tags, plus added damage
@@ -210,22 +234,14 @@ func find_target() -> BaseCharacter:
 	var wielder := get_wielder()
 	if wielder == null:
 		return null
-
-	var target_group := "player" if wielder.is_enemy_type else "enemy"
 	var max_range := get_attack_range()
-	var max_distance_sq := max_range * max_range
 	var closest: BaseCharacter = null
-	var closest_distance_sq := INF
-
-	for node in get_tree().get_nodes_in_group(target_group):
-		var other := node as BaseCharacter
-		if other == null or other.health <= 0.0:
-			continue
+	var closest_distance_sq := max_range * max_range
+	for other in wielder.get_opponents():
 		var distance_sq := wielder.global_position.distance_squared_to(other.global_position)
-		if distance_sq <= max_distance_sq and distance_sq < closest_distance_sq:
+		if distance_sq <= closest_distance_sq:
 			closest = other
 			closest_distance_sq = distance_sq
-
 	return closest
 
 
@@ -238,7 +254,7 @@ func attack(target: BaseCharacter) -> void:
 ## Use this instead of calling take_damage() directly.
 func hit(target: BaseCharacter, damage: float) -> void:
 	var crit := _last_roll_crit
-	target.take_damage(damage)
+	target.take_damage(damage, get_main_damage_type(), crit)
 	apply_ailments(target, damage, get_elements(), crit)
 	var wielder := get_wielder()
 	if wielder != null:

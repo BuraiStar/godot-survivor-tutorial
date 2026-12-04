@@ -106,7 +106,10 @@ func _make_room_button(room: MapNode) -> Button:
 	button.add_theme_color_override("font_color", Color.WHITE)
 	button.add_theme_color_override("font_disabled_color", Color(1, 1, 1, 0.8 if room.visited else 0.4))
 
-	button.disabled = not (interactive and available)
+	# The shop you're standing in can be clicked to go back in.
+	var can_reenter := is_current and room.type == MapNode.RoomType.SHOP
+	button.disabled = not (interactive and (available or can_reenter))
+	button.set_meta("room", room)
 	button.pressed.connect(func(): room_pressed.emit(room))
 	# Disabled buttons still get hover, so every room can be inspected.
 	button.mouse_entered.connect(_show_room_info.bind(room))
@@ -166,7 +169,9 @@ func _show_room_info(room: MapNode) -> void:
 	var difficulty := RunState.difficulty
 	_add_label(_info_box, "%s  (floor %d)" % [ROOM_NAMES[room.type], room.get_floor()], ROOM_COLOURS[room.type])
 	if room.visited:
-		_add_label(_info_box, "Visited" if room != RunState.current_node else "You are here", Color(1, 1, 1, 0.5))
+		var here := room == RunState.current_node
+		var visited_text := "Visited" if not here else ("You are here\n(click to go back in)" if room.type == MapNode.RoomType.SHOP else "You are here")
+		_add_label(_info_box, visited_text, Color(1, 1, 1, 0.5))
 	var objective := room.get_objective_text()
 	if objective != "":
 		_add_label(_info_box, objective, Color(0.85, 0.85, 0.85))

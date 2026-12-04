@@ -6,8 +6,8 @@ class_name Projectile
 var direction := Vector2.RIGHT
 var speed: float = 300.0
 var damage: float = 0.0
-## Group it can hit: "enemy" for player projectiles, "player" for enemy ones.
-var target_group := "enemy"
+## Groups it can hit: the shooter's opponents (see BaseCharacter.get_target_groups).
+var target_groups: Array = ["enemy"]
 ## How close (in pixels) a target must be to count as hit.
 var hit_radius: float = 8.0
 ## Removes itself after travelling this far.
@@ -18,6 +18,8 @@ var source: BaseCharacter
 ## Elements of the hit (fire / cold / lightning) for ailments, and whether it crit.
 var elements: Array = []
 var crit := false
+## SkillTags.Tag the hit shows as (damage number colour).
+var damage_type: int = SkillTags.Tag.PHYSICAL
 ## Bounces left: after a hit it flies on to the closest enemy it hasn't hit.
 var ricochets: int = 0
 ## How far it looks for the next enemy to bounce to.
@@ -37,12 +39,11 @@ func _physics_process(delta: float) -> void:
 	global_position += direction * step
 	_distance_travelled += step
 
-	for node in get_tree().get_nodes_in_group(target_group):
-		var target := node as BaseCharacter
-		if target == null or target.health <= 0.0 or _already_hit.has(target):
+	for target in BaseCharacter.find_living(get_tree(), target_groups):
+		if _already_hit.has(target):
 			continue
 		if global_position.distance_squared_to(target.global_position) <= hit_radius * hit_radius:
-			target.take_damage(damage)
+			target.take_damage(damage, damage_type, crit)
 			Weapon.apply_ailments(target, damage, elements, crit)
 			if is_instance_valid(source) and source.health > 0.0:
 				source.on_hit(target, damage)
@@ -60,9 +61,8 @@ func _physics_process(delta: float) -> void:
 func _bounce_from(from: BaseCharacter) -> bool:
 	var best: BaseCharacter = null
 	var best_distance := RICOCHET_RANGE
-	for node in get_tree().get_nodes_in_group(target_group):
-		var other := node as BaseCharacter
-		if other == null or other.health <= 0.0 or _already_hit.has(other):
+	for other in BaseCharacter.find_living(get_tree(), target_groups):
+		if _already_hit.has(other):
 			continue
 		var distance := from.global_position.distance_to(other.global_position)
 		if distance < best_distance:

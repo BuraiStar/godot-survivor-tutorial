@@ -26,6 +26,8 @@ enum Tag {
 	COLD,
 	LIGHTNING,
 	CHAOS,
+	# Special
+	MODIFIABLE,   ## Its first support socket holds a skill gem that it uses (Mirror Arrow)
 }
 
 
