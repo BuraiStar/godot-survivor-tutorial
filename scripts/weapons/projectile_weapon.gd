@@ -26,6 +26,7 @@ func attack(target: BaseCharacter) -> void:
 		projectile.scale = Vector2.ONE * get_attack_size()
 		projectile.max_distance = get_attack_range() * 1.5
 		projectile.color = projectile_color
+		projectile.source = wielder
 		# Added next to the wielder (not as its child), so it doesn't move with it.
 		wielder.get_parent().add_child(projectile)
 		projectile.global_position = wielder.global_position

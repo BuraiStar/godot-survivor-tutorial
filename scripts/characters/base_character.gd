@@ -52,6 +52,7 @@ const LEVELS_PER_SKILL_SLOT := 5
 @export var damage_multiplier: float = 1.0
 @export var attack_range_multiplier: float = 1.0
 @export var attack_size_multiplier: float = 1.0
+@export var attack_speed_multiplier: float = 1.0
 
 @export_group("Progression")
 @export var level: int = 1
@@ -74,6 +75,12 @@ var skill_slots: Array[SkillSlot] = []
 ## Players only. The basic Attack: a locked gem + 6 support sockets whose
 ## supports apply to the weapons you have equipped.
 var attack_slot: SkillSlot
+
+## Status effects from enemy hits. Chill slows movement; ignite burns.
+var chill_amount := 0.0
+var chill_time := 0.0
+var ignite_dps := 0.0
+var ignite_time := 0.0
 
 var _initialized := false
 var _weapon_nodes := {}  # Equipment.Slot -> Weapon spawned for that slot
@@ -410,7 +417,8 @@ func _physics_process(delta: float) -> void:
 	if mana < max_mana and mana_regen > 0.0:
 		restore_mana(mana_regen * delta)
 
-	velocity = get_move_direction() * move_speed
+	_update_status_effects(delta)
+	velocity = get_move_direction() * move_speed * (1.0 - chill_amount)
 	move_and_slide()
 	if sprite != null and absf(velocity.x) > 0.1:
 		sprite.flip_h = velocity.x < 0.0
@@ -421,6 +429,47 @@ func _physics_process(delta: float) -> void:
 	for child in get_children():
 		if child is Weapon:
 			child.tick(delta)
+
+
+## Slows movement by amount (0.35 = 35% slower) for duration seconds.
+## A stronger chill replaces a weaker one; the same one refreshes its timer.
+func apply_chill(amount: float, duration: float) -> void:
+	if amount >= chill_amount:
+		chill_amount = amount
+		chill_time = maxf(chill_time, duration)
+
+
+## Takes dps damage per second for duration seconds. The stronger burn wins.
+func apply_ignite(dps: float, duration: float) -> void:
+	if dps >= ignite_dps:
+		ignite_dps = dps
+		ignite_time = maxf(ignite_time, duration)
+
+
+func _update_status_effects(delta: float) -> void:
+	if chill_time > 0.0:
+		chill_time -= delta
+		if chill_time <= 0.0:
+			chill_amount = 0.0
+	if ignite_time > 0.0:
+		ignite_time -= delta
+		take_damage(ignite_dps * delta)
+		if ignite_time <= 0.0:
+			ignite_dps = 0.0
+	if sprite != null:
+		# self_modulate stacks on top of modulate (hero / rarity tint).
+		if ignite_time > 0.0:
+			sprite.self_modulate = Color(1.5, 0.8, 0.5)
+		elif chill_time > 0.0:
+			sprite.self_modulate = Color(0.6, 0.85, 1.5)
+		else:
+			sprite.self_modulate = Color.WHITE
+
+
+## Called after one of this character's weapons hits target (enemies use it
+## for modifiers like Frost). Does nothing by default.
+func on_hit(_target: BaseCharacter, _damage: float) -> void:
+	pass
 
 
 ## Which way to move this frame (length 0 to 1). Players use WASD;

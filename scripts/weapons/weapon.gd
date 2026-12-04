@@ -115,6 +115,9 @@ func get_attacks_per_second() -> float:
 	var source := get_source_weapon()
 	if source != null:
 		base = source.attacks_per_second * weapon_speed_multiplier
+	var wielder := get_wielder()
+	if wielder != null:
+		base *= wielder.attack_speed_multiplier
 	return base * _support_product("attack_speed_multiplier")
 
 
@@ -162,4 +165,13 @@ func find_target() -> BaseCharacter:
 
 ## Default: instant hit on the target. Override for projectiles, AoE, etc.
 func attack(target: BaseCharacter) -> void:
-	target.take_damage(get_damage())
+	hit(target, get_damage())
+
+
+## Damages target and lets the wielder react (on-hit effects like chill).
+## Use this instead of calling take_damage() directly.
+func hit(target: BaseCharacter, damage: float) -> void:
+	target.take_damage(damage)
+	var wielder := get_wielder()
+	if wielder != null:
+		wielder.on_hit(target, damage)

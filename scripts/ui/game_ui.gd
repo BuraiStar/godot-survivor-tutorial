@@ -28,6 +28,9 @@ var pause_menu: PauseMenu
 var end_screen: RunEndScreen
 var objective_label: Label
 var banner_label: Label
+var enemy_info_bar: EnemyInfoBar
+## Full-width experience bar along the bottom of the screen.
+var exp_bar: ProgressBar
 ## The M-key map; made when opened and freed when closed, so it's always current.
 var map_board: MapBoard
 
@@ -48,6 +51,9 @@ func setup(player_: BaseCharacter) -> void:
 	objective_label = _make_centered_label(16, 10)
 	banner_label = _make_centered_label(24, 150)
 	banner_label.hide()
+	enemy_info_bar = EnemyInfoBar.new()
+	add_child(enemy_info_bar)
+	_build_exp_bar()
 
 	info_box = ItemInfoBox.new()  # added last so it's drawn on top
 	add_child(info_box)
@@ -86,6 +92,52 @@ func set_objective(text: String) -> void:
 func show_banner(text: String) -> void:
 	banner_label.text = text
 	banner_label.show()
+
+
+func _process(_delta: float) -> void:
+	if is_instance_valid(player):
+		exp_bar.max_value = maxf(player.max_exp, 0.001)
+		exp_bar.value = player.exp
+	var hovering_allowed := mode == Mode.NONE and end_screen == null and pause_menu == null
+	enemy_info_bar.show_enemy(_find_hovered_enemy() if hovering_allowed else null)
+
+
+## The enemy under the mouse (closest one if several), or null.
+func _find_hovered_enemy() -> Enemy:
+	if not is_instance_valid(player) or not player.is_inside_tree():
+		return null
+	var mouse := player.get_global_mouse_position()
+	var best: Enemy = null
+	var best_distance := INF
+	for node in get_tree().get_nodes_in_group("enemy"):
+		var enemy := node as Enemy
+		if enemy == null or enemy.health <= 0.0:
+			continue
+		var distance := enemy.global_position.distance_to(mouse)
+		if distance <= enemy.get_hover_radius() and distance < best_distance:
+			best = enemy
+			best_distance = distance
+	return best
+
+
+func _build_exp_bar() -> void:
+	exp_bar = ProgressBar.new()
+	exp_bar.show_percentage = false
+	exp_bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var background := StyleBoxFlat.new()
+	background.bg_color = Color(0, 0, 0, 0.7)
+	var fill := StyleBoxFlat.new()
+	fill.bg_color = Color(0.85, 0.75, 0.3)
+	exp_bar.add_theme_stylebox_override("background", background)
+	exp_bar.add_theme_stylebox_override("fill", fill)
+	add_child(exp_bar)
+	exp_bar.anchor_left = 0.0
+	exp_bar.anchor_right = 1.0
+	exp_bar.anchor_top = 1.0
+	exp_bar.anchor_bottom = 1.0
+	exp_bar.offset_top = -4
+	exp_bar.offset_bottom = 0
+	exp_bar.custom_minimum_size = Vector2.ZERO
 
 
 func _make_centered_label(font_size: int, y: float) -> Label:
@@ -129,6 +181,8 @@ func set_mode(new_mode: Mode) -> void:
 	inventory_panel.visible = mode == Mode.INVENTORY or mode == Mode.SKILLS
 	hud.visible = mode == Mode.NONE
 	objective_label.visible = mode == Mode.NONE
+	if mode != Mode.NONE:
+		enemy_info_bar.show_enemy(null)
 	if mode == Mode.CHARACTER:
 		character_sheet.refresh()  # health/mana change all the time
 	info_box.hide_box()

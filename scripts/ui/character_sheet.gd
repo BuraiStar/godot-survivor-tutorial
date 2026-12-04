@@ -34,6 +34,7 @@ func refresh() -> void:
 	_add_row("Spell block", "%d%%" % c.get_spell_block())
 	_add_row("Move speed", "%d" % c.move_speed)
 	_add_row("Damage multiplier", "x%.2f" % c.damage_multiplier)
+	_add_row("Attack speed multiplier", "x%.2f" % c.attack_speed_multiplier)
 	_add_row("Range multiplier", "x%.2f" % c.attack_range_multiplier)
 	_add_row("Size multiplier", "x%.2f" % c.attack_size_multiplier)
 	for child in c.get_children():

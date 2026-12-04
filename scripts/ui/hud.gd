@@ -1,6 +1,7 @@
 extends MarginContainer
 class_name Hud
 ## Health / energy shield / mana bars and level, top-left of the screen.
+## (The exp bar runs along the bottom of the screen; see GameUI.)
 
 const BAR_SIZE := Vector2(110, 6)
 
@@ -8,7 +9,6 @@ var character: BaseCharacter
 var _health_bar: ProgressBar
 var _energy_shield_bar: ProgressBar
 var _mana_bar: ProgressBar
-var _exp_bar: ProgressBar
 var _level_label: Label
 
 
@@ -26,8 +26,6 @@ func setup(character_: BaseCharacter) -> void:
 	_health_bar = _make_bar(Color(0.8, 0.2, 0.2), box)
 	_energy_shield_bar = _make_bar(Color(0.55, 0.75, 0.95), box)
 	_mana_bar = _make_bar(Color(0.25, 0.4, 0.9), box)
-	_exp_bar = _make_bar(Color(0.85, 0.75, 0.3), box)
-	_exp_bar.custom_minimum_size.y = 3
 
 
 func _process(_delta: float) -> void:
@@ -37,7 +35,6 @@ func _process(_delta: float) -> void:
 	_set_bar(_energy_shield_bar, character.energy_shield, character.max_energy_shield)
 	_energy_shield_bar.visible = character.max_energy_shield > 0.0
 	_set_bar(_mana_bar, character.mana, character.max_mana)
-	_set_bar(_exp_bar, character.exp, character.max_exp)
 	_level_label.text = "%s  Lv %d" % [character.character_name, character.level]
 
 

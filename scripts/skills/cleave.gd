@@ -26,4 +26,4 @@ func attack(target: BaseCharacter) -> void:
 		var other := node as BaseCharacter
 		if other != null and other.health > 0.0 \
 				and other.global_position.distance_to(target.global_position) <= radius:
-			other.take_damage(get_damage())
+			hit(other, get_damage())

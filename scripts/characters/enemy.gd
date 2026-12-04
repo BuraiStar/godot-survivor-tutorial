@@ -2,6 +2,8 @@ extends BaseCharacter
 class_name Enemy
 ## Base class for all enemies. Chases the player, gives experience on death,
 ## and gets tougher based on enemy_type (normal -> boss).
+## Magic enemies roll 1 modifier and rare ones 2-3 (see MonsterModifier),
+## which also decide their name: "Zombie of Frost", "Glacial Stalker", ...
 
 enum EnemyType { NORMAL, MAGIC, RARE, UNIQUE, BOSS }
 
@@ -22,7 +24,14 @@ const TYPE_STATS := {
 ## Sprite image; a Sprite2D and collision shape are created from it automatically.
 @export var texture: Texture2D
 
+## Rolled in _ready() for magic and rare enemies. Set it before adding the
+## enemy to the scene to choose them yourself.
+var modifiers: Array[MonsterModifier] = []
+## Rare enemies only: their generated name.
+var rare_name := ""
+
 var _player: BaseCharacter
+var _size := 1.0
 var _flash_tween: Tween
 
 
@@ -41,6 +50,8 @@ func _ready() -> void:
 	max_health *= stats[0]
 	damage_multiplier *= stats[1]
 	exp_reward *= stats[2]
+	_size = stats[4]
+	_roll_modifiers()
 
 	if sprite == null and texture != null:
 		sprite = Sprite2D.new()
@@ -48,15 +59,70 @@ func _ready() -> void:
 		add_child(sprite)
 	if sprite != null:
 		sprite.modulate = stats[3]
-		sprite.scale = Vector2.ONE * stats[4]
+		sprite.scale = Vector2.ONE * _size
 	if not get_children().any(func(child): return child is CollisionShape2D):
 		var collision := CollisionShape2D.new()
 		var circle := CircleShape2D.new()
-		circle.radius = 5.0 * stats[4]
+		circle.radius = 5.0 * _size
 		collision.shape = circle
 		add_child(collision)
 
 	super()  # sets health to max_health, equips the starting weapon
+
+
+func _roll_modifiers() -> void:
+	if modifiers.is_empty():
+		match enemy_type:
+			EnemyType.MAGIC:
+				modifiers = MonsterModifier.roll(1)
+			EnemyType.RARE:
+				modifiers = MonsterModifier.roll(randi_range(2, 3))
+	if enemy_type == EnemyType.RARE and rare_name == "" and not modifiers.is_empty():
+		rare_name = MonsterModifier.make_rare_name(modifiers)
+	for modifier in modifiers:
+		max_health *= modifier.get_stat("health")
+		damage_multiplier *= modifier.get_stat("damage")
+		move_speed *= modifier.get_stat("move_speed")
+		attack_speed_multiplier *= modifier.get_stat("attack_speed")
+		_size *= modifier.get_stat("size")
+
+
+## "Zombie", "Zombie of Frost" (magic) or e.g. "Glacial Stalker" (rare).
+func get_display_name() -> String:
+	if enemy_type == EnemyType.MAGIC and not modifiers.is_empty():
+		return "%s of %s" % [character_name, modifiers[0].get_suffix()]
+	if enemy_type == EnemyType.RARE and rare_name != "":
+		return rare_name
+	return character_name
+
+
+## Colour for the name: white, blue (magic), yellow (rare), orange, red.
+func get_rarity_colour() -> Color:
+	match enemy_type:
+		EnemyType.MAGIC:
+			return Color(0.55, 0.65, 1.0)
+		EnemyType.RARE:
+			return Color(1.0, 0.9, 0.4)
+		EnemyType.UNIQUE:
+			return Color(1.0, 0.6, 0.25)
+		EnemyType.BOSS:
+			return Color(1.0, 0.4, 0.4)
+	return Color.WHITE
+
+
+## How close the mouse must be (in pixels) to count as hovering this enemy.
+func get_hover_radius() -> float:
+	return 8.0 * _size
+
+
+func on_hit(target: BaseCharacter, damage: float) -> void:
+	for modifier in modifiers:
+		modifier.on_hit(self, target, damage)
+
+
+func character_update(delta: float) -> void:
+	for modifier in modifiers:
+		modifier.update(self, delta)
 
 
 func get_player() -> BaseCharacter:
@@ -91,6 +157,8 @@ func die() -> void:
 	var player := get_player()
 	if player != null and player.health > 0.0:
 		player.gain_exp(exp_reward)
+	for modifier in modifiers:
+		modifier.on_death(self)
 	super()
 
 
