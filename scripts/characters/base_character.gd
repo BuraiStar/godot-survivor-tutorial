@@ -10,12 +10,21 @@ signal shield_changed(current_shield: float)
 signal died
 signal leveled_up(new_level: int)
 signal skill_slots_changed(slot_count: int)
+signal gold_changed(gold: int)
 ## Something in the inventory, equipment or skill gems changed (for the UI).
 signal gear_changed
 
 const BASE_SKILL_SLOTS := 2
 const MAX_SKILL_SLOTS := 4
 const LEVELS_PER_SKILL_SLOT := 5
+
+## What each attribute point gives (on top of item requirements):
+##   Strength: more life. Dexterity: faster attacks and casts. Intelligence: mana regen.
+const LIFE_PER_STRENGTH := 2.0
+const SPEED_PER_DEXTERITY := 0.01   # +1% attack/cast speed
+const MANA_REGEN_PER_INTELLIGENCE := 0.1
+## Free points to spend on the character sheet (C) per level up.
+const ATTRIBUTE_POINTS_PER_LEVEL := 3
 
 @export var character_name: String = "Character"
 @export var is_enemy_type: bool = false
@@ -72,7 +81,12 @@ const LEVELS_PER_SKILL_SLOT := 5
 @export var damage_multiplier: float = 1.0
 @export var attack_range_multiplier: float = 1.0
 @export var attack_size_multiplier: float = 1.0
+## Attack and cast speed (dexterity raises it).
 @export var attack_speed_multiplier: float = 1.0
+## Added to every weapon's and skill's critical strike chance (0.05 = +5%).
+@export var crit_chance_bonus: float = 0.0
+## Extra movement speed from items (0.1 = +10%).
+@export var move_speed_bonus: float = 0.0
 
 @export_group("Progression")
 @export var level: int = 1
@@ -101,6 +115,17 @@ var chill_amount := 0.0
 var chill_time := 0.0
 var ignite_dps := 0.0
 var ignite_time := 0.0
+## Shock: takes this much more damage (0.2 = +20%).
+var shock_amount := 0.0
+var shock_time := 0.0
+## True while burning damage is being applied (enemies don't flash for it).
+var is_damage_over_time := false
+
+## Players only: unspent points for strength / dexterity / intelligence.
+var attribute_points := 0
+
+## Players only. Money for the shop; doesn't take an inventory slot.
+var gold: int = 0
 
 ## Seconds since this character last took damage (for energy shield recharge).
 var time_since_damage := 999.0
@@ -288,6 +313,62 @@ func can_move_item(from: ItemLocation, to: ItemLocation) -> bool:
 	return can_place_at(to, moving) and can_place_at(from, replaced)
 
 
+## Dragging an orb onto an item in the inventory uses the orb on it.
+func can_use_currency(from: ItemLocation, to: ItemLocation) -> bool:
+	var orb := get_item_at(from) as Currency
+	return orb != null and to.kind == ItemLocation.Kind.INVENTORY \
+		and orb.can_apply_to(get_item_at(to))
+
+
+func use_currency(from: ItemLocation, to: ItemLocation) -> bool:
+	if not can_use_currency(from, to):
+		return false
+	var orb := get_item_at(from) as Currency
+	orb.apply_to(get_item_at(to))
+	_use_one(from)
+	return true
+
+
+## Takes one from the stack at the location (removing it when empty).
+func _use_one(location: ItemLocation) -> void:
+	var item := get_item_at(location)
+	item.stack_count -= 1
+	if item.stack_count <= 0:
+		_set_item_at(location, null)
+	elif inventory != null:
+		inventory.changed.emit()
+
+
+## Dragging a stack onto the same kind of stack tops it up.
+func can_merge_stacks(from: ItemLocation, to: ItemLocation) -> bool:
+	var moving := get_item_at(from)
+	var target := get_item_at(to)
+	return moving != null and moving.stacks_with(target) and target.stack_count < target.max_stack
+
+
+func merge_stacks(from: ItemLocation, to: ItemLocation) -> bool:
+	if not can_merge_stacks(from, to):
+		return false
+	var moving := get_item_at(from)
+	var target := get_item_at(to)
+	var moved := mini(moving.stack_count, target.max_stack - target.stack_count)
+	target.stack_count += moved
+	moving.stack_count -= moved
+	if moving.stack_count <= 0:
+		_set_item_at(from, null)
+	elif inventory != null:
+		inventory.changed.emit()
+	return true
+
+
+## Takes the item out of an inventory or equipment slot (e.g. when selling it).
+func remove_item_at(location: ItemLocation) -> Item:
+	var item := get_item_at(location)
+	if item != null:
+		_set_item_at(location, null)
+	return item
+
+
 ## Moves the item at "from" to "to", swapping with whatever is there.
 func move_item(from: ItemLocation, to: ItemLocation) -> bool:
 	if not can_move_item(from, to):
@@ -341,6 +422,7 @@ func _set_item_at(location: ItemLocation, item: Item) -> void:
 
 
 func _on_item_equipped(slot: Equipment.Slot, item: Item) -> void:
+	_apply_item_stats(item, 1)
 	if item.weapon_script != null:
 		var weapon := _spawn_weapon(item)
 		_weapon_nodes[slot] = weapon
@@ -350,12 +432,36 @@ func _on_item_equipped(slot: Equipment.Slot, item: Item) -> void:
 	gear_changed.emit()
 
 
-func _on_item_unequipped(slot: Equipment.Slot, _item: Item) -> void:
+func _on_item_unequipped(slot: Equipment.Slot, item: Item) -> void:
+	_apply_item_stats(item, -1)
 	if _weapon_nodes.has(slot):
 		_remove_weapon(_weapon_nodes[slot])
 		_weapon_nodes.erase(slot)
 	_refresh_all_skills()
 	gear_changed.emit()
+
+
+## Adds (sign 1) or removes (sign -1) an equipped item's affixes that change
+## the character. Weapon damage/speed/crit affixes only change that weapon
+## (see Item.create_weapon_node), so they're skipped here.
+func _apply_item_stats(item: Item, sign: int) -> void:
+	var life := item.get_affix_value("max_life") * sign
+	max_health += life
+	health = clampf(health + maxf(life, 0.0), minf(health, 1.0), max_health)
+	var mana_gain := item.get_affix_value("max_mana") * sign
+	max_mana += mana_gain
+	mana = clampf(mana + maxf(mana_gain, 0.0), 0.0, max_mana)
+	var es := item.get_affix_value("max_energy_shield") * sign
+	max_energy_shield += es
+	energy_shield = clampf(energy_shield + maxf(es, 0.0), 0.0, max_energy_shield)
+	move_speed_bonus += item.get_affix_value("move_speed") / 100.0 * sign
+	for attribute in ["strength", "dexterity", "intelligence"]:
+		var amount := roundi(item.get_affix_value(attribute)) * sign
+		if amount != 0:
+			add_attribute(attribute, amount)
+	if item.item_type != Item.ItemType.WEAPON:
+		attack_speed_multiplier += item.get_affix_value("attack_speed") / 100.0 * sign
+		crit_chance_bonus += item.get_affix_value("crit_chance") / 100.0 * sign
 
 
 func _spawn_weapon(item: Item) -> Weapon:
@@ -485,14 +591,27 @@ func apply_ignite(dps: float, duration: float) -> void:
 		ignite_time = maxf(ignite_time, duration)
 
 
+## Takes amount more damage (0.2 = +20%) for duration seconds. The stronger shock wins.
+func apply_shock(amount: float, duration: float) -> void:
+	if amount >= shock_amount:
+		shock_amount = amount
+		shock_time = maxf(shock_time, duration)
+
+
 func _update_status_effects(delta: float) -> void:
 	if chill_time > 0.0:
 		chill_time -= delta
 		if chill_time <= 0.0:
 			chill_amount = 0.0
+	if shock_time > 0.0:
+		shock_time -= delta
+		if shock_time <= 0.0:
+			shock_amount = 0.0
 	if ignite_time > 0.0:
 		ignite_time -= delta
+		is_damage_over_time = true
 		take_damage(ignite_dps * delta)
+		is_damage_over_time = false
 		if ignite_time <= 0.0:
 			ignite_dps = 0.0
 	if sprite != null:
@@ -501,6 +620,8 @@ func _update_status_effects(delta: float) -> void:
 			sprite.self_modulate = Color(1.5, 0.8, 0.5)
 		elif chill_time > 0.0:
 			sprite.self_modulate = Color(0.6, 0.85, 1.5)
+		elif shock_time > 0.0:
+			sprite.self_modulate = Color(1.5, 1.5, 0.5)
 		else:
 			sprite.self_modulate = Color.WHITE
 
@@ -544,7 +665,7 @@ func _update_player_movement(delta: float) -> Vector2:
 		if _stamina_regen_wait <= 0.0:
 			stamina = minf(stamina + stamina_regen * delta, max_stamina)
 
-	var speed := move_speed * (sprint_multiplier if sprinting else 1.0)
+	var speed := move_speed * (1.0 + move_speed_bonus) * (sprint_multiplier if sprinting else 1.0)
 	return direction * speed * (1.0 - chill_amount)
 
 
@@ -586,6 +707,7 @@ func take_damage(amount: float) -> void:
 	if amount <= 0.0 or health <= 0.0 or is_dashing():
 		return
 	time_since_damage = 0.0  # interrupts energy shield recharge
+	amount *= 1.0 + shock_amount
 
 	if shield > 0.0:
 		var absorbed := minf(shield, amount)
@@ -616,6 +738,20 @@ func _update_energy_shield(delta: float) -> void:
 
 func is_recharging_energy_shield() -> bool:
 	return energy_shield < max_energy_shield and time_since_damage >= energy_shield_recharge_delay
+
+
+func add_gold(amount: int) -> void:
+	gold += amount
+	gold_changed.emit(gold)
+
+
+## Returns false (and spends nothing) if there isn't enough gold.
+func spend_gold(amount: int) -> bool:
+	if gold < amount:
+		return false
+	gold -= amount
+	gold_changed.emit(gold)
+	return true
 
 
 func heal(amount: float) -> void:
@@ -664,13 +800,40 @@ func gain_exp(amount: float) -> void:
 		level_up()
 
 
+## Raises (or lowers, with a negative amount) an attribute and its bonus.
+## attribute: "strength", "dexterity" or "intelligence".
+func add_attribute(attribute: String, amount: int) -> void:
+	match attribute:
+		"strength":
+			strength += amount
+			max_health += amount * LIFE_PER_STRENGTH
+			health = clampf(health + amount * LIFE_PER_STRENGTH, minf(health, 1.0), max_health)
+		"dexterity":
+			dexterity += amount
+			attack_speed_multiplier += amount * SPEED_PER_DEXTERITY
+		"intelligence":
+			intelligence += amount
+			mana_regen += amount * MANA_REGEN_PER_INTELLIGENCE
+	gear_changed.emit()
+
+
+## Spends one free point (from levelling up) on an attribute.
+func spend_attribute_point(attribute: String) -> bool:
+	if attribute_points <= 0:
+		return false
+	attribute_points -= 1
+	add_attribute(attribute, 1)
+	return true
+
+
 func level_up() -> void:
 	level += 1
 	max_exp *= 1.2
-	strength += strength_per_level
-	dexterity += dexterity_per_level
-	intelligence += intelligence_per_level
+	add_attribute("strength", strength_per_level)
+	add_attribute("dexterity", dexterity_per_level)
+	add_attribute("intelligence", intelligence_per_level)
 	if not is_enemy_type:
+		attribute_points += ATTRIBUTE_POINTS_PER_LEVEL
 		_update_skill_slots()
 	leveled_up.emit(level)
 

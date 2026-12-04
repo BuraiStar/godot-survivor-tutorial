@@ -7,6 +7,8 @@ const PORTRAIT_SIZE := Vector2(48, 48)
 
 var _selected := -1
 var _play_button: Button
+var _code_button: Button
+var _code_popup: Control
 
 
 func _ready() -> void:
@@ -41,6 +43,12 @@ func _ready() -> void:
 	bottom.add_theme_constant_override("separation", 4)
 	column.add_child(bottom)
 	_add_difficulty_buttons(bottom)
+	_code_button = Button.new()
+	_code_button.custom_minimum_size = Vector2(70, 26)
+	_code_button.focus_mode = Control.FOCUS_NONE
+	_code_button.pressed.connect(_open_code_menu)
+	bottom.add_child(_code_button)
+	_update_code_button()
 	var gap := Control.new()
 	gap.custom_minimum_size.x = 16
 	bottom.add_child(gap)
@@ -53,7 +61,10 @@ func _ready() -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
-	if event.is_action_pressed("pause"):
+	if event.is_action_pressed("pause") and _code_popup != null:
+		_close_code_menu()
+		get_viewport().set_input_as_handled()
+	elif event.is_action_pressed("pause"):
 		SceneTransition.change_scene(RunState.MAIN_MENU_SCENE)
 		get_viewport().set_input_as_handled()
 
@@ -67,6 +78,57 @@ func _on_card_toggled(on: bool, index: int) -> void:
 	if on:
 		_selected = index
 		_play_button.disabled = false
+
+
+# --- Codes ---------------------------------------------------------------------
+
+## Popup with a text box for a code (see MapGenerator.CODES).
+func _open_code_menu() -> void:
+	_code_popup = Control.new()
+	add_child(_code_popup)
+	var box := MenuHelpers.build_centered_menu(_code_popup, "Enter a code")
+	var input := LineEdit.new()
+	input.placeholder_text = "Code"
+	input.custom_minimum_size = Vector2(160, 0)
+	input.text = RunState.map_code
+	box.add_child(input)
+	var status := Label.new()
+	status.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	status.modulate = Color(1, 1, 1, 0.7)
+	status.text = _describe_code(RunState.map_code) if RunState.map_code != "" else "No code active."
+	box.add_child(status)
+	var apply := func():
+		if MapGenerator.code_room_type(input.text) == -1:
+			status.text = "Unknown code."
+			return
+		RunState.map_code = input.text.strip_edges()
+		status.text = _describe_code(RunState.map_code)
+		_update_code_button()
+	input.text_submitted.connect(func(_text): apply.call())
+	MenuHelpers.add_button(box, "Apply", apply)
+	MenuHelpers.add_button(box, "Clear code", func():
+		RunState.map_code = ""
+		input.text = ""
+		status.text = "No code active."
+		_update_code_button())
+	MenuHelpers.add_button(box, "Close", _close_code_menu)
+	input.grab_focus()
+
+
+func _close_code_menu() -> void:
+	if _code_popup != null:
+		_code_popup.queue_free()
+		_code_popup = null
+
+
+static func _describe_code(code: String) -> String:
+	var type: int = MapGenerator.code_room_type(code)
+	var room_name: String = MapNode.RoomType.keys()[type].capitalize()
+	return "Code active: floors 2-9 are all\n%s rooms." % room_name
+
+
+func _update_code_button() -> void:
+	_code_button.text = "Code" if RunState.map_code == "" else "Code: " + RunState.map_code.capitalize()
 
 
 ## Normal / Hard / Hell toggles. The choice is remembered for the next run.

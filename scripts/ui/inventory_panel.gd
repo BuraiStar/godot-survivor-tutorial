@@ -5,8 +5,17 @@ class_name InventoryPanel
 const COLUMNS := 6
 const SLOT_SIZE := Vector2(28, 28)
 
+var _gold_label: Label
+
 
 func build() -> void:
+	# Gold is kept here but doesn't use a slot.
+	_gold_label = Label.new()
+	_gold_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_gold_label.modulate = Color(1.0, 0.82, 0.3)
+	content.add_child(_gold_label)
+	character.gold_changed.connect(func(_gold): refresh())
+
 	var grid := make_grid(COLUMNS)
 	for i in Inventory.SIZE:
 		grid.add_child(ItemSlotUI.new().setup(character, ItemLocation.inventory(i), SLOT_SIZE))
@@ -26,3 +35,8 @@ func build() -> void:
 	hint.modulate = Color(1, 1, 1, 0.5)
 	hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	content.add_child(hint)
+
+
+func refresh() -> void:
+	super()
+	_gold_label.text = "Gold: %d" % character.gold

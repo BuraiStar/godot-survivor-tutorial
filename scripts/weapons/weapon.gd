@@ -26,6 +26,12 @@ enum AttackType { MELEE, RANGED, AOE, SPELL }
 ## Projectiles fired per attack (bows, spells). Melee weapons ignore it.
 @export var projectile_count: int = 1
 
+@export_group("Critical strikes")
+## Chance for a hit to be a critical strike (0.05 = 5%).
+@export var crit_chance: float = 0.05
+## Critical strikes deal this much damage (1.5 = +50%).
+@export var crit_multiplier: float = 1.5
+
 @export_group("Skill")
 ## Skills only: the skill needs one of these weapons equipped. Empty = no need.
 @export var required_weapon_types: Array[Item.WeaponType] = []
@@ -37,6 +43,26 @@ enum AttackType { MELEE, RANGED, AOE, SPELL }
 ## Attack skills: share of the weapon's attack speed (0.75 = 75%).
 @export var weapon_speed_multiplier: float = 1.0
 
+## Flat elemental damage added to every hit (from item affixes). Attack skills
+## that use this weapon get it too. Makes hits fire / cold / lightning hits.
+var added_fire_damage := 0.0
+var added_cold_damage := 0.0
+var added_lightning_damage := 0.0
+
+## Elemental ailments from hits with that element:
+##   Fire: chance to ignite (burn for a share of the hit per second).
+##   Cold: always chills (slows).
+##   Lightning: chance to shock (takes more damage).
+## Critical strikes always ignite and shock.
+const IGNITE_CHANCE := 0.25
+const IGNITE_DPS := 0.4
+const IGNITE_DURATION := 3.0
+const CHILL_AMOUNT := 0.3
+const CHILL_DURATION := 2.0
+const SHOCK_CHANCE := 0.25
+const SHOCK_AMOUNT := 0.2
+const SHOCK_DURATION := 3.0
+
 ## Weapons only: what kind of weapon this is (set from the item).
 var weapon_type: Item.WeaponType = Item.WeaponType.NONE
 
@@ -44,6 +70,8 @@ var weapon_type: Item.WeaponType = Item.WeaponType.NONE
 var support_gems: Array[SupportGem] = []
 
 var _cooldown_left: float = 0.0
+## Whether the last get_damage() roll was a critical strike.
+var _last_roll_crit := false
 
 
 func get_wielder() -> BaseCharacter:
@@ -76,8 +104,46 @@ func tick(delta: float) -> void:
 ## Rolls a new random value every call, so call it once per hit.
 func get_damage() -> float:
 	var base := _base_damage()
-	return randf_range(base.x, base.y) * get_wielder().damage_multiplier \
+	var damage := randf_range(base.x, base.y) * get_wielder().damage_multiplier \
 		* _support_product("damage_multiplier")
+	_last_roll_crit = randf() < get_crit_chance()
+	if _last_roll_crit:
+		damage *= crit_multiplier
+	return damage
+
+
+## The weapon's own chance, or for attack skills the equipped weapon's,
+## plus the wielder's bonus.
+func get_crit_chance() -> float:
+	var source := get_source_weapon()
+	var chance := source.crit_chance if source != null else crit_chance
+	var wielder := get_wielder()
+	return chance + (wielder.crit_chance_bonus if wielder != null else 0.0)
+
+
+## (min, max) of this weapon's own hit: base damage plus added elemental damage.
+func get_own_damage_range() -> Vector2:
+	var added := added_fire_damage + added_cold_damage + added_lightning_damage
+	return Vector2(min_damage + added, max_damage + added)
+
+
+## Elements this skill/weapon's hits have: from its tags, plus added damage
+## on it (or on the weapon an attack skill uses).
+func get_elements() -> Array[SkillTags.Tag]:
+	var result: Array[SkillTags.Tag] = []
+	var damage_source := get_source_weapon()
+	if damage_source == null:
+		damage_source = self
+	for element in [SkillTags.Tag.FIRE, SkillTags.Tag.COLD, SkillTags.Tag.LIGHTNING]:
+		if tags.has(element):
+			result.append(element)
+	if damage_source.added_fire_damage > 0.0 and not result.has(SkillTags.Tag.FIRE):
+		result.append(SkillTags.Tag.FIRE)
+	if damage_source.added_cold_damage > 0.0 and not result.has(SkillTags.Tag.COLD):
+		result.append(SkillTags.Tag.COLD)
+	if damage_source.added_lightning_damage > 0.0 and not result.has(SkillTags.Tag.LIGHTNING):
+		result.append(SkillTags.Tag.LIGHTNING)
+	return result
 
 
 ## Attack skills: the equipped weapon they use, or null.
@@ -91,8 +157,8 @@ func get_source_weapon() -> Weapon:
 func _base_damage() -> Vector2:
 	var source := get_source_weapon()
 	if source != null:
-		return Vector2(source.min_damage, source.max_damage) * damage_effectiveness
-	return Vector2(min_damage, max_damage)
+		return source.get_own_damage_range() * damage_effectiveness
+	return get_own_damage_range()
 
 
 func get_attack_range() -> float:
@@ -171,7 +237,21 @@ func attack(target: BaseCharacter) -> void:
 ## Damages target and lets the wielder react (on-hit effects like chill).
 ## Use this instead of calling take_damage() directly.
 func hit(target: BaseCharacter, damage: float) -> void:
+	var crit := _last_roll_crit
 	target.take_damage(damage)
+	apply_ailments(target, damage, get_elements(), crit)
 	var wielder := get_wielder()
 	if wielder != null:
 		wielder.on_hit(target, damage)
+
+
+## Burns / chills / shocks the target depending on the hit's elements.
+static func apply_ailments(target: BaseCharacter, damage: float, elements: Array, crit: bool) -> void:
+	if target.health <= 0.0:
+		return
+	if elements.has(SkillTags.Tag.FIRE) and (crit or randf() < IGNITE_CHANCE):
+		target.apply_ignite(damage * IGNITE_DPS, IGNITE_DURATION)
+	if elements.has(SkillTags.Tag.COLD):
+		target.apply_chill(CHILL_AMOUNT, CHILL_DURATION)
+	if elements.has(SkillTags.Tag.LIGHTNING) and (crit or randf() < SHOCK_CHANCE):
+		target.apply_shock(SHOCK_AMOUNT, SHOCK_DURATION)

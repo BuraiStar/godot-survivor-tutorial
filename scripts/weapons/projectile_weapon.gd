@@ -7,6 +7,8 @@ class_name ProjectileWeapon
 ## Angle between neighbouring projectiles when firing more than one.
 @export var spread_degrees: float = 12.0
 @export var projectile_color: Color = Color.WHITE
+## Times each projectile bounces to another enemy after hitting (Mirror Shot).
+@export var ricochets: int = 0
 
 
 func attack(target: BaseCharacter) -> void:
@@ -21,12 +23,15 @@ func attack(target: BaseCharacter) -> void:
 		projectile.direction = base_direction.rotated(deg_to_rad(offset))
 		projectile.speed = projectile_speed
 		projectile.damage = get_damage()  # rolled per projectile
+		projectile.crit = _last_roll_crit
+		projectile.elements = get_elements()
 		projectile.target_group = "player" if wielder.is_enemy_type else "enemy"
 		projectile.hit_radius = 8.0 * get_attack_size()
 		projectile.scale = Vector2.ONE * get_attack_size()
 		projectile.max_distance = get_attack_range() * 1.5
 		projectile.color = projectile_color
 		projectile.source = wielder
+		projectile.ricochets = ricochets
 		# Added next to the wielder (not as its child), so it doesn't move with it.
 		wielder.get_parent().add_child(projectile)
 		projectile.global_position = wielder.global_position

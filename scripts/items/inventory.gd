@@ -34,8 +34,20 @@ func is_full() -> bool:
 	return find_empty_slot() == -1
 
 
-## Adds to the first empty slot. Returns false if the inventory is full.
+## Adds to the first empty slot (stackable items top up existing stacks
+## first). Returns false if it doesn't fit.
 func add_item(item: Item) -> bool:
+	if item.max_stack > 1:
+		for other in slots:
+			if item.stack_count <= 0:
+				break
+			if item.stacks_with(other) and other.stack_count < other.max_stack:
+				var moved := mini(item.stack_count, other.max_stack - other.stack_count)
+				other.stack_count += moved
+				item.stack_count -= moved
+		if item.stack_count <= 0:
+			changed.emit()
+			return true
 	var index := find_empty_slot()
 	if index == -1:
 		return false

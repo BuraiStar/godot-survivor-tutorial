@@ -2,7 +2,7 @@ extends Control
 class_name ResourceOrb
 ## A round "orb" (like Diablo / Path of Exile) that fills from the bottom up:
 ## health bottom-left, mana bottom-right. The health orb can also show
-## energy shield as a blue half orb over its left side.
+## energy shield as a blue half orb over its right side.
 
 const RADIUS := 32.0
 const SEGMENTS := 48
@@ -58,7 +58,7 @@ func _draw() -> void:
 	draw_arc(centre, RADIUS, 0.0, TAU, SEGMENTS, Color(0.55, 0.45, 0.3), 2.0)
 
 
-## Draws the part of the circle below the fill level (only the left half if half_only).
+## Draws the part of the circle below the fill level (only the right half if half_only).
 func _draw_fill(centre: Vector2, amount: float, colour: Color, half_only: bool) -> void:
 	if amount <= 0.0:
 		return
@@ -66,17 +66,18 @@ func _draw_fill(centre: Vector2, amount: float, colour: Color, half_only: bool) 
 	for i in SEGMENTS:
 		circle.append(centre + Vector2.RIGHT.rotated(TAU * i / SEGMENTS) * (RADIUS - 1.0))
 	var top := centre.y + RADIUS - 2.0 * RADIUS * amount
-	var right := centre.x if half_only else centre.x + RADIUS
+	var left := centre.x if half_only else centre.x - RADIUS
+	var right := centre.x + RADIUS
 	var area := PackedVector2Array([
-		Vector2(centre.x - RADIUS, top), Vector2(right, top),
-		Vector2(right, centre.y + RADIUS), Vector2(centre.x - RADIUS, centre.y + RADIUS)])
+		Vector2(left, top), Vector2(right, top),
+		Vector2(right, centre.y + RADIUS), Vector2(left, centre.y + RADIUS)])
 	for shape in Geometry2D.intersect_polygons(circle, area):
 		draw_colored_polygon(shape, colour)
 	# Brighter surface line on top of the liquid.
 	if amount < 1.0:
 		var half_width := sqrt(maxf(RADIUS * RADIUS - pow(top - centre.y, 2.0), 0.0))
-		var line_end := centre.x if half_only else centre.x + half_width
-		draw_line(Vector2(centre.x - half_width, top), Vector2(line_end, top), colour.lightened(0.4), 1.0)
+		var line_start := centre.x if half_only else centre.x - half_width
+		draw_line(Vector2(line_start, top), Vector2(centre.x + half_width, top), colour.lightened(0.4), 1.0)
 
 
 static func _make_label(parent: Control, colour: Color) -> Label:

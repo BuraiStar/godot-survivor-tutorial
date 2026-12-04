@@ -20,6 +20,8 @@ var map: Array = []
 var current_node: MapNode
 ## Picked on the hero select screen; kept for the next run.
 var difficulty: Difficulty.Level = Difficulty.Level.NORMAL
+## Code entered on the hero select screen ("" = none). See MapGenerator.CODES.
+var map_code := ""
 
 
 func is_running() -> bool:
@@ -31,9 +33,9 @@ func start_run(hero_index: int, difficulty_: Difficulty.Level = difficulty) -> v
 	difficulty = difficulty_
 	player = PlayerFactory.create(heroes[hero_index], HERO_TINTS[hero_index])
 	# Test items until there is loot.
-	for item in StarterItems.create_test_items():
+	for item in StarterItems.create_test_items(player.character_name):
 		player.inventory.add_item(item)
-	map = MapGenerator.generate()
+	map = MapGenerator.generate(map_code)
 	current_node = map[0][0]
 	current_node.visited = true
 

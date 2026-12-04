@@ -77,9 +77,13 @@ func _complete_room() -> void:
 		enemy.queue_free()
 	for projectile in find_children("*", "Projectile", false, false):
 		projectile.queue_free()
+	# Gold left on the ground is collected for you.
+	for pickup in get_tree().get_nodes_in_group("gold_pickup"):
+		pickup.collect(player)
 	ui.set_objective("")
 
-	if room_type == MapNode.RoomType.BOSS:
+	# Only the boss on the last floor wins the run (codes can put bosses earlier).
+	if room_type == MapNode.RoomType.BOSS and RunState.current_node.layer == RunState.map.size() - 1:
 		ui.show_banner("The %s is dead!" % boss.character_name)
 		await get_tree().create_timer(1.5).timeout
 		ui.show_end_screen(true)

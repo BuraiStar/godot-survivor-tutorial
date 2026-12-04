@@ -51,9 +51,13 @@ func set_item(slot: Slot, item: Item) -> Item:
 	return old
 
 
-## Sum of a number property (e.g. "defence") over all equipped items.
+## Sum of a number property (e.g. "defence") over all equipped items,
+## plus affixes with the same name.
 func get_total(property: StringName) -> float:
 	var total := 0.0
 	for item: Item in _items.values():
-		total += item.get(property)
+		var value = item.get(property)
+		if value is float or value is int:
+			total += value
+		total += item.get_affix_value(property)
 	return total

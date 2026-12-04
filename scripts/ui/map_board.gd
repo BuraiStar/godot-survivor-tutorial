@@ -18,6 +18,7 @@ const ROOM_LETTERS := {
 	MapNode.RoomType.ELITE: "E",
 	MapNode.RoomType.EVENT: "?",
 	MapNode.RoomType.BOSS: "B",
+	MapNode.RoomType.SHOP: "$",
 }
 const ROOM_NAMES := {
 	MapNode.RoomType.START: "Start",
@@ -25,6 +26,7 @@ const ROOM_NAMES := {
 	MapNode.RoomType.ELITE: "Elite",
 	MapNode.RoomType.EVENT: "Event",
 	MapNode.RoomType.BOSS: "Boss",
+	MapNode.RoomType.SHOP: "Shop",
 }
 const ROOM_COLOURS := {
 	MapNode.RoomType.START: Color(0.6, 0.6, 0.6),
@@ -32,6 +34,7 @@ const ROOM_COLOURS := {
 	MapNode.RoomType.ELITE: Color(0.9, 0.55, 0.15),
 	MapNode.RoomType.EVENT: Color(0.3, 0.55, 0.85),
 	MapNode.RoomType.BOSS: Color(0.6, 0.15, 0.6),
+	MapNode.RoomType.SHOP: Color(0.7, 0.55, 0.1),
 }
 
 ## False = rooms can't be clicked (the in-room overlay).
@@ -228,7 +231,7 @@ func _build_legend() -> void:
 	var difficulty_label := _add_label(box, Difficulty.NAMES[difficulty] + " mode", Difficulty.COLOURS[difficulty])
 	difficulty_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 
-	for type in [MapNode.RoomType.MONSTER, MapNode.RoomType.ELITE, MapNode.RoomType.EVENT, MapNode.RoomType.BOSS]:
+	for type in [MapNode.RoomType.MONSTER, MapNode.RoomType.ELITE, MapNode.RoomType.EVENT, MapNode.RoomType.SHOP, MapNode.RoomType.BOSS]:
 		var row := HBoxContainer.new()
 		var swatch := Label.new()
 		swatch.text = " %s " % ROOM_LETTERS[type]

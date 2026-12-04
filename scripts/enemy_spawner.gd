@@ -58,6 +58,8 @@ func spawn(enemy_script: Script, at: Vector2, type: Enemy.EnemyType = Enemy.Enem
 	enemy.damage_multiplier *= Difficulty.get_stat(difficulty, "damage")
 	enemy.move_speed *= Difficulty.get_stat(difficulty, "move_speed")
 	enemy.exp_reward *= Difficulty.get_stat(difficulty, "exp")
+	# Deeper floors and harder difficulties drop more gold.
+	enemy.gold_multiplier = health_multiplier * Difficulty.get_stat(difficulty, "gold")
 	enemy.position = at
 	# Added to the spawner's parent (the world), not the spawner itself.
 	get_parent().add_child(enemy)

@@ -7,6 +7,18 @@ class_name Enemy
 
 enum EnemyType { NORMAL, MAGIC, RARE, UNIQUE, BOSS }
 
+## Chance to drop gold, and the gold amount multiplier, per type.
+const GOLD_DROP_CHANCE := {
+	EnemyType.NORMAL: 0.2, EnemyType.MAGIC: 0.2, EnemyType.RARE: 1.0,
+	EnemyType.UNIQUE: 1.0, EnemyType.BOSS: 1.0,
+}
+const GOLD_TYPE_MULTIPLIER := {
+	EnemyType.NORMAL: 1.0, EnemyType.MAGIC: 3.0, EnemyType.RARE: 8.0,
+	EnemyType.UNIQUE: 15.0, EnemyType.BOSS: 40.0,
+}
+## Gold dropped by a normal enemy on floor 1, Normal difficulty.
+const BASE_GOLD := Vector2i(1, 4)
+
 ## Per type: [health multiplier, damage multiplier, experience multiplier, colour tint, size]
 const TYPE_STATS := {
 	EnemyType.NORMAL: [1.0, 1.0, 1.0, Color.WHITE, 1.0],
@@ -23,6 +35,9 @@ const TYPE_STATS := {
 @export var preferred_distance: float = 0.0
 ## Sprite image; a Sprite2D and collision shape are created from it automatically.
 @export var texture: Texture2D
+
+## Scales the gold this enemy drops (set by the spawner from floor and difficulty).
+var gold_multiplier := 1.0
 
 ## Rolled in _ready() for magic and rare enemies. Set it before adding the
 ## enemy to the scene to choose them yourself.
@@ -150,7 +165,8 @@ func get_move_direction() -> Vector2:
 
 func take_damage(amount: float) -> void:
 	super(amount)
-	_flash()
+	if not is_damage_over_time:
+		_flash()
 
 
 func die() -> void:
@@ -159,7 +175,18 @@ func die() -> void:
 		player.gain_exp(exp_reward)
 	for modifier in modifiers:
 		modifier.on_death(self)
+	_drop_gold()
 	super()
+
+
+func _drop_gold() -> void:
+	if get_parent() == null or randf() >= GOLD_DROP_CHANCE[enemy_type]:
+		return
+	var pickup := GoldPickup.new()
+	var base := randi_range(BASE_GOLD.x, BASE_GOLD.y)
+	pickup.amount = maxi(roundi(base * GOLD_TYPE_MULTIPLIER[enemy_type] * gold_multiplier), 1)
+	pickup.position = position
+	get_parent().add_child.call_deferred(pickup)
 
 
 ## Quick white flash when hit.

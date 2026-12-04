@@ -22,8 +22,8 @@ func _process(_delta: float) -> void:
 	if item == null:
 		hide()
 		return
-	if _label.text != item.item_name:
-		_label.text = item.item_name
+	if _label.text != item.get_display_name():
+		_label.text = item.get_display_name()
 		reset_size()
 	var style := StyleBoxFlat.new()
 	style.bg_color = ItemSlotUI.color_for(item.item_type)

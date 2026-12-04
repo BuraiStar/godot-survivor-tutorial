@@ -10,6 +10,7 @@ const STATS := {
 		"damage": 1.0,       # enemy damage
 		"move_speed": 1.0,   # enemy move speed
 		"exp": 1.0,          # experience enemies give
+		"gold": 1.0,         # gold enemies drop
 		"spawn_rate": 1.0,   # how often enemies spawn (higher = more enemies)
 		"magic_chance": 0.0, # added to the room's magic chance
 		"rare_chance": 0.0,  # added to the room's rare chance
@@ -19,6 +20,7 @@ const STATS := {
 		"damage": 1.2,
 		"move_speed": 1.1,
 		"exp": 1.25,
+		"gold": 1.3,
 		"spawn_rate": 1.2,
 		"magic_chance": 0.05,
 		"rare_chance": 0.02,
@@ -28,6 +30,7 @@ const STATS := {
 		"damage": 1.5,
 		"move_speed": 1.2,
 		"exp": 1.75,
+		"gold": 1.75,
 		"spawn_rate": 1.5,
 		"magic_chance": 0.1,
 		"rare_chance": 0.05,
@@ -51,5 +54,5 @@ static func describe(level: Level) -> String:
 	var s: Dictionary = STATS[level]
 	if level == Level.NORMAL:
 		return "Enemies have normal stats."
-	return "Enemy health x%s, damage x%s\nspeed x%s, spawns x%s\nmore magic/rare, exp x%s" % [
-		s["health"], s["damage"], s["move_speed"], s["spawn_rate"], s["exp"]]
+	return "Enemy health x%s, damage x%s\nspeed x%s, spawns x%s\nmore magic/rare, exp x%s, gold x%s" % [
+		s["health"], s["damage"], s["move_speed"], s["spawn_rate"], s["exp"], s["gold"]]

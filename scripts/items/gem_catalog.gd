@@ -1,0 +1,65 @@
+class_name GemCatalog
+## Every skill and support gem. The shop sells the skills that suit your
+## class (plus auras, which anyone can use).
+
+const T := SkillTags.Tag
+
+## [name, script path, description, classes ("" = any class)]
+const SKILLS := [
+	["Magic Bolt", "res://scripts/skills/magic_bolt.gd", "Fires a slow magic bolt.", "Witch"],
+	["Fireball", "res://scripts/skills/fireball.gd", "Hurls a ball of fire.", "Witch"],
+	["Comet", "res://scripts/skills/comet.gd", "Calls down a comet on an enemy:\nbig cold damage in an area.", "Witch"],
+	["Power Shot", "res://scripts/skills/power_shot.gd", "Fires a powerful arrow.", "Ranger"],
+	["Split Shot", "res://scripts/skills/split_shot.gd", "Fires 3 arrows in a fan.", "Ranger"],
+	["Mirror Shot", "res://scripts/skills/mirror_shot.gd", "An arrow that bounces between\nup to 3 enemies.", "Ranger"],
+	["Heavy Strike", "res://scripts/skills/heavy_strike.gd", "A slow, heavy melee hit.", "Barbarian"],
+	["Cleave", "res://scripts/skills/cleave.gd", "Hits the target and enemies around it.", "Barbarian"],
+	["Cyclone", "res://scripts/skills/cyclone.gd", "Spin, rapidly hitting every\nenemy around you.", "Barbarian"],
+	["Burning Aura", "res://scripts/skills/burning_aura.gd", "Burns enemies around you.\nCan ignite them.", ""],
+	["Frost Aura", "res://scripts/skills/frost_aura.gd", "Chills (slows) enemies around you.", ""],
+	["Storm Aura", "res://scripts/skills/storm_aura.gd", "Lightning around you that can shock\nenemies (they take more damage).", ""],
+	["Haste", "res://scripts/skills/haste_aura.gd", "+15% attack and cast speed,\n+10% movement speed.", ""],
+]
+
+
+static func create_skill(row: Array) -> SkillGem:
+	return SkillGem.create(row[0], load(row[1]), row[2])
+
+
+static func all_skills() -> Array[Item]:
+	var gems: Array[Item] = []
+	for row in SKILLS:
+		gems.append(create_skill(row))
+	return gems
+
+
+## Skill gems for a class (by character_name), including any-class ones.
+static func skills_for_class(class_name_: String) -> Array[Item]:
+	var gems: Array[Item] = []
+	for row in SKILLS:
+		if row[3] == "" or row[3] == class_name_:
+			gems.append(create_skill(row))
+	return gems
+
+
+## Support gems: name, supported tags (empty = any skill), then effects.
+static func all_supports() -> Array[Item]:
+	var gems: Array[Item] = []
+	gems.append(_support("Multiple Projectiles", [T.PROJECTILE], {"added_projectiles": 2, "damage_multiplier": 0.75, "mana_cost_multiplier": 1.3}))
+	gems.append(_support("Brutality", [], {"damage_multiplier": 1.3, "mana_cost_multiplier": 1.2}))
+	gems.append(_support("Faster Attacks", [T.ATTACK], {"attack_speed_multiplier": 1.25, "mana_cost_multiplier": 1.1}))
+	gems.append(_support("Faster Casting", [T.SPELL], {"attack_speed_multiplier": 1.25, "mana_cost_multiplier": 1.1}))
+	gems.append(_support("Enlarge", [T.AREA, T.PROJECTILE], {"attack_size_multiplier": 1.5}))
+	gems.append(_support("Heavy Blows", [T.MELEE], {"damage_multiplier": 1.4, "attack_speed_multiplier": 0.9}))
+	gems.append(_support("Searing Heat", [T.FIRE], {"damage_multiplier": 1.35}))
+	gems.append(_support("Wide Aura", [T.AURA], {"attack_size_multiplier": 1.4}))
+	return gems
+
+
+static func _support(name: String, supported_tags: Array, effects: Dictionary) -> SupportGem:
+	var gem := SupportGem.new()
+	gem.item_name = name
+	gem.supported_tags.assign(supported_tags)
+	for property in effects:
+		gem.set(property, effects[property])
+	return gem

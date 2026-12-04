@@ -4,6 +4,7 @@ extends Control
 
 var _board: MapBoard
 var _event_popup: Control
+var _ui: GameUI
 
 
 func _ready() -> void:
@@ -16,10 +17,10 @@ func _ready() -> void:
 	_board.room_pressed.connect(_on_room_pressed)
 	add_child(_board)
 
-	var ui := GameUI.new()
-	ui.map_enabled = false  # this screen already is the map
-	add_child(ui)
-	ui.setup(RunState.player)
+	_ui = GameUI.new()
+	_ui.map_enabled = false  # this screen already is the map
+	add_child(_ui)
+	_ui.setup(RunState.player)
 
 
 func _on_room_pressed(room: MapNode) -> void:
@@ -28,6 +29,11 @@ func _on_room_pressed(room: MapNode) -> void:
 	RunState.enter_node(room)
 	if room.type == MapNode.RoomType.EVENT:
 		_open_event()
+	elif room.type == MapNode.RoomType.SHOP:
+		if room.shop_offers.is_empty():
+			room.shop_offers = ShopStock.generate(RunState.player, room.get_floor())
+		_board.refresh()  # you're in the shop room now: the next rooms light up
+		_ui.open_shop(room.shop_offers)
 	else:
 		SceneTransition.change_scene(RunState.GAME_SCENE)
 
@@ -45,13 +51,12 @@ func _open_event() -> void:
 			player.heal(player.max_health)
 			player.restore_mana(player.max_mana)
 		1:
-			var items := StarterItems.create_test_items()
-			var item: Item = items[randi() % items.size()]
+			var item := ShopStock.random_gear(player, RunState.get_floor())
 			title = "Abandoned Cache"
 			if player.inventory.add_item(item):
-				text = "You find: %s" % item.item_name
+				text = "You find: %s" % item.get_display_name()
 			else:
-				text = "You find %s, but your inventory is full." % item.item_name
+				text = "You find %s, but your inventory is full." % item.get_display_name()
 		2:
 			title = "Ancient Shrine"
 			text = "The shrine empowers you.\n+10% damage for the rest of the run."

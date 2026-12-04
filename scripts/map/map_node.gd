@@ -3,7 +3,7 @@ class_name MapNode
 ## One room on the floor map. Which enemies live here is decided when the
 ## map is made, so the map can show them before you go in.
 
-enum RoomType { START, MONSTER, ELITE, EVENT, BOSS }
+enum RoomType { START, MONSTER, ELITE, EVENT, BOSS, SHOP }
 
 ## Seconds to survive in monster / elite rooms.
 const MONSTER_TIME := 30.0
@@ -26,6 +26,8 @@ var spawn_table: Array = []
 ## Boss rooms only.
 var boss_script: Script
 var boss_name := ""
+## Shop rooms: what's for sale (made the first time you enter, see ShopStock).
+var shop_offers: Array = []
 
 
 func has_enemies() -> bool:
@@ -63,6 +65,8 @@ func get_objective_text() -> String:
 			return "Survive %d seconds" % ELITE_TIME
 		RoomType.BOSS:
 			return "Defeat the %s" % boss_name
+		RoomType.SHOP:
+			return "Buy gear, gems, orbs and upgrades"
 		RoomType.EVENT:
 			return "Something unknown happens"
 	return ""

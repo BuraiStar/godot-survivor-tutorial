@@ -8,20 +8,37 @@ class_name MapGenerator
 ##   - Layer 2: MONSTER rooms only.
 ##   - Layers 3-9: random rooms using ROOM_WEIGHTS.
 ##   - Layer 10: one BOSS room.
+## A code from the hero select screen (see CODES) makes every room on
+## layers 2-9 the same type instead.
 
 const LAYER_COUNT := 10
 const MIN_ROOMS := 2
 const MAX_ROOMS := 4
 ## [room type, weight] for the middle layers. Higher weight = more common.
 const ROOM_WEIGHTS := [
-	[MapNode.RoomType.MONSTER, 55],
-	[MapNode.RoomType.EVENT, 25],
-	[MapNode.RoomType.ELITE, 20],
+	[MapNode.RoomType.MONSTER, 50],
+	[MapNode.RoomType.EVENT, 20],
+	[MapNode.RoomType.ELITE, 18],
+	[MapNode.RoomType.SHOP, 12],
 ]
+
+## Codes (typed on the hero select screen, any case) -> room type for layers 2-9.
+const CODES := {
+	"boss": MapNode.RoomType.BOSS,
+	"elites": MapNode.RoomType.ELITE,
+	"shops": MapNode.RoomType.SHOP,
+	"events": MapNode.RoomType.EVENT,
+}
+
+
+## The room type a code forces, or -1 if it isn't a code.
+static func code_room_type(code: String) -> int:
+	return CODES.get(code.strip_edges().to_lower(), -1)
 
 
 ## Returns an Array of layers; each layer is an Array of MapNode.
-static func generate() -> Array:
+static func generate(code: String = "") -> Array:
+	var forced := code_room_type(code)
 	var layers: Array = []
 	var last := LAYER_COUNT - 1
 	for layer in LAYER_COUNT:
@@ -32,6 +49,8 @@ static func generate() -> Array:
 			room.layer = layer
 			room.index = i
 			room.type = _pick_type(layer)
+			if forced != -1 and layer > 0 and layer < last:
+				room.type = forced
 			if count > 1:
 				room.offset = Vector2(randf_range(-8, 8), randf_range(-3, 3))
 			_pick_enemies(room)

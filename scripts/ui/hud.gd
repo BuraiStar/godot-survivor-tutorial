@@ -11,6 +11,8 @@ var _stamina_bar: ProgressBar
 ## Fills back up while the dash is on cooldown.
 var _dash_bar: ProgressBar
 var _level_label: Label
+var _gold_label: Label
+var _points_label: Label
 
 
 func setup(character_: BaseCharacter) -> void:
@@ -28,6 +30,12 @@ func setup(character_: BaseCharacter) -> void:
 	_dash_bar = _make_bar(Color(0.9, 0.9, 0.9), box)
 	_dash_bar.custom_minimum_size = Vector2(40, 3)
 	_dash_bar.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	_gold_label = Label.new()
+	_gold_label.modulate = Color(1.0, 0.82, 0.3)
+	box.add_child(_gold_label)
+	_points_label = Label.new()
+	_points_label.modulate = Color(0.6, 1.0, 0.6)
+	box.add_child(_points_label)
 
 
 func _process(_delta: float) -> void:
@@ -38,6 +46,9 @@ func _process(_delta: float) -> void:
 	_stamina_bar.modulate.a = 0.5 if character.exhausted else 1.0
 	_set_bar(_dash_bar, character.dash_cooldown - character.dash_cooldown_left, character.dash_cooldown)
 	_level_label.text = "%s  Lv %d" % [character.character_name, character.level]
+	_gold_label.text = "Gold: %d" % character.gold
+	_points_label.visible = character.attribute_points > 0
+	_points_label.text = "%d attribute points (C)" % character.attribute_points
 
 
 static func _set_bar(bar: ProgressBar, value: float, max_value: float) -> void:

@@ -13,6 +13,11 @@ const FLASH_TIME := 0.25
 ## Group it damages.
 @export var target_group := "player"
 @export var colour := Color(1.0, 0.85, 0.3)
+## Elements (fire / cold / lightning) and crit, for ailments on the targets.
+var elements: Array = []
+var crit := false
+## Comet: also draw a comet falling onto the spot during the warning.
+var falling_comet := false
 
 var _time := 0.0
 var _exploded := false
@@ -27,6 +32,7 @@ func _physics_process(delta: float) -> void:
 			if target != null and target.health > 0.0 \
 					and global_position.distance_to(target.global_position) <= radius:
 				target.take_damage(damage)
+				Weapon.apply_ailments(target, damage, elements, crit)
 	if _time >= delay + FLASH_TIME:
 		queue_free()
 	queue_redraw()
@@ -38,6 +44,10 @@ func _draw() -> void:
 		draw_circle(Vector2.ZERO, radius, Color(colour, 0.08))  # faint danger zone
 		draw_circle(Vector2.ZERO, radius * progress, Color(colour, 0.35))  # grows to the edge
 		draw_arc(Vector2.ZERO, radius, 0.0, TAU, 48, Color(colour, 0.9), 2.0)  # outline
+		if falling_comet:
+			var comet_pos := Vector2(40, -160) * (1.0 - progress)
+			draw_line(comet_pos, comet_pos + Vector2(14, -50), Color(colour, 0.5), 3.0)  # tail
+			draw_circle(comet_pos, 5.0, colour.lightened(0.5))
 	else:
 		# Blast: a bright flash that pushes out a little and fades.
 		var t := clampf((_time - delay) / FLASH_TIME, 0.0, 1.0)

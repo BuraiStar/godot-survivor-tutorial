@@ -15,6 +15,15 @@ var max_distance: float = 300.0
 var color := Color.WHITE
 ## Who fired it, told about hits for on-hit effects (may be dead by then).
 var source: BaseCharacter
+## Elements of the hit (fire / cold / lightning) for ailments, and whether it crit.
+var elements: Array = []
+var crit := false
+## Bounces left: after a hit it flies on to the closest enemy it hasn't hit.
+var ricochets: int = 0
+## How far it looks for the next enemy to bounce to.
+const RICOCHET_RANGE := 160.0
+
+var _already_hit: Array[BaseCharacter] = []
 
 var _distance_travelled: float = 0.0
 
@@ -30,17 +39,42 @@ func _physics_process(delta: float) -> void:
 
 	for node in get_tree().get_nodes_in_group(target_group):
 		var target := node as BaseCharacter
-		if target == null or target.health <= 0.0:
+		if target == null or target.health <= 0.0 or _already_hit.has(target):
 			continue
 		if global_position.distance_squared_to(target.global_position) <= hit_radius * hit_radius:
 			target.take_damage(damage)
+			Weapon.apply_ailments(target, damage, elements, crit)
 			if is_instance_valid(source) and source.health > 0.0:
 				source.on_hit(target, damage)
+			_already_hit.append(target)
+			if ricochets > 0 and _bounce_from(target):
+				return
 			queue_free()
 			return
 
 	if _distance_travelled >= max_distance:
 		queue_free()
+
+
+## Turns towards the closest enemy not hit yet. False if there is none in range.
+func _bounce_from(from: BaseCharacter) -> bool:
+	var best: BaseCharacter = null
+	var best_distance := RICOCHET_RANGE
+	for node in get_tree().get_nodes_in_group(target_group):
+		var other := node as BaseCharacter
+		if other == null or other.health <= 0.0 or _already_hit.has(other):
+			continue
+		var distance := from.global_position.distance_to(other.global_position)
+		if distance < best_distance:
+			best = other
+			best_distance = distance
+	if best == null:
+		return false
+	ricochets -= 1
+	direction = global_position.direction_to(best.global_position)
+	rotation = direction.angle()
+	_distance_travelled = 0.0
+	return true
 
 
 func _draw() -> void:

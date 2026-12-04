@@ -1,6 +1,6 @@
 extends Control
 class_name OrbHud
-## Health orb (bottom-left, with energy shield as a blue half orb over it)
+## Health orb (bottom-left, energy shield as a blue half orb on its right)
 ## and mana orb (bottom-right). Hover an orb to see its stats.
 
 const MARGIN := 10.0

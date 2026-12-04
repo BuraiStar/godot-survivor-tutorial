@@ -5,10 +5,11 @@ class_name GameUI
 ##   O   - skill gems (left) + inventory (right)
 ##   C   - character sheet (left)
 ##   M   - the floor map, to plan your next room (not on the map screen)
+## The shop (opened by the map screen) shows the shop left + inventory right.
 ##   Esc - close open panels, or open the pause menu
 ## The game is paused while any panel or menu is open.
 
-enum Mode { NONE, INVENTORY, SKILLS, CHARACTER, MAP }
+enum Mode { NONE, INVENTORY, SKILLS, CHARACTER, MAP, SHOP }
 
 const PANEL_WIDTH := 300
 const MARGIN := 8
@@ -24,6 +25,7 @@ var inventory_panel: InventoryPanel
 var equipment_panel: EquipmentPanel
 var skill_gem_panel: SkillGemPanel
 var character_sheet: CharacterSheet
+var shop_panel: ShopPanel
 var info_box: ItemInfoBox
 var pause_menu: PauseMenu
 var end_screen: RunEndScreen
@@ -50,6 +52,8 @@ func setup(player_: BaseCharacter) -> void:
 	equipment_panel = _add_panel(EquipmentPanel.new(), "Equipment", true)
 	skill_gem_panel = _add_panel(SkillGemPanel.new(), "Skill Gems", true)
 	character_sheet = _add_panel(CharacterSheet.new(), "Character", true)
+	shop_panel = _add_panel(ShopPanel.new(), "Shop", true)
+	shop_panel.left_shop.connect(func(): set_mode(Mode.NONE))
 	inventory_panel = _add_panel(InventoryPanel.new(), "Inventory", false)
 
 	objective_label = _make_centered_label(16, 10)
@@ -186,7 +190,8 @@ func set_mode(new_mode: Mode) -> void:
 	equipment_panel.visible = mode == Mode.INVENTORY
 	skill_gem_panel.visible = mode == Mode.SKILLS
 	character_sheet.visible = mode == Mode.CHARACTER
-	inventory_panel.visible = mode == Mode.INVENTORY or mode == Mode.SKILLS
+	shop_panel.visible = mode == Mode.SHOP
+	inventory_panel.visible = mode == Mode.INVENTORY or mode == Mode.SKILLS or mode == Mode.SHOP
 	hud.visible = mode == Mode.NONE
 	orb_hud.visible = mode == Mode.NONE
 	objective_label.visible = mode == Mode.NONE
@@ -216,6 +221,12 @@ func _set_map_visible(show: bool) -> void:
 		map_board = null
 
 
+## Opens a shop room's stock (see ShopStock); Esc or "Leave shop" closes it.
+func open_shop(offers: Array) -> void:
+	shop_panel.open(offers)
+	set_mode(Mode.SHOP)
+
+
 func open_pause_menu() -> void:
 	pause_menu = PauseMenu.new()
 	add_child(pause_menu)
@@ -228,6 +239,8 @@ func open_pause_menu() -> void:
 func _unhandled_input(event: InputEvent) -> void:
 	if pause_menu != null or end_screen != null or SceneTransition.is_busy():
 		return  # those menus handle their own keys
+	if mode == Mode.SHOP and not event.is_action_pressed("pause"):
+		return  # in the shop only Esc (leave) works
 	if event.is_action_pressed("pause"):
 		if mode != Mode.NONE:
 			set_mode(Mode.NONE)
