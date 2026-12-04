@@ -46,6 +46,10 @@ var floor_number := 1
 var modifiers: Array[MonsterModifier] = []
 ## Rare enemies only: their generated name.
 var rare_name := ""
+## Kept inside this circle (Breach monsters can't leave the breach).
+## leash_radius 0 = free to roam.
+var leash_centre := Vector2.ZERO
+var leash_radius := 0.0
 
 var _player: BaseCharacter
 var _size := 1.0
@@ -138,6 +142,11 @@ func on_hit(target: BaseCharacter, damage: float) -> void:
 
 
 func character_update(delta: float) -> void:
+	# Runs after moving, so a leashed enemy never ends a frame outside.
+	if leash_radius > 0.0:
+		var offset := global_position - leash_centre
+		if offset.length() > leash_radius:
+			global_position = leash_centre + offset.limit_length(leash_radius)
 	_show_dot_numbers(delta)
 	for modifier in modifiers:
 		modifier.update(self, delta)

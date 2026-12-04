@@ -16,6 +16,12 @@ func _ready() -> void:
 	MenuHelpers.add_button(box, "Return", close)
 	MenuHelpers.add_button(box, "Options", _open_options)
 	MenuHelpers.add_button(box, "Exit to Main Menu", _exit_to_main_menu)
+	if RunState.is_running():
+		var seed_label := Label.new()
+		seed_label.text = "Seed: %s" % RunState.seed_text
+		seed_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		seed_label.modulate = Color(1, 1, 1, 0.6)
+		box.add_child(seed_label)
 
 
 func _unhandled_input(event: InputEvent) -> void:

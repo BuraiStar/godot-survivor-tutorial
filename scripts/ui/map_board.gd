@@ -185,6 +185,8 @@ func _show_room_info(room: MapNode) -> void:
 	_add_label(_info_box, room.roster_name, Color(1.0, 0.8, 0.4))
 	if room.layout != MapNode.Layout.OPEN:
 		_add_label(_info_box, "Map: " + room.get_layout_name(), Color(0.75, 1.0, 0.75))
+	if room.encounter != MapNode.EncounterType.NONE:
+		_add_label(_info_box, "Event: " + MapNode.ENCOUNTER_NAMES[room.encounter], Color(0.85, 0.6, 1.0))
 	if room.boss_script != null:
 		_add_enemy_row(room.boss_script, "Boss: " + room.boss_name, Enemy.TYPE_STATS[Enemy.EnemyType.BOSS][3])
 	var total := 0

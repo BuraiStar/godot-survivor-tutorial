@@ -88,8 +88,8 @@ func _open_code_menu() -> void:
 	add_child(_code_popup)
 	var box := MenuHelpers.build_centered_menu(_code_popup, "Enter a code")
 	var input := LineEdit.new()
-	input.placeholder_text = "Code"
-	input.custom_minimum_size = Vector2(160, 0)
+	input.placeholder_text = "e.g. shops   or   banana   or   elites 1234"
+	input.custom_minimum_size = Vector2(220, 0)
 	input.text = RunState.map_code
 	box.add_child(input)
 	var status := Label.new()
@@ -98,8 +98,7 @@ func _open_code_menu() -> void:
 	status.text = _describe_code(RunState.map_code) if RunState.map_code != "" else "No code active."
 	box.add_child(status)
 	var apply := func():
-		if MapGenerator.code_room_type(input.text) == -1:
-			status.text = "Unknown code."
+		if input.text.strip_edges() == "":
 			return
 		RunState.map_code = input.text.strip_edges()
 		status.text = _describe_code(RunState.map_code)
@@ -121,10 +120,17 @@ func _close_code_menu() -> void:
 		_code_popup = null
 
 
+## Room words (Boss, Elites, Shops, Events) change floors 2-9; any other
+## text is a seed: the same seed gives the same map, shops and loot rolls.
 static func _describe_code(code: String) -> String:
+	var lines := []
 	var type: int = MapGenerator.code_room_type(code)
-	var room_name: String = MapNode.RoomType.keys()[type].capitalize()
-	return "Code active: floors 2-9 are all\n%s rooms." % room_name
+	if type != -1:
+		lines.append("Floors 2-9 are all %s rooms." % MapNode.RoomType.keys()[type].capitalize())
+	var seed_text := MapGenerator.seed_from_code(code)
+	if seed_text != "":
+		lines.append("Seed: %s\n(same seed = same map, shops, bosses)" % seed_text)
+	return "Code active:\n" + "\n".join(lines)
 
 
 func _update_code_button() -> void:

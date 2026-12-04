@@ -16,8 +16,17 @@ const LAYOUT_NAMES := {
 }
 
 ## Seconds to survive in monster / elite rooms.
-const MONSTER_TIME := 30.0
-const ELITE_TIME := 45.0
+const MONSTER_TIME := 180.0
+const ELITE_TIME := 210.0
+
+## An optional event inside a fight room (see scripts/world/encounters).
+enum EncounterType { NONE, BREACH, ABYSS, CHALLENGE }
+const ENCOUNTER_NAMES := {
+	EncounterType.NONE: "",
+	EncounterType.BREACH: "Breach",
+	EncounterType.ABYSS: "Abyss",
+	EncounterType.CHALLENGE: "Challenge Statue",
+}
 
 var layer: int
 ## Position within its layer, left to right.
@@ -37,6 +46,7 @@ var spawn_table: Array = []
 var boss_script: Script
 var boss_name := ""
 var layout: Layout = Layout.OPEN
+var encounter: EncounterType = EncounterType.NONE
 ## Shop rooms: what's for sale (made the first time you enter, see ShopStock).
 var shop_offers: Array = []
 
@@ -75,9 +85,9 @@ func get_rare_chance(difficulty: Difficulty.Level) -> float:
 func get_objective_text() -> String:
 	match type:
 		RoomType.MONSTER:
-			return "Survive %d seconds" % MONSTER_TIME
+			return "Survive %d:%02d" % [int(MONSTER_TIME) / 60, int(MONSTER_TIME) % 60]
 		RoomType.ELITE:
-			return "Survive %d seconds" % ELITE_TIME
+			return "Survive %d:%02d" % [int(ELITE_TIME) / 60, int(ELITE_TIME) % 60]
 		RoomType.BOSS:
 			return "Defeat the %s" % boss_name
 		RoomType.SHOP:

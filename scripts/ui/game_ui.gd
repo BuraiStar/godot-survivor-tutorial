@@ -6,6 +6,7 @@ class_name GameUI
 ##   C   - character sheet (left)
 ##   M   - the floor map, to plan your next room (not on the map screen)
 ##   F   - pick up the nearest item on the floor
+##   E   - use what you're standing at (Challenge Statues)
 ## Drag an item out of a panel onto the game to throw it away.
 ## The shop (opened by the map screen) shows the shop left + inventory right.
 ##   Esc - close open panels, or open the pause menu
@@ -40,6 +41,8 @@ var exp_bar: ProgressBar
 var map_board: MapBoard
 ## Items on the floor near you, with Take buttons.
 var pickup_list: PickupList
+## Arrows to chests and unstarted events.
+var chest_pointer: ChestPointer
 ## Behind the panels: drag an item out onto the game to throw it away.
 var drop_zone: DropZone
 
@@ -76,6 +79,8 @@ func setup(player_: BaseCharacter) -> void:
 
 	pickup_list = PickupList.new()
 	add_child(pickup_list)
+	chest_pointer = ChestPointer.new()
+	add_child(chest_pointer)
 
 	info_box = ItemInfoBox.new()  # added last so it's drawn on top
 	add_child(info_box)
@@ -217,6 +222,7 @@ func set_mode(new_mode: Mode) -> void:
 	orb_hud.visible = mode == Mode.NONE
 	objective_label.visible = mode == Mode.NONE
 	pickup_list.visible = mode == Mode.NONE
+	chest_pointer.visible = mode == Mode.NONE
 	if mode != Mode.NONE:
 		enemy_info_bar.show_enemy(null)
 	if mode == Mode.CHARACTER:

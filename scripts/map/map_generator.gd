@@ -26,6 +26,11 @@ const ROOM_WEIGHTS := [
 const LAYOUT_CHANCE := 0.3
 const SPECIAL_LAYOUTS := [MapNode.Layout.VERTICAL, MapNode.Layout.HORIZONTAL, MapNode.Layout.CROSSES]
 
+## Chance for a monster or elite room to hold an event (Breach, Abyss,
+## Challenge Statue). Abyss only from ABYSS_MIN_FLOOR (it's tough).
+const ENCOUNTER_CHANCE := 0.45
+const ABYSS_MIN_FLOOR := 3
+
 ## Codes (typed on the hero select screen, any case) -> room type for layers 2-9.
 const CODES := {
 	"boss": MapNode.RoomType.BOSS,
@@ -35,9 +40,23 @@ const CODES := {
 }
 
 
-## The room type a code forces, or -1 if it isn't a code.
+## The room type a code forces, or -1 if it has none. A code is words:
+## room words (CODES) and anything else, which is the seed (see seed_from_code).
 static func code_room_type(code: String) -> int:
-	return CODES.get(code.strip_edges().to_lower(), -1)
+	for word in code.strip_edges().to_lower().split(" ", false):
+		if CODES.has(word):
+			return CODES[word]
+	return -1
+
+
+## The seed part of a code: every word that isn't a room word ("" = none).
+## e.g. "shops banana" -> "banana", "12345" -> "12345", "boss" -> "".
+static func seed_from_code(code: String) -> String:
+	var words := []
+	for word in code.strip_edges().split(" ", false):
+		if not CODES.has(word.to_lower()):
+			words.append(word)
+	return " ".join(words)
 
 
 ## Returns an Array of layers; each layer is an Array of MapNode.
@@ -58,8 +77,14 @@ static func generate(code: String = "") -> Array:
 			if count > 1:
 				room.offset = Vector2(randf_range(-8, 8), randf_range(-3, 3))
 			_pick_enemies(room)
-			if room.type in [MapNode.RoomType.MONSTER, MapNode.RoomType.ELITE] and randf() < LAYOUT_CHANCE:
-				room.layout = SPECIAL_LAYOUTS.pick_random()
+			if room.type in [MapNode.RoomType.MONSTER, MapNode.RoomType.ELITE]:
+				if randf() < LAYOUT_CHANCE:
+					room.layout = SPECIAL_LAYOUTS.pick_random()
+				if randf() < ENCOUNTER_CHANCE:
+					var options := [MapNode.EncounterType.BREACH, MapNode.EncounterType.CHALLENGE]
+					if room.get_floor() >= ABYSS_MIN_FLOOR:
+						options.append(MapNode.EncounterType.ABYSS)
+					room.encounter = options.pick_random()
 			rooms.append(room)
 		layers.append(rooms)
 
@@ -78,6 +103,15 @@ static func get_rosters() -> Array:
 	]
 
 
+## Possible floor bosses: [name, enemy script, court name, [[enemy, weight], ...]].
+static func get_bosses() -> Array:
+	return [
+		["Zombie Lord", Zombie, "The Zombie Lord's court", [[Zombie, 7], [Skeleton, 3]]],
+		["Bone King", Skeleton, "The Bone King's archers", [[Skeleton, 6], [Zombie, 4]]],
+		["Rotting Matriarch", Zombie, "The Matriarch's brood", [[Zombie, 9], [Skeleton, 1]]],
+	]
+
+
 ## Decides which enemies live in a room (none for start and event rooms).
 static func _pick_enemies(room: MapNode) -> void:
 	match room.type:
@@ -86,10 +120,11 @@ static func _pick_enemies(room: MapNode) -> void:
 			room.roster_name = roster[0]
 			room.spawn_table = roster[1]
 		MapNode.RoomType.BOSS:
-			room.roster_name = "The Zombie Lord's court"
-			room.spawn_table = [[Zombie, 7], [Skeleton, 3]]
-			room.boss_script = Zombie
-			room.boss_name = "Zombie Lord"
+			var boss: Array = get_bosses().pick_random()
+			room.boss_name = boss[0]
+			room.boss_script = boss[1]
+			room.roster_name = boss[2]
+			room.spawn_table = boss[3]
 
 
 static func _pick_type(layer: int) -> MapNode.RoomType:

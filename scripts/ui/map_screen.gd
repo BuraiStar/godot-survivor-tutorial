@@ -13,7 +13,7 @@ func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 
 	_board = MapBoard.new()
-	_board.hint_text = "Hover a room to see\nits enemies. Click a\nhighlighted room to\nenter it.\n\nI / O / C: inventory,\ngems, character"
+	_board.hint_text = "Hover a room to see\nits enemies. Click a\nhighlighted room to\nenter it.\n\nI / O / C: inventory,\ngems, character\n\nSeed: %s" % RunState.seed_text
 	_board.room_pressed.connect(_on_room_pressed)
 	add_child(_board)
 
@@ -44,9 +44,11 @@ func _on_room_pressed(room: MapNode) -> void:
 		return
 	RunState.enter_node(room)
 	if room.type == MapNode.RoomType.EVENT:
+		RunState.reseed_room(room, "event")
 		_open_event()
 	elif room.type == MapNode.RoomType.SHOP:
 		if room.shop_offers.is_empty():
+			RunState.reseed_room(room, "shop")
 			room.shop_offers = ShopStock.generate(RunState.player, room.get_floor())
 		_board.refresh()  # you're in the shop room now: the next rooms light up
 		_ui.open_shop(room.shop_offers)

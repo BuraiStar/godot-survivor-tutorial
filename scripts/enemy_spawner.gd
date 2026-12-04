@@ -82,6 +82,11 @@ func spawn(enemy_script: Script, at: Vector2, type: Enemy.EnemyType = Enemy.Enem
 	return enemy
 
 
+## Gold scaling for chests in this room (floor depth and difficulty).
+func gold_multiplier_for_chests() -> float:
+	return health_multiplier * Difficulty.get_stat(difficulty, "gold")
+
+
 func _roll_type() -> Enemy.EnemyType:
 	var roll := randf()
 	if roll < rare_chance:

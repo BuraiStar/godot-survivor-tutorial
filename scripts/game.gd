@@ -12,6 +12,10 @@ const GRID_EXTENT := 2048
 const CHEST_COUNTS := [[0, 40], [1, 45], [2, 15]]
 ## Where chests can be (pixels from the start).
 const CHEST_DISTANCE := Vector2(150, 650)
+## Chests only appear this many seconds into the room.
+const CHEST_DELAY := 120.0
+## Where a room's event (Breach, Abyss, Challenge Statue) can be.
+const ENCOUNTER_DISTANCE := Vector2(220, 450)
 ## How far above you the portals open.
 const PORTAL_DISTANCE := 80.0
 
@@ -22,8 +26,13 @@ var ui: GameUI
 var boss: Enemy
 var arena: Arena
 
+var encounter: Encounter
+
 var _time_left := 0.0
+var _elapsed := 0.0
 var _room_done := false
+## Where this room's chests will appear once CHEST_DELAY has passed.
+var _pending_chests: Array[Vector2] = []
 
 
 func _ready() -> void:
@@ -33,6 +42,8 @@ func _ready() -> void:
 		RunState.enter_node(RunState.map[1][0])
 	var room := RunState.current_node
 	room_type = room.type
+	# Same seed = same rocks, chests, event and first spawns in this room.
+	RunState.reseed_room(room, "room")
 
 	# The ground sits below everything, so pickups (z_index -1) still show over it.
 	var ground := Node2D.new()
@@ -80,12 +91,14 @@ func _ready() -> void:
 			boss.died.connect(_complete_room)
 		_:
 			_time_left = MapNode.MONSTER_TIME
-	_place_chests(room)
+	_plan_chests()
+	_place_encounter(room)
 	if room.layout != MapNode.Layout.OPEN:
 		ui.show_banner(room.get_layout_name(), 2.0)
 
 
-func _place_chests(room: MapNode) -> void:
+## Picks where the chests go now (so the seed decides it); they appear later.
+func _plan_chests() -> void:
 	var total := 0
 	for entry in CHEST_COUNTS:
 		total += entry[1]
@@ -102,23 +115,54 @@ func _place_chests(room: MapNode) -> void:
 		for attempt in 30:
 			var spot := Vector2.RIGHT.rotated(randf() * TAU) * randf_range(CHEST_DISTANCE.x, CHEST_DISTANCE.y)
 			if arena.is_walkable(spot, 12.0):
-				var chest := Chest.new()
-				chest.floor_number = room.get_floor()
-				chest.gold_multiplier = spawner.health_multiplier * Difficulty.get_stat(RunState.difficulty, "gold")
-				chest.position = spot
-				add_child(chest)
+				_pending_chests.append(spot)
 				break
+
+
+func _spawn_pending_chests() -> void:
+	for spot in _pending_chests:
+		var chest := Chest.new()
+		chest.floor_number = RunState.current_node.get_floor()
+		chest.gold_multiplier = spawner.gold_multiplier_for_chests()
+		chest.position = spot
+		add_child(chest)
+	if not _pending_chests.is_empty():
+		ui.show_banner("A treasure chest appeared!" if _pending_chests.size() == 1 else "Treasure chests appeared!", 2.5)
+	_pending_chests.clear()
+
+
+func _place_encounter(room: MapNode) -> void:
+	if room.encounter == MapNode.EncounterType.NONE:
+		return
+	for attempt in 40:
+		var spot := Vector2.RIGHT.rotated(randf() * TAU) * randf_range(ENCOUNTER_DISTANCE.x, ENCOUNTER_DISTANCE.y)
+		if arena.is_walkable(spot, 20.0):
+			encounter = Encounter.create(room.encounter)
+			encounter.spawner = spawner
+			encounter.floor_number = room.get_floor()
+			encounter.position = spot
+			add_child(encounter)
+			return
 
 
 func _physics_process(delta: float) -> void:
 	if _room_done or player.health <= 0.0:
 		return
+	_elapsed += delta
+	if _elapsed >= CHEST_DELAY and not _pending_chests.is_empty():
+		_spawn_pending_chests()
+	var event_running := is_instance_valid(encounter) and encounter.is_active()
 	if room_type == MapNode.RoomType.BOSS:
 		ui.set_objective("Defeat the %s" % boss.character_name if is_instance_valid(boss) else "")
 		return
 	_time_left -= delta
-	ui.set_objective("Survive %d" % ceili(maxf(_time_left, 0.0)))
-	if _time_left <= 0.0:
+	var left := ceili(maxf(_time_left, 0.0))
+	var objective := "Survive %d:%02d" % [left / 60, left % 60]
+	if event_running:
+		# The room waits for a running event to finish.
+		objective = ("Finish the event - " if _time_left <= 0.0 else objective + "   ") + encounter.get_status_text()
+	ui.set_objective(objective)
+	if _time_left <= 0.0 and not event_running:
 		_complete_room()
 
 
@@ -127,6 +171,8 @@ func _complete_room() -> void:
 		return
 	_room_done = true
 	spawner.queue_free()
+	if is_instance_valid(encounter) and encounter.state != Encounter.State.DONE:
+		encounter.queue_free()  # never started: it goes with the room
 	for enemy in get_tree().get_nodes_in_group("enemy"):
 		enemy.queue_free()
 	for projectile in find_children("*", "Projectile", false, false):

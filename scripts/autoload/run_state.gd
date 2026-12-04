@@ -25,6 +25,11 @@ var map_code := ""
 ## A room chosen through a portal that the map screen should open as soon as
 ## it appears (events and shops happen there). null = none.
 var pending_room: MapNode
+## The run's seed (from the code, or random). Everything random is drawn
+## from it (see reseed), so the same seed gives the same map, bosses, shops,
+## events and room layouts. Shown on the map and pause screens to share.
+var seed_text := ""
+var run_seed := 0
 
 
 func is_running() -> bool:
@@ -34,10 +39,16 @@ func is_running() -> bool:
 func start_run(hero_index: int, difficulty_: Difficulty.Level = difficulty) -> void:
 	end_run()
 	difficulty = difficulty_
+	seed_text = MapGenerator.seed_from_code(map_code)
+	if seed_text == "":
+		seed_text = random_seed_text()
+	run_seed = hash(seed_text.to_lower())
+	reseed(["start"])
 	player = PlayerFactory.create(heroes[hero_index], HERO_TINTS[hero_index])
 	# Test items until there is loot.
 	for item in StarterItems.create_test_items(player.character_name):
 		player.inventory.add_item(item)
+	reseed(["map"])
 	map = MapGenerator.generate(map_code)
 	current_node = map[0][0]
 	current_node.visited = true
@@ -52,6 +63,29 @@ func end_run() -> void:
 	player = null
 	map = []
 	current_node = null
+
+
+## Seeds Godot's random numbers from the run seed plus what's being made,
+## e.g. reseed(["shop", layer, index]): that shop is always stocked the same
+## for this seed, whatever happened before it.
+func reseed(parts: Array) -> void:
+	seed(hash([run_seed] + parts))
+
+
+## Seeds a room's own randomness (layout, chests, events, spawns).
+func reseed_room(room: MapNode, what: String) -> void:
+	reseed([what, room.layer, room.index])
+
+
+## e.g. "K7Q2MX": a fresh seed when the code doesn't give one.
+static func random_seed_text() -> String:
+	var rng := RandomNumberGenerator.new()
+	rng.randomize()
+	var letters := "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
+	var text := ""
+	for i in 6:
+		text += letters[rng.randi_range(0, letters.length() - 1)]
+	return text
 
 
 ## Rooms you can enter next: the ones linked from the current room.
