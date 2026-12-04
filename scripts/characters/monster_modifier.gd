@@ -60,7 +60,7 @@ const ALL := {
 	},
 	"bursting": {
 		"suffix": "Bursting",
-		"description": "Explodes when it dies",
+		"description": "Explodes 1s after dying (25% of its life)",
 		"colour": Color(1.0, 0.85, 0.3),
 		"adjectives": ["Volatile", "Swollen", "Bloated"],
 		"nouns": ["Bomb", "Blast", "Pustule"],
@@ -77,9 +77,11 @@ const IGNITE_DPS := 0.4
 const IGNITE_DURATION := 3.0
 const VITALITY_REGEN := 0.04
 const LEECH := 1.0
+## Bursting: seconds from death to the blast, its size, and its damage as a
+## share of the enemy's max life.
+const BURST_DELAY := 1.0
 const BURST_RADIUS := 45.0
-## Bursting: explosion damage before the enemy's damage multiplier.
-const BURST_DAMAGE := 6.0
+const BURST_LIFE_DAMAGE := 0.25
 
 var id: String
 
@@ -152,8 +154,9 @@ func on_death(enemy: Enemy) -> void:
 	match id:
 		"bursting":
 			var explosion := Explosion.new()
+			explosion.delay = BURST_DELAY
 			explosion.radius = BURST_RADIUS
-			explosion.damage = BURST_DAMAGE * enemy.damage_multiplier
+			explosion.damage = enemy.max_health * BURST_LIFE_DAMAGE
 			explosion.colour = get_colour()
 			explosion.position = enemy.position
 			enemy.get_parent().add_child(explosion)

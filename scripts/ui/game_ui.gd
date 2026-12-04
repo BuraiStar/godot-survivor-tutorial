@@ -135,8 +135,11 @@ func _build_exp_bar() -> void:
 	exp_bar.anchor_right = 1.0
 	exp_bar.anchor_top = 1.0
 	exp_bar.anchor_bottom = 1.0
-	exp_bar.offset_top = -4
-	exp_bar.offset_bottom = 0
+	# Kept clear of the very bottom edge so it isn't hidden by a taskbar.
+	exp_bar.offset_left = 6
+	exp_bar.offset_right = -6
+	exp_bar.offset_top = -16
+	exp_bar.offset_bottom = -10
 	exp_bar.custom_minimum_size = Vector2.ZERO
 
 

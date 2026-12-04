@@ -24,6 +24,22 @@ const LEVELS_PER_SKILL_SLOT := 5
 ## Optional: flipped to face the direction the character moves.
 @export var sprite: Sprite2D
 
+@export_group("Movement")
+## Shift + move: move_speed is multiplied by this while you have stamina.
+@export var sprint_multiplier: float = 1.5
+@export var max_stamina: float = 100.0
+## Stamina used per second of sprinting.
+@export var sprint_stamina_cost: float = 35.0
+## Stamina regained per second, once you've stopped sprinting for stamina_regen_delay seconds.
+@export var stamina_regen: float = 25.0
+@export var stamina_regen_delay: float = 0.6
+## Space: dash this many pixels in the direction you're holding.
+@export var dash_distance: float = 80.0
+## How long the dash takes (seconds). You can't be hit while dashing.
+@export var dash_duration: float = 0.15
+## Seconds before you can dash again.
+@export var dash_cooldown: float = 1.0
+
 @export_group("Stats")
 @export var max_health: float = 100.0
 @export var max_mana: float = 50.0
@@ -82,6 +98,17 @@ var chill_time := 0.0
 var ignite_dps := 0.0
 var ignite_time := 0.0
 
+## Players only (see _update_player_movement).
+var stamina: float
+var dash_cooldown_left := 0.0
+var _dash_time_left := 0.0
+var _dash_direction := Vector2.ZERO
+## Last direction you moved, for dashing while standing still.
+var _facing := Vector2.RIGHT
+var _stamina_regen_wait := 0.0
+## Out of stamina: no sprinting until Shift is released.
+var exhausted := false
+
 var _initialized := false
 var _weapon_nodes := {}  # Equipment.Slot -> Weapon spawned for that slot
 
@@ -102,6 +129,7 @@ func initialize() -> void:
 	health = max_health
 	mana = max_mana
 	energy_shield = max_energy_shield
+	stamina = max_stamina
 
 	equipment.item_equipped.connect(_on_item_equipped)
 	equipment.item_unequipped.connect(_on_item_unequipped)
@@ -418,7 +446,10 @@ func _physics_process(delta: float) -> void:
 		restore_mana(mana_regen * delta)
 
 	_update_status_effects(delta)
-	velocity = get_move_direction() * move_speed * (1.0 - chill_amount)
+	if is_enemy_type:
+		velocity = get_move_direction() * move_speed * (1.0 - chill_amount)
+	else:
+		velocity = _update_player_movement(delta)
 	move_and_slide()
 	if sprite != null and absf(velocity.x) > 0.1:
 		sprite.flip_h = velocity.x < 0.0
@@ -472,6 +503,63 @@ func on_hit(_target: BaseCharacter, _damage: float) -> void:
 	pass
 
 
+## Players: WASD to move, Shift to sprint (uses stamina), Space to dash.
+## Returns the velocity for this frame.
+func _update_player_movement(delta: float) -> Vector2:
+	dash_cooldown_left = maxf(dash_cooldown_left - delta, 0.0)
+	var direction := get_move_direction()
+	if direction != Vector2.ZERO:
+		_facing = direction.normalized()
+
+	# Dash: a short, fast burst in the held direction (or the way you face).
+	if Input.is_action_just_pressed("dash") and dash_cooldown_left <= 0.0 and _dash_time_left <= 0.0:
+		_dash_direction = _facing
+		_dash_time_left = dash_duration
+		dash_cooldown_left = dash_cooldown
+	if _dash_time_left > 0.0:
+		_dash_time_left -= delta
+		_spawn_dash_ghost()
+		return _dash_direction * dash_distance / dash_duration
+
+	# Sprint: faster while Shift is held and you're moving, draining stamina.
+	var sprint_held := Input.is_action_pressed("sprint")
+	if not sprint_held:
+		exhausted = false
+	var sprinting := sprint_held and direction != Vector2.ZERO and not exhausted and stamina > 0.0
+	if sprinting:
+		stamina = maxf(stamina - sprint_stamina_cost * delta, 0.0)
+		_stamina_regen_wait = stamina_regen_delay
+		if stamina <= 0.0:
+			exhausted = true
+	else:
+		_stamina_regen_wait -= delta
+		if _stamina_regen_wait <= 0.0:
+			stamina = minf(stamina + stamina_regen * delta, max_stamina)
+
+	var speed := move_speed * (sprint_multiplier if sprinting else 1.0)
+	return direction * speed * (1.0 - chill_amount)
+
+
+func is_dashing() -> bool:
+	return _dash_time_left > 0.0
+
+
+## A fading copy of the sprite left behind while dashing.
+func _spawn_dash_ghost() -> void:
+	if sprite == null or get_parent() == null:
+		return
+	var ghost := Sprite2D.new()
+	ghost.texture = sprite.texture
+	ghost.flip_h = sprite.flip_h
+	ghost.scale = sprite.scale
+	ghost.modulate = Color(sprite.modulate, 0.5)
+	get_parent().add_child(ghost)
+	ghost.global_position = sprite.global_position
+	var tween := ghost.create_tween()
+	tween.tween_property(ghost, "modulate:a", 0.0, 0.25)
+	tween.tween_callback(ghost.queue_free)
+
+
 ## Which way to move this frame (length 0 to 1). Players use WASD;
 ## enemies stand still until they get their own AI (override this).
 func get_move_direction() -> Vector2:
@@ -487,7 +575,7 @@ func character_update(_delta: float) -> void:
 
 ## Damage goes to shield first, then energy shield, then health.
 func take_damage(amount: float) -> void:
-	if amount <= 0.0 or health <= 0.0:
+	if amount <= 0.0 or health <= 0.0 or is_dashing():
 		return
 
 	if shield > 0.0:
