@@ -16,3 +16,13 @@ func _init() -> void:
 	mana_cost = 3.0
 	projectile_speed = 400.0
 	projectile_color = Color(1.0, 0.5, 0.15)
+
+
+## Each level: more damage (all skills), +2% ignite chance, +5% burn damage.
+func apply_gem_level() -> void:
+	ignite_chance = IGNITE_CHANCE + 0.02 * (gem_level - 1)
+	ignite_dps = IGNITE_DPS * (1.0 + 0.05 * (gem_level - 1))
+
+
+func describe_gem_level() -> String:
+	return super() + ", +2% ignite chance, +5% burn damage"

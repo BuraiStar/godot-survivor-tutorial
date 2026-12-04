@@ -33,6 +33,8 @@ func attack(target: BaseCharacter) -> void:
 		projectile.color = projectile_color
 		projectile.source = wielder
 		projectile.ricochets = ricochets
+		projectile.ignite_chance = ignite_chance
+		projectile.ignite_dps = ignite_dps
 		# Added next to the wielder (not as its child), so it doesn't move with it.
 		wielder.get_parent().add_child(projectile)
 		projectile.global_position = wielder.global_position

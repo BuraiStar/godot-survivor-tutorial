@@ -92,6 +92,8 @@ func setup(player_: BaseCharacter) -> void:
 
 	set_mode(Mode.NONE)
 	player.died.connect(_on_player_died)
+	player.gem_levelled.connect(func(gem: SkillGem):
+		show_banner("%s reached level %d" % [gem.get_display_name(), gem.gem_level], 2.0))
 
 
 func _on_player_died() -> void:

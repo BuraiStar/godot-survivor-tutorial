@@ -13,6 +13,8 @@ signal skill_slots_changed(slot_count: int)
 signal gold_changed(gold: int)
 ## Something in the inventory, equipment or skill gems changed (for the UI).
 signal gear_changed
+## A socketed skill gem reached a new level.
+signal gem_levelled(gem: SkillGem)
 
 const BASE_SKILL_SLOTS := 2
 const MAX_SKILL_SLOTS := 4
@@ -146,6 +148,13 @@ var _weapons_changed := false
 
 ## Players only. Money for the shop; doesn't take an inventory slot.
 var gold: int = 0
+## Multiplies gold you pick up (Ascension tree, Lucky Coin relic).
+var gold_find := 1.0
+## Extra damage for skills with a tag, e.g. {SkillTags.Tag.SPELL: 0.12}
+## (class nodes on the Ascension tree).
+var tag_damage_bonus := {}
+## Relics you own (see Relic): odd or useful passive effects.
+var relics: Array[Relic] = []
 
 ## Seconds since this character last took damage (for energy shield recharge).
 var time_since_damage := 999.0
@@ -726,8 +735,11 @@ func _physics_process(delta: float) -> void:
 	move_and_slide()
 	if sprite != null and absf(velocity.x) > 0.1:
 		sprite.flip_h = velocity.x < 0.0
+	_animate_sprite(delta)
 
 	character_update(delta)
+	for relic in relics:
+		relic.update(self, delta)
 	# The character drives its weapons, so if it is stunned/dead later on,
 	# skipping this loop stops all of its attacks at once.
 	for child in get_children():
@@ -787,8 +799,28 @@ func _update_status_effects(delta: float) -> void:
 
 ## Called after one of this character's weapons hits target (enemies use it
 ## for modifiers like Frost). Does nothing by default.
-func on_hit(_target: BaseCharacter, _damage: float) -> void:
-	pass
+func on_hit(target: BaseCharacter, damage: float) -> void:
+	for relic in relics:
+		relic.on_hit(self, target, damage)
+
+
+## 1 + the bonus for any of these skill tags (see tag_damage_bonus).
+func get_tag_damage_multiplier(skill_tags: Array) -> float:
+	var bonus := 0.0
+	for tag in tag_damage_bonus:
+		if skill_tags.has(tag):
+			bonus += tag_damage_bonus[tag]
+	return 1.0 + bonus
+
+
+func has_relic(id: String) -> bool:
+	return relics.any(func(relic): return relic.id == id)
+
+
+func add_relic(relic: Relic) -> void:
+	relics.append(relic)
+	relic.on_gained(self)
+	gear_changed.emit()
 
 
 ## Players: WASD to move, Shift to sprint (uses stamina), Space to dash.
@@ -832,6 +864,51 @@ func is_dashing() -> bool:
 	return _dash_time_left > 0.0
 
 
+# --- Look: shadow and movement animation ------------------------------------------
+
+const WALK_SWAY := 0.12      ## radians the sprite rocks each way while walking
+const WALK_BOB := 1.5        ## pixels it bobs up
+const WALK_CYCLE := 12.0     ## rocking speed
+const DASH_TILT := 0.4       ## radians it leans while dashing
+
+var _anim_time := 0.0
+var _sprite_base_position = null  # Vector2 once known
+var _shadow: CharacterShadow
+
+
+## Walking: the sprite rocks back and forth and bobs. Dashing: it leans into
+## the dash (left/right by the dash direction; straight up/down leans the way
+## the sprite faces). Standing: it settles back upright. Also keeps a small
+## shadow under the character's feet (the shadow itself never moves).
+func _animate_sprite(delta: float) -> void:
+	if sprite == null:
+		return
+	if _sprite_base_position == null:
+		_sprite_base_position = sprite.position
+	if _shadow == null and sprite.texture != null:
+		_shadow = CharacterShadow.new()
+		var sprite_size := sprite.texture.get_size() * sprite.scale.abs()
+		_shadow.radius = Vector2(sprite_size.x * 0.32, sprite_size.x * 0.12)
+		_shadow.position = _sprite_base_position + Vector2(0, sprite_size.y * 0.42)
+		add_child(_shadow)
+	var target_rotation := 0.0
+	var target_offset := 0.0
+	var follow := 1.0 - exp(-delta * 18.0)
+	if is_dashing():
+		var side := signf(_dash_direction.x) if absf(_dash_direction.x) > 0.1 else (-1.0 if sprite.flip_h else 1.0)
+		target_rotation = DASH_TILT * side
+		_anim_time = 0.0
+	elif velocity.length() > 5.0:
+		_anim_time += delta
+		target_rotation = sin(_anim_time * WALK_CYCLE) * WALK_SWAY
+		target_offset = -absf(sin(_anim_time * WALK_CYCLE)) * WALK_BOB
+		follow = 1.0 - exp(-delta * 35.0)  # follow the swing closely
+	else:
+		_anim_time = 0.0
+	sprite.rotation = lerpf(sprite.rotation, target_rotation, follow)
+	sprite.position.y = lerpf(sprite.position.y, _sprite_base_position.y + target_offset, follow)
+
+
 ## A fading copy of the sprite left behind while dashing.
 func _spawn_dash_ghost() -> void:
 	if sprite == null or get_parent() == null:
@@ -840,6 +917,7 @@ func _spawn_dash_ghost() -> void:
 	ghost.texture = sprite.texture
 	ghost.flip_h = sprite.flip_h
 	ghost.scale = sprite.scale
+	ghost.rotation = sprite.rotation
 	ghost.modulate = Color(sprite.modulate, 0.5)
 	get_parent().add_child(ghost)
 	ghost.global_position = sprite.global_position
@@ -867,6 +945,13 @@ func character_update(_delta: float) -> void:
 func take_damage(amount: float, damage_type: int = SkillTags.Tag.PHYSICAL, crit: bool = false) -> void:
 	if amount <= 0.0 or health <= 0.0 or is_dashing():
 		return
+	# Relics like Aegis Shard can stop a hit outright.
+	if not is_damage_over_time:
+		for relic in relics:
+			if relic.try_block_hit(self):
+				return
+		for relic in relics:
+			relic.on_damaged(self, amount)
 	time_since_damage = 0.0  # interrupts energy shield recharge
 	amount *= 1.0 + shock_amount
 	_on_damage_taken(amount, damage_type, crit)
@@ -981,11 +1066,28 @@ func die() -> void:
 
 
 func gain_exp(amount: float) -> void:
+	_give_gem_exp(amount)
 	exp += amount
 	# while-loop so one big XP gain can give several levels, keeping the leftover XP
 	while exp >= max_exp:
 		exp -= max_exp
 		level_up()
+
+
+## Socketed skill gems (and the gem held in Mirror Arrow) get the same
+## experience. A gem that levels up rebuilds its skill at the new level.
+func _give_gem_exp(amount: float) -> void:
+	for index in skill_slots.size():
+		var slot: SkillSlot = skill_slots[index]
+		if slot.skill_gem is SkillGem and slot.skill_gem.add_exp(amount):
+			gem_levelled.emit(slot.skill_gem)
+			if slot.weapon_node != null:
+				_remove_weapon(slot.weapon_node)
+				slot.weapon_node = null
+			_refresh_skill(index)
+		var inner := get_inner_skill(index)
+		if inner != null and inner.add_exp(amount):
+			gem_levelled.emit(inner)  # the clone uses the new level next time
 
 
 ## Raises (or lowers, with a negative amount) an attribute and its bonus.

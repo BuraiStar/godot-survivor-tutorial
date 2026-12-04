@@ -10,6 +10,8 @@ class_name MirrorArrow
 const COOLDOWN := 15.0
 const CLONE_SHARE := 0.15
 const CLONE_DURATION := 8.0
+## Each gem level makes the clone last this much longer (seconds).
+const DURATION_PER_LEVEL := 0.3
 ## How far from you (towards the enemy) the clone appears.
 const CLONE_DISTANCE := 30.0
 
@@ -56,14 +58,38 @@ func attack(target: BaseCharacter) -> void:
 		_clone.queue_free()  # one clone at a time
 	_clone = MirrorClone.new()
 	var direction := wielder.global_position.direction_to(target.global_position)
-	_clone.position = wielder.position + direction * CLONE_DISTANCE
+	_clone.position = _find_clone_spot(wielder.position, direction)
 	wielder.get_parent().add_child(_clone)
-	_clone.copy_from(wielder, CLONE_SHARE, CLONE_DURATION)
+	_clone.copy_from(wielder, CLONE_SHARE, get_clone_duration())
 	# Minion supports (Minion Life, Minion Damage) in this slot.
 	_clone.max_health *= _support_product("minion_life_multiplier")
 	_clone.health = _clone.max_health
 	_clone.damage_multiplier *= _support_product("minion_damage_multiplier")
 	_clone.use_skill(inner, supports)
+
+
+## In front of you towards the target, but never inside a wall or rock (or
+## behind one): tries closer spots, then your own position.
+static func _find_clone_spot(from: Vector2, direction: Vector2) -> Vector2:
+	var arena := Arena.current
+	for distance in [CLONE_DISTANCE, CLONE_DISTANCE * 0.6, CLONE_DISTANCE * 0.3]:
+		var spot: Vector2 = from + direction * distance
+		if arena == null or (arena.is_walkable(spot, 6.0) and arena.has_line_of_sight(from, spot)):
+			return spot
+	# Sideways, then on top of you.
+	for angle in [PI / 2.0, -PI / 2.0, PI]:
+		var spot: Vector2 = from + direction.rotated(angle) * CLONE_DISTANCE * 0.6
+		if arena.is_walkable(spot, 6.0) and arena.has_line_of_sight(from, spot):
+			return spot
+	return from
+
+
+func get_clone_duration() -> float:
+	return CLONE_DURATION + DURATION_PER_LEVEL * (gem_level - 1)
+
+
+func describe_gem_level() -> String:
+	return "+%.1fs clone duration" % DURATION_PER_LEVEL
 
 
 ## For the skill panel: "Clone uses Burning Arrow, every 15s".

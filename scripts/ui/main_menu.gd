@@ -1,5 +1,5 @@
 extends Control
-## Title screen: Play, Powerup, Options, Exit.
+## Title screen: Play, Ascension, Options, Exit.
 ## The buttons are stacked in a column 30% of the screen wide.
 
 const GAME_TITLE := "Exile Onslaught"
@@ -36,7 +36,7 @@ func _ready() -> void:
 	column.add_child(spacer)
 
 	_add_button(column, "Play", func(): SceneTransition.change_scene(RunState.HERO_SELECT_SCENE))
-	_add_button(column, "Powerup", func(): add_child(PowerupMenu.new()))
+	_add_button(column, "Ascension", func(): add_child(AscensionMenu.new()))
 	_add_button(column, "Options", func(): add_child(OptionsMenu.new()))
 	_add_button(column, "Exit", func(): get_tree().quit())
 

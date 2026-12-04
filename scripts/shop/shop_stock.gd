@@ -5,12 +5,14 @@ class_name ShopStock
 ##   Skill gems for your class, support gems, currency orbs, and one-time
 ##   character upgrades.
 ## Each offer is a Dictionary: {"item": Item or null, "upgrade": id or "",
-## "price": int, "sold": bool, "unlimited": bool (orbs: buy as many as you like)}.
+## "price": int, "sold": bool, "unlimited": bool (orbs: buy as many as you like),
+## "relic": Relic id or ""}.
 
 const GEAR_COUNT := 8
 const SKILL_COUNT := 3
 const SUPPORT_COUNT := 2
 const UPGRADE_COUNT := 3
+const RELIC_COUNT := 2
 ## Shop prices go up 10% per floor.
 const PRICE_PER_FLOOR := 0.1
 
@@ -53,6 +55,14 @@ static func generate(player: BaseCharacter, floor_number: int) -> Array:
 	for id in upgrade_ids.slice(0, UPGRADE_COUNT):
 		offers.append({"item": null, "upgrade": id, "sold": false, "unlimited": false,
 			"price": _scale_price(UPGRADES[id][1], floor_number)})
+
+	# Relics you don't have yet.
+	var relic_ids := Relic.ALL.keys().filter(func(id): return not player.has_relic(id))
+	relic_ids.sort()  # same order for the same seed
+	relic_ids.shuffle()
+	for id in relic_ids.slice(0, RELIC_COUNT):
+		offers.append({"item": null, "upgrade": "", "relic": id, "sold": false, "unlimited": false,
+			"price": _scale_price(Relic.get_base_price(id), floor_number)})
 	return offers
 
 

@@ -76,6 +76,20 @@ func _rebuild() -> void:
 				button.text = ShopStock.UPGRADES[offer["upgrade"]][0] + "  -  bought"
 			button.pressed.connect(buy.bind(offer))
 			_sections.add_child(button)
+	var relic_offers := offers.filter(func(o): return o.get("relic", "") != "")
+	if not relic_offers.is_empty():
+		_add_title("Relics")
+	for offer in relic_offers:
+		var relic_id: String = offer["relic"]
+		var button := Button.new()
+		button.focus_mode = Control.FOCUS_NONE
+		var owned := character.has_relic(relic_id)
+		button.text = "%s  -  %s" % [Relic.ALL[relic_id][0], "owned" if owned else "%dg" % offer["price"]]
+		button.tooltip_text = Relic.ALL[relic_id][1]
+		button.modulate = Relic.ALL[relic_id][3].lerp(Color.WHITE, 0.5)
+		button.disabled = offer["sold"] or owned
+		button.pressed.connect(buy.bind(offer))
+		_sections.add_child(button)
 	_update_gold()
 
 
@@ -118,7 +132,14 @@ func buy(offer: Dictionary) -> void:
 	if character.gold < offer["price"]:
 		_status_label.text = "Not enough gold."
 		return
-	if offer["upgrade"] != "":
+	if offer.get("relic", "") != "":
+		if character.has_relic(offer["relic"]):
+			return
+		character.spend_gold(offer["price"])
+		character.add_relic(Relic.create(offer["relic"]))
+		offer["sold"] = true
+		_status_label.text = "Bought " + Relic.ALL[offer["relic"]][0]
+	elif offer["upgrade"] != "":
 		character.spend_gold(offer["price"])
 		ShopStock.apply_upgrade(character, offer["upgrade"])
 		offer["sold"] = true

@@ -5,6 +5,8 @@ class_name HasteAura
 
 const ATTACK_SPEED_BONUS := 0.15
 const MOVE_SPEED_BONUS := 0.1
+## Each gem level adds this much to both bonuses.
+const BONUS_PER_LEVEL := 0.005
 
 
 func _init() -> void:
@@ -21,15 +23,24 @@ func _init() -> void:
 func _enter_tree() -> void:
 	var wielder := get_wielder()
 	if wielder != null:
-		wielder.attack_speed_multiplier += ATTACK_SPEED_BONUS
-		wielder.move_speed_bonus += MOVE_SPEED_BONUS
+		wielder.attack_speed_multiplier += _level_bonus(ATTACK_SPEED_BONUS)
+		wielder.move_speed_bonus += _level_bonus(MOVE_SPEED_BONUS)
 
 
 func _exit_tree() -> void:
 	var wielder := get_wielder()
 	if wielder != null:
-		wielder.attack_speed_multiplier -= ATTACK_SPEED_BONUS
-		wielder.move_speed_bonus -= MOVE_SPEED_BONUS
+		wielder.attack_speed_multiplier -= _level_bonus(ATTACK_SPEED_BONUS)
+		wielder.move_speed_bonus -= _level_bonus(MOVE_SPEED_BONUS)
+
+
+func _level_bonus(base: float) -> float:
+	return base + BONUS_PER_LEVEL * (gem_level - 1)
+
+
+func describe_gem_level() -> String:
+	return "+0.5% attack and move speed"
+
 
 
 ## Never attacks.

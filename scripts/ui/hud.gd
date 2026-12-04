@@ -1,6 +1,6 @@
 extends MarginContainer
 class_name Hud
-## Name, level, stamina bar and dash cooldown, top-left of the screen.
+## Name, level, stamina bar, dash cooldown and relics, top-left of the screen.
 ## (Health, energy shield and mana are orbs, see OrbHud; the exp bar runs
 ## along the bottom, see GameUI.)
 
@@ -13,6 +13,7 @@ var _dash_bar: ProgressBar
 var _level_label: Label
 var _gold_label: Label
 var _points_label: Label
+var _relic_row: HBoxContainer
 
 
 func setup(character_: BaseCharacter) -> void:
@@ -36,6 +37,25 @@ func setup(character_: BaseCharacter) -> void:
 	_points_label = Label.new()
 	_points_label.modulate = Color(0.6, 1.0, 0.6)
 	box.add_child(_points_label)
+	_relic_row = HBoxContainer.new()
+	_relic_row.add_theme_constant_override("separation", 2)
+	_relic_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	box.add_child(_relic_row)
+	character.gear_changed.connect(_update_relics)
+	_update_relics()
+
+
+## One icon per relic you own.
+func _update_relics() -> void:
+	if _relic_row.get_child_count() == character.relics.size():
+		return
+	for child in _relic_row.get_children():
+		_relic_row.remove_child(child)
+		child.queue_free()
+	for relic in character.relics:
+		var icon := RelicIcon.new()
+		icon.relic = relic
+		_relic_row.add_child(icon)
 
 
 func _process(_delta: float) -> void:

@@ -63,6 +63,15 @@ const SHOCK_CHANCE := 0.25
 const SHOCK_AMOUNT := 0.2
 const SHOCK_DURATION := 3.0
 
+## Skill gems: the gem's level (1-20, see SkillGem), set before the node is
+## added. Every level adds DAMAGE_PER_GEM_LEVEL damage; skills can add more
+## in apply_gem_level() (e.g. Burning Arrow burns harder).
+var gem_level := 1
+const DAMAGE_PER_GEM_LEVEL := 0.06
+## Fire hits: chance to ignite and the burn's strength (gem levels raise them).
+var ignite_chance := IGNITE_CHANCE
+var ignite_dps := IGNITE_DPS
+
 ## false = the wielder doesn't fire it on its own (a clone's copy of your
 ## weapon, kept only so its attack skills can use the weapon's damage).
 var auto_attack := true
@@ -76,6 +85,31 @@ var support_gems: Array[SupportGem] = []
 var _cooldown_left: float = 0.0
 ## Whether the last get_damage() roll was a critical strike.
 var _last_roll_crit := false
+
+
+## Damage multiplier from the gem's level.
+func get_gem_level_multiplier() -> float:
+	return 1.0 + DAMAGE_PER_GEM_LEVEL * (gem_level - 1)
+
+
+## Called once after gem_level is set (SkillGem.create_weapon_node).
+## Override for level effects other than damage.
+func apply_gem_level() -> void:
+	pass
+
+
+## For the gem's tooltip: what each level gives.
+func describe_gem_level() -> String:
+	return "+%d%% damage" % roundi(DAMAGE_PER_GEM_LEVEL * 100)
+
+
+## Everything that multiplies this weapon's damage besides supports: the
+## wielder's damage, its bonus for this skill's tags (e.g. Witch spell
+## damage from the Ascension tree), and the gem level.
+func get_total_damage_multiplier() -> float:
+	var wielder := get_wielder()
+	return wielder.damage_multiplier * wielder.get_tag_damage_multiplier(tags) \
+		* get_gem_level_multiplier() * _support_product("damage_multiplier")
 
 
 func get_wielder() -> BaseCharacter:
@@ -108,8 +142,7 @@ func tick(delta: float) -> void:
 ## Rolls a new random value every call, so call it once per hit.
 func get_damage() -> float:
 	var base := _base_damage()
-	var damage := randf_range(base.x, base.y) * get_wielder().damage_multiplier \
-		* _support_product("damage_multiplier")
+	var damage := randf_range(base.x, base.y) * get_total_damage_multiplier()
 	_last_roll_crit = randf() < get_crit_chance()
 	if _last_roll_crit:
 		damage *= crit_multiplier
@@ -196,8 +229,7 @@ func get_attack_size() -> float:
 
 ## Final (min, max) damage after all multipliers, for showing in the UI.
 func get_damage_range() -> Vector2:
-	var multiplier := get_wielder().damage_multiplier * _support_product("damage_multiplier")
-	return _base_damage() * multiplier
+	return _base_damage() * get_total_damage_multiplier()
 
 
 func get_attacks_per_second() -> float:
@@ -255,18 +287,19 @@ func attack(target: BaseCharacter) -> void:
 func hit(target: BaseCharacter, damage: float) -> void:
 	var crit := _last_roll_crit
 	target.take_damage(damage, get_main_damage_type(), crit)
-	apply_ailments(target, damage, get_elements(), crit)
+	apply_ailments(target, damage, get_elements(), crit, ignite_chance, ignite_dps)
 	var wielder := get_wielder()
 	if wielder != null:
 		wielder.on_hit(target, damage)
 
 
 ## Burns / chills / shocks the target depending on the hit's elements.
-static func apply_ailments(target: BaseCharacter, damage: float, elements: Array, crit: bool) -> void:
+static func apply_ailments(target: BaseCharacter, damage: float, elements: Array, crit: bool,
+		ignite_chance_: float = IGNITE_CHANCE, ignite_dps_: float = IGNITE_DPS) -> void:
 	if target.health <= 0.0:
 		return
-	if elements.has(SkillTags.Tag.FIRE) and (crit or randf() < IGNITE_CHANCE):
-		target.apply_ignite(damage * IGNITE_DPS, IGNITE_DURATION)
+	if elements.has(SkillTags.Tag.FIRE) and (crit or randf() < ignite_chance_):
+		target.apply_ignite(damage * ignite_dps_, IGNITE_DURATION)
 	if elements.has(SkillTags.Tag.COLD):
 		target.apply_chill(CHILL_AMOUNT, CHILL_DURATION)
 	if elements.has(SkillTags.Tag.LIGHTNING) and (crit or randf() < SHOCK_CHANCE):

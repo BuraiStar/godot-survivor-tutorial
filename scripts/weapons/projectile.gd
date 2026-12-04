@@ -22,6 +22,9 @@ var crit := false
 var damage_type: int = SkillTags.Tag.PHYSICAL
 ## Bounces left: after a hit it flies on to the closest enemy it hasn't hit.
 var ricochets: int = 0
+## Fire hits: ignite chance and burn strength (from the weapon).
+var ignite_chance := Weapon.IGNITE_CHANCE
+var ignite_dps := Weapon.IGNITE_DPS
 ## How far it looks for the next enemy to bounce to.
 const RICOCHET_RANGE := 160.0
 
@@ -48,7 +51,7 @@ func _physics_process(delta: float) -> void:
 			continue
 		if global_position.distance_squared_to(target.global_position) <= hit_radius * hit_radius:
 			target.take_damage(damage, damage_type, crit)
-			Weapon.apply_ailments(target, damage, elements, crit)
+			Weapon.apply_ailments(target, damage, elements, crit, ignite_chance, ignite_dps)
 			if is_instance_valid(source) and source.health > 0.0:
 				source.on_hit(target, damage)
 			_already_hit.append(target)

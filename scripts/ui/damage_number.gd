@@ -22,16 +22,22 @@ var _age := 0.0
 
 ## Creates a number at a world position, added to parent.
 static func spawn(parent: Node, at: Vector2, amount: float, damage_type: int, crit: bool) -> void:
+	spawn_text(parent, at, str(maxi(roundi(amount), 1)) + ("!" if crit else ""),
+		COLOURS.get(damage_type, COLOURS[SkillTags.Tag.PHYSICAL]), 14 if crit else 10)
+
+
+## Any short text that pops up the same way, e.g. "Blocked!".
+static func spawn_text(parent: Node, at: Vector2, text: String, colour: Color, font_size: int = 10) -> void:
 	var number := DamageNumber.new()
 	var label := Label.new()
-	label.text = str(maxi(roundi(amount), 1)) + ("!" if crit else "")
-	label.modulate = COLOURS.get(damage_type, COLOURS[SkillTags.Tag.PHYSICAL])
-	label.add_theme_font_size_override("font_size", 14 if crit else 10)
+	label.text = text
+	label.modulate = colour
+	label.add_theme_font_size_override("font_size", font_size)
 	label.add_theme_constant_override("outline_size", 3)
 	label.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.9))
 	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	label.size = Vector2(40, 16)
-	label.position = Vector2(-20, -8)
+	label.size = Vector2(60, 16)
+	label.position = Vector2(-30, -8)
 	number.add_child(label)
 	number.position = at + Vector2(randf_range(-4, 4), -8)
 	number.z_index = 20  # above everything in the world

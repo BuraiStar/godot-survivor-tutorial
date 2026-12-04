@@ -64,6 +64,8 @@ func refresh() -> void:
 			_style.border_color = Item.rarity_colour(item.rarity)
 		if item.max_stack > 1:
 			_count_label.text = str(item.stack_count)
+		elif item is SkillGem and item.gem_level > 1:
+			_count_label.text = str(item.gem_level)  # gem level in the corner
 		# Red and faded = support that doesn't fit the skill, or a skill
 		# without the weapon it needs (does nothing).
 		if (location.kind == ItemLocation.Kind.SUPPORT and not character.is_support_active(location)) \

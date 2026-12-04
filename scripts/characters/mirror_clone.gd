@@ -41,6 +41,7 @@ func copy_from(owner_: BaseCharacter, share: float, duration: float) -> void:
 	evasion = owner_.get_evasion() * share
 	spell_block = owner_.get_spell_block() * share
 	damage_multiplier = owner_.damage_multiplier * share
+	tag_damage_bonus = owner_.tag_damage_bonus.duplicate()
 	# Speed, crit, range and size stay the same, so the skill behaves like yours.
 	attack_speed_multiplier = owner_.attack_speed_multiplier
 	crit_chance_bonus = owner_.crit_chance_bonus

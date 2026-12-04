@@ -9,9 +9,17 @@ class_name AuraWeapon
 var _drawn_radius := -1.0
 
 
-## The aura's radius: range scaled by attack size.
+## Each gem level makes the aura this much bigger.
+const RADIUS_PER_GEM_LEVEL := 0.02
+
+
+## The aura's radius: range scaled by attack size and gem level.
 func get_attack_range() -> float:
-	return super() * get_attack_size()
+	return super() * get_attack_size() * (1.0 + RADIUS_PER_GEM_LEVEL * (gem_level - 1))
+
+
+func describe_gem_level() -> String:
+	return super() + ", +%d%% radius" % roundi(RADIUS_PER_GEM_LEVEL * 100)
 
 
 func attack(_target: BaseCharacter) -> void:
