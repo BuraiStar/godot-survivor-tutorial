@@ -47,5 +47,5 @@ func attack(target: BaseCharacter) -> void:
 		spark.hit_radius = 7.0 * get_attack_size()
 		spark.colour = projectile_color
 		spark.source = wielder
+		spark.position = wielder.position  # set before adding: the trail starts here
 		wielder.get_parent().add_child(spark)
-		spark.global_position = wielder.global_position

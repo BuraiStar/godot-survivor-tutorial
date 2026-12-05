@@ -10,8 +10,16 @@ class_name Lighting
 const AMBIENT := Color(0.52, 0.5, 0.62)
 const WALL_LAYER := 2
 const PLAYER_LIGHT := Color(1.0, 0.92, 0.78)
-## Glows from projectiles/explosions at once, at most (keeps it fast).
-const MAX_GLOWS := 24
+## Godot draws at most 16 lights on one canvas item, and the floor and the
+## walls are each ONE big item covering the room, so every light in the
+## room counts. Past the limit lights drop out at random (flicker), so we
+## keep the total under it: your light + at most MAX_TORCH_LIGHTS torches
+## (the MAX_TORCHES nearest + ones fading out) + MAX_GLOWS spell glows = 14.
+const MAX_TORCHES := 7
+## Torch lights on at once, counting ones still fading out.
+const MAX_TORCH_LIGHTS := 10
+const TORCH_RANGE := 520.0
+const MAX_GLOWS := 3
 
 static var _texture: Texture2D
 static var glows := 0
@@ -52,12 +60,15 @@ static func make_light(colour: Color, radius: float, energy: float = 1.0, shadow
 	return light
 
 
-## Darkens the room (call once per room scene).
+## Darkens the room and starts the torch light budget (once per room scene).
 static func add_ambient(world: Node) -> void:
 	var tint := CanvasModulate.new()
 	tint.name = "Darkness"
 	tint.color = AMBIENT
 	world.add_child(tint)
+	var budget := LightBudget.new()
+	budget.name = "LightBudget"
+	world.add_child(budget)
 
 
 ## The light you carry: lights the way and casts shadows from walls.

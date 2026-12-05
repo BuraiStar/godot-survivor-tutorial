@@ -31,11 +31,12 @@ var _already_hit: Array = []
 func _ready() -> void:
 	_heading = direction
 	_until_turn = randf_range(TURN_DISTANCE.x, TURN_DISTANCE.y)
-	_trail.append(global_position)
 	Lighting.attach_glow(self, colour, 35.0)
 
 
 func _physics_process(delta: float) -> void:
+	if _trail.is_empty():
+		_trail.append(global_position)  # where it really starts
 	_age += delta
 	if _age >= LIFETIME:
 		queue_free()
@@ -75,6 +76,8 @@ func _mark_node() -> void:
 
 func _draw() -> void:
 	var fade := clampf((LIFETIME - _age) / 0.4, 0.0, 1.0)
+	if _trail.is_empty():
+		return
 	var points := PackedVector2Array()
 	for point in _trail:
 		points.append(point - global_position)

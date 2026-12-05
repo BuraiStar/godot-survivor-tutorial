@@ -12,16 +12,22 @@ var brazier := false
 ## Which way the wall face looks (down, left or right): the light sits in front.
 var facing := Vector2.DOWN
 var _light: PointLight2D
+## Set by the light budget (Lighting): only the torches nearest you are lit
+## (the flame always shows). The light fades in and out instead of popping.
+var lit := false
+var _brightness := 0.0
 var _time := 0.0
 var _seed := 0.0
 
 
 func _ready() -> void:
+	add_to_group("torch")
 	_seed = randf() * 100.0
 	z_index = 1 if not brazier else 0
 	_light = Lighting.make_light(COLOUR, RADIUS * (1.15 if brazier else 1.0), 1.0, true)
 	# The light sits a little in front of the wall so the wall doesn't block it.
 	_light.position = facing * 7.0 if not brazier else Vector2(0, -4)
+	_light.enabled = false
 	add_child(_light)
 
 
@@ -29,9 +35,16 @@ func _process(delta: float) -> void:
 	_time += delta
 	# Flicker: two waves and a little noise.
 	var flicker := 0.08 * sin(_time * 11.0 + _seed) + 0.05 * sin(_time * 23.0 + _seed * 2.0) + randf_range(-0.03, 0.03)
-	_light.energy = 1.0 + flicker
+	_brightness = move_toward(_brightness, 1.0 if lit else 0.0, delta * 4.0)
+	_light.enabled = _brightness > 0.0
+	_light.energy = (1.0 + flicker) * _brightness
 	_light.texture_scale = (RADIUS * (1.15 if brazier else 1.0) * (1.0 + flicker * 0.3)) * 2.0 / 256.0
 	queue_redraw()
+
+
+## Whether its light is on (or still fading out).
+func is_light_on() -> bool:
+	return _light != null and _light.enabled
 
 
 func _draw() -> void:
