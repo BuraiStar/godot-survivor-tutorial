@@ -32,6 +32,7 @@ var shop_panel: ShopPanel
 var info_box: ItemInfoBox
 var pause_menu: PauseMenu
 var end_screen: RunEndScreen
+var ascendancy_choice: AscendancyChoice
 var objective_label: Label
 var banner_label: Label
 var enemy_info_bar: EnemyInfoBar
@@ -92,8 +93,44 @@ func setup(player_: BaseCharacter) -> void:
 
 	set_mode(Mode.NONE)
 	player.died.connect(_on_player_died)
-	player.gem_levelled.connect(func(gem: SkillGem):
-		show_banner("%s reached level %d" % [gem.get_display_name(), gem.gem_level], 2.0))
+	# Methods, not lambdas: the player outlives this UI (it moves from room to
+	# room), and only method connections are dropped when the UI is freed.
+	player.gem_levelled.connect(_on_gem_levelled)
+	player.gem_ready.connect(_on_gem_ready)
+	player.leveled_up.connect(_on_player_leveled_up)
+	check_ascendancy.call_deferred()
+
+
+func _on_gem_levelled(gem: SkillGem) -> void:
+	show_banner("%s reached level %d" % [gem.get_display_name(), gem.gem_level], 2.0)
+
+
+func _on_gem_ready(gem: SkillGem) -> void:
+	show_banner("%s can level up!  (O: Skill Gems)" % gem.get_display_name(), 2.5)
+
+
+func _on_player_leveled_up(_level: int) -> void:
+	check_ascendancy.call_deferred()
+
+
+## At levels 10 and 30: pick an ascendancy class (the game waits).
+func check_ascendancy() -> void:
+	if ascendancy_choice != null or end_screen != null or not is_instance_valid(player) or player.health <= 0.0:
+		return
+	var choices := Ascendancy.get_choices(player)
+	if choices.is_empty():
+		return
+	set_mode(Mode.NONE)
+	ascendancy_choice = AscendancyChoice.new()
+	ascendancy_choice.character = player
+	ascendancy_choice.choices = choices
+	ascendancy_choice.chosen.connect(func(id: String):
+		ascendancy_choice = null
+		get_tree().paused = pause_menu != null
+		show_banner("You are now a %s!" % Ascendancy.get_display_name(id), 2.5)
+		check_ascendancy.call_deferred())  # level 30 reached already?
+	add_child(ascendancy_choice)
+	get_tree().paused = true
 
 
 func _on_player_died() -> void:
@@ -109,6 +146,7 @@ func show_end_screen(victory: bool) -> void:
 	end_screen = RunEndScreen.new()
 	end_screen.victory = victory
 	end_screen.level_reached = player.level
+	end_screen.hero_name = player.character_name
 	add_child(end_screen)
 	get_tree().paused = true
 
@@ -229,6 +267,8 @@ func set_mode(new_mode: Mode) -> void:
 		enemy_info_bar.show_enemy(null)
 	if mode == Mode.CHARACTER:
 		character_sheet.refresh()  # health/mana change all the time
+	if mode == Mode.SKILLS:
+		skill_gem_panel.refresh()  # gems may have become ready to level
 	info_box.hide_box()
 	get_tree().paused = mode != Mode.NONE
 
@@ -267,7 +307,7 @@ func open_pause_menu() -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
-	if pause_menu != null or end_screen != null or SceneTransition.is_busy():
+	if pause_menu != null or end_screen != null or ascendancy_choice != null or SceneTransition.is_busy():
 		return  # those menus handle their own keys
 	if mode == Mode.SHOP and not event.is_action_pressed("pause"):
 		return  # in the shop only Esc (leave) works

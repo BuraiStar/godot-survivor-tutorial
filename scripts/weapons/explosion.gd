@@ -17,6 +17,8 @@ var target_groups: Array = BaseCharacter.ENEMY_TARGET_GROUPS
 var elements: Array = []
 var crit := false
 var damage_type: int = SkillTags.Tag.PHYSICAL
+## Who made it, told about hits (on-hit effects). null for monster blasts.
+var source: BaseCharacter
 ## Comet: also draw a comet falling onto the spot during the warning.
 var falling_comet := false
 
@@ -30,8 +32,12 @@ func _physics_process(delta: float) -> void:
 		_exploded = true
 		for target in BaseCharacter.find_living(get_tree(), target_groups):
 			if global_position.distance_to(target.global_position) <= radius:
+				target.is_ground_damage = true  # "when hit" effects ignore it
 				target.take_damage(damage, damage_type, crit)
+				target.is_ground_damage = false
 				Weapon.apply_ailments(target, damage, elements, crit)
+				if is_instance_valid(source) and source.health > 0.0:
+					source.on_hit(target, damage)
 	if _time >= delay + FLASH_TIME:
 		queue_free()
 	queue_redraw()

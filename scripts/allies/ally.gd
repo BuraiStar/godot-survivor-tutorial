@@ -1,0 +1,178 @@
+extends BaseCharacter
+class_name Ally
+## Something that fights for you: totems, statues, skeletons, the Reaper...
+## In group "ally", so enemies attack it too (like your Mirror Clone).
+## Walks through characters; walking minions are stopped by walls.
+##
+## How it moves (move_mode):
+##   STILL          - never moves (totems, statues)
+##   CHASE          - runs to the nearest enemy, else follows you (warriors)
+##   KEEP_DISTANCE  - stays keep_distance from the nearest enemy (mages)
+##   FOLLOW_OWNER   - stays next to you (priest)
+## floating = true: flies over walls and rocks (Reaper).
+
+enum Move { STILL, CHASE, KEEP_DISTANCE, FOLLOW_OWNER }
+
+## How it looks if it has no sprite: "totem", "statue" or "" (sprite).
+var look := ""
+var owner_character: BaseCharacter
+var move_mode := Move.STILL
+var floating := false
+var keep_distance := 90.0
+## Minions don't wander further than this from you.
+var leash := 170.0
+## Its skills cost you this share of their mana (totems). 0 = free.
+var mana_share := 0.0
+## Seconds left (-1 = until killed).
+var time_left := -1.0
+var bar_colour := Color(0.4, 0.8, 1.0)
+## Totems: damage multiplier while you stand within NEAR_RANGE (God Totem Emperor).
+var near_owner_damage := 1.0
+const NEAR_RANGE := 90.0
+var _time := 0.0
+
+
+func _init() -> void:
+	character_name = "Ally"
+	mana_regen = 0.0
+
+
+func _ready() -> void:
+	add_to_group("ally")
+	collision_layer = 0
+	collision_mask = 0 if (floating or move_mode == Move.STILL) else 1 << 0  # walls only
+	super()
+
+
+## A weapon/skill it uses on its own.
+func give_weapon(weapon: Weapon) -> Weapon:
+	add_child(weapon)
+	return weapon
+
+
+## Uses a skill gem with these supports (totems, statues).
+func use_skill(gem: SkillGem, supports: Array[SupportGem]) -> Weapon:
+	var weapon := gem.create_weapon_node()
+	weapon.support_gems = supports
+	return give_weapon(weapon)
+
+
+## Copies your weapons so attack skills (Heavy Strike...) can use them.
+func copy_weapons_from(character: BaseCharacter) -> void:
+	for slot in [Equipment.Slot.MAIN_HAND, Equipment.Slot.OFF_HAND]:
+		var item := character.equipment.get_item(slot)
+		if item != null:
+			equip_item(item.duplicate(), slot)
+	for weapon in get_attack_weapons():
+		weapon.auto_attack = false
+
+
+func spend_mana(amount: float) -> bool:
+	if mana_share <= 0.0 or not is_instance_valid(owner_character):
+		return true
+	return owner_character.spend_mana(amount * mana_share)
+
+
+func get_conditional_damage_multiplier(_weapon: Weapon) -> float:
+	if near_owner_damage != 1.0 and is_instance_valid(owner_character) \
+			and global_position.distance_to(owner_character.global_position) <= NEAR_RANGE:
+		return near_owner_damage
+	return 1.0
+
+
+func nearest_enemy(max_distance: float = INF) -> BaseCharacter:
+	var best: BaseCharacter = null
+	var best_distance := max_distance
+	for other in get_opponents():
+		var distance := global_position.distance_to(other.global_position)
+		if distance < best_distance:
+			best = other
+			best_distance = distance
+	return best
+
+
+func get_move_direction() -> Vector2:
+	if move_mode == Move.STILL or not is_instance_valid(owner_character):
+		return Vector2.ZERO
+	var owner_pos := owner_character.global_position
+	var to_owner := owner_pos - global_position
+	# Too far from you: come back first.
+	if to_owner.length() > leash:
+		return to_owner.normalized()
+	if move_mode == Move.FOLLOW_OWNER:
+		return to_owner.normalized() if to_owner.length() > 30.0 else Vector2.ZERO
+	var enemy := nearest_enemy(leash + 60.0)
+	if enemy == null:
+		return to_owner.normalized() if to_owner.length() > 40.0 else Vector2.ZERO
+	var to_enemy := enemy.global_position - global_position
+	if move_mode == Move.KEEP_DISTANCE:
+		if to_enemy.length() < keep_distance * 0.75:
+			return -to_enemy.normalized()
+		if to_enemy.length() <= keep_distance:
+			return Vector2.ZERO
+	elif to_enemy.length() < 12.0:
+		return Vector2.ZERO
+	return to_enemy.normalized()
+
+
+func character_update(delta: float) -> void:
+	_time += delta
+	if time_left > 0.0:
+		time_left -= delta
+		if time_left <= 0.0:
+			die()
+			return
+	queue_redraw()
+
+
+func die() -> void:
+	health = 0.0
+	died.emit()
+	queue_free()
+
+
+func _draw() -> void:
+	match look:
+		"totem":
+			_draw_totem()
+		"statue":
+			_draw_statue()
+		"spirit":
+			_draw_spirit()
+	# Life bar.
+	var width := 16.0
+	var top := Vector2(-width / 2.0, -16 if look != "" else -12)
+	draw_rect(Rect2(top, Vector2(width, 2)), Color(0, 0, 0, 0.7))
+	draw_rect(Rect2(top, Vector2(width * health / maxf(max_health, 0.001), 2)), bar_colour)
+
+
+## A carved wooden pole with a face.
+func _draw_totem() -> void:
+	draw_circle(Vector2(0, 7), 5.0, Color(0, 0, 0, 0.35))
+	draw_rect(Rect2(-4, -12, 8, 19), Color(0.45, 0.3, 0.18))
+	draw_rect(Rect2(-4, -12, 8, 19), Color(0.25, 0.15, 0.08), false, 1.0)
+	draw_rect(Rect2(-6, -13, 12, 3), Color(0.6, 0.4, 0.2))
+	draw_rect(Rect2(-2.5, -8, 1.5, 1.5), Color(1.0, 0.8, 0.3))
+	draw_rect(Rect2(1, -8, 1.5, 1.5), Color(1.0, 0.8, 0.3))
+	draw_rect(Rect2(-2, -4, 4, 1), Color(0.15, 0.08, 0.05))
+	var glow := 0.5 + 0.5 * sin(_time * 4.0)
+	draw_arc(Vector2(0, 6), 7.0, 0.0, TAU, 16, Color(1.0, 0.7, 0.3, 0.25 + 0.2 * glow), 1.0)
+
+
+## A small stone statue on a plinth.
+func _draw_statue() -> void:
+	draw_circle(Vector2(0, 8), 6.0, Color(0, 0, 0, 0.35))
+	draw_rect(Rect2(-6, 3, 12, 5), Color(0.55, 0.53, 0.5))
+	draw_rect(Rect2(-3, -8, 6, 11), Color(0.75, 0.73, 0.68))
+	draw_circle(Vector2(0, -10), 3.0, Color(0.8, 0.78, 0.72))
+	var glow := 0.5 + 0.5 * sin(_time * 3.0)
+	draw_arc(Vector2.ZERO, 9.0, 0.0, TAU, 20, Color(0.7, 0.9, 1.0, 0.2 + 0.25 * glow), 1.0)
+
+
+## A little fire spirit (Invoker's Forge Spirits).
+func _draw_spirit() -> void:
+	var flicker := sin(_time * 12.0) * 1.0
+	draw_circle(Vector2(0, 7), 4.0, Color(0, 0, 0, 0.3))
+	draw_circle(Vector2(0, -2), 6.0 + flicker * 0.3, Color(1.0, 0.45, 0.1, 0.8))
+	draw_circle(Vector2(0, -4), 3.5, Color(1.0, 0.85, 0.4))
+	draw_colored_polygon(PackedVector2Array([Vector2(-4, -6), Vector2(0, -14 + flicker), Vector2(4, -6)]), Color(1.0, 0.6, 0.2, 0.8))

@@ -1,7 +1,10 @@
 class_name Ascension
-## The Ascension tree: permanent upgrades bought with ascension coins, which
-## you earn at the end of every run (dying counts). Saved to
+## The Ascension trees: permanent upgrades bought with ascension coins, which
+## you earn at the end of every run (dying counts). Every class has its own
+## tree and its own coins (a Witch run pays into the Witch tree). Saved to
 ## user://ascension.cfg, applied to the hero at the start of each run.
+##
+## coins / owned always show the selected class (see select()).
 ##
 ## Shape: the root (+max life) splits into a Defence and an Attack trunk
 ## (depths 1-4). Each trunk forks in two at depth 5, giving four branches that
@@ -22,10 +25,15 @@ enum Size { SMALL, NOTABLE, KEYSTONE }
 
 ## Where the coins and owned nodes are saved (tests point it elsewhere).
 static var save_path := SAVE_PATH
+const HEROES := ["Witch", "Ranger", "Barbarian"]
+
+## The class whose tree coins / owned / get_nodes() are about.
+static var hero := "Witch"
 static var coins := 0
 static var owned := {}  # node id -> true
 static var _loaded := false
-static var _nodes := {}
+static var _data := {}   # class -> {"coins": int, "owned": {id: true}}
+static var _trees := {}  # class -> its nodes
 
 ## Stat id -> how it reads in the tree ("%s" gets the number).
 const STAT_TEXT := {
@@ -83,12 +91,30 @@ const CLASS_NODE_VALUES := [8, 12, 20]
 ## id -> {"id", "parent" (id or ""), "depth", "column", "name", "stats",
 ##        "size" (Size), "class" ("" = everyone), "colour"}
 static func get_nodes() -> Dictionary:
-	if _nodes.is_empty():
-		_build()
-	return _nodes
+	if not _trees.has(hero):
+		_nodes = {}
+		_build(hero)
+		_trees[hero] = _nodes
+	return _trees[hero]
 
 
-static func _build() -> void:
+static var _nodes := {}  # the tree being built
+
+
+## Switches coins / owned / the tree to another class's.
+static func select(hero_name: String) -> void:
+	load_from_disk()
+	if not HEROES.has(hero_name):
+		hero_name = HEROES[0]
+	_data[hero] = {"coins": coins, "owned": owned}
+	hero = hero_name
+	var entry: Dictionary = _data.get(hero, {"coins": 0, "owned": {}})
+	coins = entry["coins"]
+	owned = entry["owned"]
+
+
+## Only this class's own side nodes are in its tree.
+static func _build(class_name_: String) -> void:
 	_add("root", "", 0, 0, "Exile's Resolve", {"life": 10}, Size.NOTABLE, "", Color(1.0, 0.85, 0.45))
 	for trunk in ["defence", "attack"]:
 		var parent := "root"
@@ -99,7 +125,9 @@ static func _build() -> void:
 		var parent: String = "%s_%d" % [forks[branch], TRUNK_DEPTH]
 		for depth in range(TRUNK_DEPTH + 1, MAX_DEPTH + 1):
 			parent = _add_branch_node(branch, depth, parent)
-	for class_id in CLASS_NODES:
+	for class_id in [class_name_]:
+		if not CLASS_NODES.has(class_id):
+			continue
 		var info: Array = CLASS_NODES[class_id]
 		for i in CLASS_NODE_DEPTHS.size():
 			var depth: int = CLASS_NODE_DEPTHS[i]
@@ -195,8 +223,11 @@ static func refund_all() -> void:
 	save()
 
 
-static func add_coins(amount: int) -> void:
+## Adds coins to a class (the selected one if empty).
+static func add_coins(amount: int, hero_name: String = "") -> void:
 	load_from_disk()
+	if hero_name != "":
+		select(hero_name)
 	coins += amount
 	save()
 
@@ -210,7 +241,7 @@ static func coins_for_run(floor_number: int, level: int, victory: bool) -> int:
 
 ## Adds up the stats of every owned node that works for this hero.
 static func get_totals(character_name: String) -> Dictionary:
-	load_from_disk()
+	select(character_name)
 	var totals := {}
 	var nodes := get_nodes()
 	for id in owned:
@@ -261,18 +292,23 @@ static func load_from_disk(force: bool = false) -> void:
 	if _loaded and not force:
 		return
 	_loaded = true
-	coins = 0
-	owned = {}
+	_data = {}
 	var config := ConfigFile.new()
-	if config.load(save_path) != OK:
-		return
-	coins = config.get_value("ascension", "coins", 0)
-	for id in config.get_value("ascension", "owned", []):
-		owned[id] = true
+	if config.load(save_path) == OK:
+		for hero_name in HEROES:
+			var ids := {}
+			for id in config.get_value(hero_name, "owned", []):
+				ids[id] = true
+			_data[hero_name] = {"coins": config.get_value(hero_name, "coins", 0), "owned": ids}
+	var entry: Dictionary = _data.get(hero, {"coins": 0, "owned": {}})
+	coins = entry["coins"]
+	owned = entry["owned"]
 
 
 static func save() -> void:
+	_data[hero] = {"coins": coins, "owned": owned}
 	var config := ConfigFile.new()
-	config.set_value("ascension", "coins", coins)
-	config.set_value("ascension", "owned", owned.keys())
+	for hero_name in _data:
+		config.set_value(hero_name, "coins", _data[hero_name]["coins"])
+		config.set_value(hero_name, "owned", _data[hero_name]["owned"].keys())
 	config.save(save_path)

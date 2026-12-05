@@ -12,12 +12,22 @@ var _coins_label: Label
 var _info_label: Label
 var _canvas: Control
 var _node_buttons := {}  # id -> AscensionNodeButton
+var _hero_buttons := {}  # class -> its tab button
+var _start_hero := ""
+
+
+static func create(hero_name: String = "") -> AscensionMenu:
+	var menu := AscensionMenu.new()
+	menu._start_hero = hero_name
+	return menu
 
 
 func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	Ascension.load_from_disk()
+	if _start_hero != "":
+		Ascension.select(_start_hero)
 	var background := ColorRect.new()
 	background.color = Color(0.07, 0.06, 0.08)
 	add_child(background)
@@ -42,6 +52,15 @@ func _ready() -> void:
 	_coins_label.modulate = Color(1.0, 0.85, 0.45)
 	_coins_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	top.add_child(_coins_label)
+	# One tree per class: tabs to switch.
+	for hero_name in Ascension.HEROES:
+		var tab := Button.new()
+		tab.text = hero_name
+		tab.toggle_mode = true
+		tab.focus_mode = Control.FOCUS_NONE
+		tab.pressed.connect(_show_hero.bind(hero_name))
+		top.add_child(tab)
+		_hero_buttons[hero_name] = tab
 	var refund := Button.new()
 	refund.text = "Refund all"
 	refund.focus_mode = Control.FOCUS_NONE
@@ -72,6 +91,18 @@ func _ready() -> void:
 	_canvas.resized.connect(_place_nodes)
 	scroll.add_child(_canvas)
 
+	_show_hero(Ascension.hero)
+
+
+## Shows a class's tree.
+func _show_hero(hero_name: String) -> void:
+	Ascension.select(hero_name)
+	for other in _hero_buttons:
+		_hero_buttons[other].set_pressed_no_signal(other == hero_name)
+	for button in _node_buttons.values():
+		_canvas.remove_child(button)
+		button.queue_free()
+	_node_buttons.clear()
 	for id in Ascension.get_nodes():
 		var button := AscensionNodeButton.new()
 		button.node_id = id
@@ -79,6 +110,7 @@ func _ready() -> void:
 		button.clicked.connect(_buy)
 		_canvas.add_child(button)
 		_node_buttons[id] = button
+	_place_nodes()
 	_refresh()
 
 
@@ -88,6 +120,8 @@ func get_node_position(id: String) -> Vector2:
 
 
 func _place_nodes() -> void:
+	if _canvas.size.x <= 0.0:
+		return
 	for id in _node_buttons:
 		var button: AscensionNodeButton = _node_buttons[id]
 		button.position = get_node_position(id) - button.size / 2.0
@@ -127,7 +161,7 @@ func _buy(id: String) -> void:
 
 
 func _refresh() -> void:
-	_coins_label.text = "Coins: %d" % Ascension.coins
+	_coins_label.text = "%s coins: %d" % [Ascension.hero, Ascension.coins]
 	for button in _node_buttons.values():
 		button.queue_redraw()
 	_canvas.queue_redraw()

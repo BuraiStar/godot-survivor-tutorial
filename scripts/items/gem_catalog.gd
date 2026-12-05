@@ -8,6 +8,7 @@ const T := SkillTags.Tag
 const SKILLS := [
 	["Magic Bolt", "res://scripts/skills/magic_bolt.gd", "Fires a slow magic bolt.", "Witch"],
 	["Fireball", "res://scripts/skills/fireball.gd", "Hurls a ball of fire.", "Witch"],
+	["Corpse Explosion", "res://scripts/ascendancy/corpse_explosion.gd", "Blows up to 4 corpses near you, hurting\nenemies around them (more for bigger corpses).", "Witch"],
 	["Comet", "res://scripts/skills/comet.gd", "Calls down a comet on an enemy:\nbig cold damage in an area.", "Witch"],
 	["Power Shot", "res://scripts/skills/power_shot.gd", "Fires a powerful arrow.", "Ranger"],
 	["Split Shot", "res://scripts/skills/split_shot.gd", "Fires 3 arrows in a fan.", "Ranger"],
@@ -32,8 +33,17 @@ static func create_by_name(gem_name: String) -> SkillGem:
 	return null
 
 
+## Class skills need the class's main attribute: 20, +3 per gem level.
+## Any-class auras need a little of one attribute: 0, +2 per level.
+const CLASS_ATTRIBUTE := {"Witch": "intelligence", "Ranger": "dexterity", "Barbarian": "strength"}
+const AURA_ATTRIBUTE := {"Burning Aura": "strength", "Frost Aura": "intelligence",
+	"Storm Aura": "intelligence", "Haste": "dexterity"}
+
+
 static func create_skill(row: Array) -> SkillGem:
-	return SkillGem.create(row[0], load(row[1]), row[2])
+	if row[3] == "":
+		return SkillGem.create(row[0], load(row[1]), row[2], AURA_ATTRIBUTE.get(row[0], ""), 0, 2)
+	return SkillGem.create(row[0], load(row[1]), row[2], CLASS_ATTRIBUTE.get(row[3], ""))
 
 
 static func all_skills() -> Array[Item]:

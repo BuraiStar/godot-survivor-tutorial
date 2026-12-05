@@ -9,6 +9,8 @@ var skill_gem: SkillGem
 var support_gems: Array[Item] = []
 ## The Weapon node spawned for skill_gem (managed by BaseCharacter).
 var weapon_node: Weapon
+## Ascendancy id that added this slot (its skill can't be removed), or "".
+var granted_by := ""
 
 
 func _init() -> void:

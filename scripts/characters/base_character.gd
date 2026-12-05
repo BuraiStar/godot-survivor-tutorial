@@ -14,6 +14,8 @@ signal gold_changed(gold: int)
 ## Something in the inventory, equipment or skill gems changed (for the UI).
 signal gear_changed
 ## A socketed skill gem reached a new level.
+## A socketed skill gem has the experience to level up.
+signal gem_ready(gem: SkillGem)
 signal gem_levelled(gem: SkillGem)
 
 const BASE_SKILL_SLOTS := 2
@@ -155,6 +157,25 @@ var gold_find := 1.0
 var tag_damage_bonus := {}
 ## Relics you own (see Relic): odd or useful passive effects.
 var relics: Array[Relic] = []
+## Your ascendancy classes (picked at levels 10 and 30) and their effects.
+## null for enemies and minions.
+var ascendancy: Ascendancy
+## Damage taken is multiplied by this (Berserker: 0.75).
+var damage_taken_multiplier := 1.0
+## Set while taking damage from the floor (explosions, comets...), so
+## "when hit" effects can ignore it.
+var is_ground_damage := false
+## Seconds left being ignored by enemies (Invoker's Ghost Walk).
+var untargetable_time := 0.0
+## Damage over time other than burning: kind ("bleed", "poison") -> [dps, seconds].
+var dots := {}
+## Being knocked back: velocity, seconds left, damage if slammed into a
+## wall, and whether it knocks other enemies it passes (Typhoon Lord).
+var _knockback_velocity := Vector2.ZERO
+var _knockback_time := 0.0
+var _knockback_wall_damage := 0.0
+var _knockback_chain := false
+var _knocked_by_this: Array = []
 
 ## Seconds since this character last took damage (for energy shield recharge).
 var time_since_damage := 999.0
@@ -278,13 +299,19 @@ func can_place_at(location: ItemLocation, item: Item) -> bool:
 				return true
 			# A modifiable skill's first socket takes a skill gem instead: one
 			# that costs mana (so no auras on minions) and isn't modifiable itself.
+			var holder: SkillGem = get_skill_slot(location.index).skill_gem
 			if is_skill_socket(location):
-				return item is SkillGem and not item.locked and meets_requirements(item) \
-					and item.uses_mana() \
-					and not item.get_tags().has(SkillTags.Tag.MODIFIABLE) \
+				# Each modifiable skill decides which skills it takes (see
+				# Weapon.inner_skill_filter): Mirror Arrow skills that cost mana,
+				# totems spells or melee, the Aura Statue auras.
+				return item is SkillGem and meets_requirements(item) \
+					and holder.accepts_inner_skill(item) \
 					and has_weapon_for(item.get_required_weapon_types())
+			if holder != null and holder.minion_supports_only() and item is SupportGem \
+					and not item.supported_tags.has(SkillTags.Tag.MINION):
+				return false
 			return item is SupportGem and meets_requirements(item) \
-				and get_skill_slot(location.index).skill_gem != null \
+				and holder != null \
 				and item.can_support(get_skill_tags(location.index))
 	return false
 
@@ -335,13 +362,13 @@ func is_skill_usable(index: int) -> bool:
 	if index == ItemLocation.ATTACK_SLOT:
 		return true
 	var slot := get_skill_slot(index)
-	if slot == null or slot.skill_gem == null \
+	if slot == null or slot.skill_gem == null or not meets_requirements(slot.skill_gem) \
 			or not has_weapon_for(slot.skill_gem.get_required_weapon_types()):
 		return false
 	# Mirror Arrow does nothing without a skill gem in its first socket.
 	if is_modifiable_slot(index):
 		var inner := get_inner_skill(index)
-		return inner != null and has_weapon_for(inner.get_required_weapon_types())
+		return inner != null and meets_requirements(inner) and has_weapon_for(inner.get_required_weapon_types())
 	return true
 
 
@@ -623,6 +650,11 @@ func _apply_item_stats(item: Item, sign: int) -> void:
 	max_energy_shield += es
 	energy_shield = clampf(energy_shield + maxf(es, 0.0), 0.0, max_energy_shield)
 	move_speed_bonus += item.get_affix_value("move_speed") / 100.0 * sign
+	# Bows: projectile damage, wands and staves: spell damage (for all skills).
+	for pair in [["projectile_damage", SkillTags.Tag.PROJECTILE], ["spell_damage", SkillTags.Tag.SPELL]]:
+		var bonus := item.get_affix_value(pair[0]) / 100.0 * sign
+		if bonus != 0.0:
+			tag_damage_bonus[pair[1]] = tag_damage_bonus.get(pair[1], 0.0) + bonus
 	for attribute in ["strength", "dexterity", "intelligence"]:
 		var amount := roundi(item.get_affix_value(attribute)) * sign
 		if amount != 0:
@@ -653,10 +685,44 @@ func get_skill_slot_count() -> int:
 
 func _update_skill_slots() -> void:
 	var count := get_skill_slot_count()
-	if skill_slots.size() < count:
-		while skill_slots.size() < count:
-			skill_slots.append(SkillSlot.new())
-		skill_slots_changed.emit(count)
+	var normal := get_normal_slot_count()
+	if normal < count:
+		# Normal slots go before the ones ascendancies added.
+		while normal < count:
+			skill_slots.insert(normal, SkillSlot.new())
+			normal += 1
+		skill_slots_changed.emit(skill_slots.size())
+
+
+## Skill slots from levelling (not the ones ascendancies added).
+func get_normal_slot_count() -> int:
+	return skill_slots.filter(func(slot): return slot.granted_by == "").size()
+
+
+## Adds a skill slot holding a skill that can't be removed (ascendancies).
+func grant_skill(gem: SkillGem, ascendancy_id: String) -> void:
+	gem.locked = true
+	var slot := SkillSlot.new()
+	slot.granted_by = ascendancy_id
+	slot.skill_gem = gem
+	skill_slots.append(slot)
+	_refresh_skill(skill_slots.size() - 1)
+	skill_slots_changed.emit(skill_slots.size())
+
+
+## Takes away the slots an ascendancy added (gems in them come back to you).
+func remove_granted_skills(ascendancy_id: String) -> void:
+	for i in range(skill_slots.size() - 1, -1, -1):
+		var slot := skill_slots[i]
+		if slot.granted_by != ascendancy_id:
+			continue
+		_unsocket_supports(slot)
+		if slot.weapon_node != null:
+			_remove_weapon(slot.weapon_node)
+			slot.weapon_node = null
+		skill_slots.remove_at(i)
+	_finish_item_change()
+	skill_slots_changed.emit(skill_slots.size())
 
 
 func _refresh_all_skills() -> void:
@@ -728,11 +794,16 @@ func _physics_process(delta: float) -> void:
 	_update_energy_shield(delta)
 
 	_update_status_effects(delta)
-	if is_player_controlled:
+	untargetable_time = maxf(untargetable_time - delta, 0.0)
+	if _knockback_time > 0.0:
+		velocity = _knockback_velocity
+	elif is_player_controlled:
 		velocity = _update_player_movement(delta)
 	else:
 		velocity = get_move_direction() * move_speed * (1.0 - chill_amount)
 	move_and_slide()
+	if _knockback_time > 0.0:
+		_update_knockback(delta)
 	if sprite != null and absf(velocity.x) > 0.1:
 		sprite.flip_h = velocity.x < 0.0
 	_animate_sprite(delta)
@@ -740,6 +811,8 @@ func _physics_process(delta: float) -> void:
 	character_update(delta)
 	for relic in relics:
 		relic.update(self, delta)
+	if ascendancy != null:
+		ascendancy.update(delta)
 	# The character drives its weapons, so if it is stunned/dead later on,
 	# skipping this loop stops all of its attacks at once.
 	for child in get_children():
@@ -760,6 +833,58 @@ func apply_ignite(dps: float, duration: float) -> void:
 	if dps >= ignite_dps:
 		ignite_dps = dps
 		ignite_time = maxf(ignite_time, duration)
+
+
+## Bleeding ("bleed", physical) or poisoned ("poison", chaos): takes dps
+## damage per second for duration seconds. The stronger one wins.
+func apply_dot(kind: String, dps: float, duration: float) -> void:
+	if health <= 0.0:
+		return
+	if not dots.has(kind) or dps >= dots[kind][0]:
+		dots[kind] = [dps, maxf(duration, dots[kind][1] if dots.has(kind) else 0.0)]
+
+
+## Pushes the character distance pixels in direction over KNOCKBACK_TIME.
+## Walls stop it (it never ends up inside one). wall_damage: damage taken
+## if it slams into a wall. chain: knocks enemies it passes 20 pixels.
+const KNOCKBACK_TIME := 0.18
+const CHAIN_KNOCKBACK := 20.0
+
+func apply_knockback(direction: Vector2, distance: float, wall_damage: float = 0.0, chain: bool = false) -> void:
+	if distance <= 0.0 or health <= 0.0 or direction == Vector2.ZERO:
+		return
+	_knockback_velocity = direction.normalized() * distance / KNOCKBACK_TIME
+	_knockback_time = KNOCKBACK_TIME
+	_knockback_wall_damage = wall_damage
+	_knockback_chain = chain
+	_knocked_by_this = [self]
+
+
+func is_knocked_back() -> bool:
+	return _knockback_time > 0.0
+
+
+func _update_knockback(delta: float) -> void:
+	_knockback_time -= delta
+	# Slammed into a wall or rock: stop, and take the wall damage once.
+	if get_slide_collision_count() > 0:
+		if _knockback_wall_damage > 0.0:
+			take_damage(_knockback_wall_damage, SkillTags.Tag.PHYSICAL)
+			if get_parent() != null:
+				DamageNumber.spawn_text(get_parent(), global_position, "Slam!", Color(0.8, 0.9, 1.0), 9)
+		_knockback_time = 0.0
+	# Knocks other enemies it flies into.
+	elif _knockback_chain and get_tree() != null:
+		for other in find_living(get_tree(), ["enemy"] if is_enemy_type else []):
+			# Along the whole step this frame, so fast pushes can't skip over anyone.
+			var passed := Geometry2D.get_closest_point_to_segment(other.global_position,
+				global_position - get_position_delta(), global_position)
+			if not _knocked_by_this.has(other) and passed.distance_to(other.global_position) < 10.0:
+				_knocked_by_this.append(other)
+				other.apply_knockback(other.global_position - global_position, CHAIN_KNOCKBACK)
+	if _knockback_time <= 0.0:
+		_knockback_velocity = Vector2.ZERO
+		_knockback_chain = false
 
 
 ## Takes amount more damage (0.2 = +20%) for duration seconds. The stronger shock wins.
@@ -785,10 +910,22 @@ func _update_status_effects(delta: float) -> void:
 		is_damage_over_time = false
 		if ignite_time <= 0.0:
 			ignite_dps = 0.0
+	for kind in dots.keys():
+		var dot: Array = dots[kind]
+		dot[1] -= delta
+		is_damage_over_time = true
+		take_damage(dot[0] * delta, SkillTags.Tag.CHAOS if kind == "poison" else SkillTags.Tag.PHYSICAL)
+		is_damage_over_time = false
+		if dot[1] <= 0.0:
+			dots.erase(kind)
 	if sprite != null:
 		# self_modulate stacks on top of modulate (hero / rarity tint).
 		if ignite_time > 0.0:
 			sprite.self_modulate = Color(1.5, 0.8, 0.5)
+		elif dots.has("bleed"):
+			sprite.self_modulate = Color(1.5, 0.45, 0.45)
+		elif dots.has("poison"):
+			sprite.self_modulate = Color(0.7, 1.4, 0.5)
 		elif chill_time > 0.0:
 			sprite.self_modulate = Color(0.6, 0.85, 1.5)
 		elif shock_time > 0.0:
@@ -802,6 +939,48 @@ func _update_status_effects(delta: float) -> void:
 func on_hit(target: BaseCharacter, damage: float) -> void:
 	for relic in relics:
 		relic.on_hit(self, target, damage)
+	if ascendancy != null:
+		ascendancy.on_hit(target, damage)
+
+
+## A projectile fired by this character hit target (after on_hit).
+func on_projectile_hit(projectile: Projectile, target: BaseCharacter, damage: float) -> void:
+	if ascendancy != null:
+		ascendancy.on_projectile_hit(projectile, target, damage)
+
+
+## Lets ascendancies change projectiles as they're fired (speed, pierce, homing).
+func modify_projectile(projectile: Projectile, weapon: Weapon) -> void:
+	if ascendancy != null:
+		ascendancy.modify_projectile(projectile, weapon)
+
+
+## After one of this character's skills attacks or casts (spell echoes).
+func on_skill_used(weapon: Weapon, target: BaseCharacter) -> void:
+	if ascendancy != null:
+		ascendancy.on_skill_used(weapon, target)
+
+
+## Multipliers that change from moment to moment (low life, buffs...).
+func get_conditional_damage_multiplier(weapon: Weapon) -> float:
+	return ascendancy.get_damage_multiplier(weapon) if ascendancy != null else 1.0
+
+
+func get_conditional_attack_speed_multiplier() -> float:
+	return ascendancy.get_attack_speed_multiplier() if ascendancy != null else 1.0
+
+
+func get_mana_cost_multiplier(weapon: Weapon) -> float:
+	return ascendancy.get_mana_cost_multiplier(weapon) if ascendancy != null else 1.0
+
+
+## Area / projectile size multiplier for skills with these tags.
+func get_size_multiplier(skill_tags: Array) -> float:
+	return ascendancy.get_size_multiplier(skill_tags) if ascendancy != null else 1.0
+
+
+func has_ascendancy(id: String) -> bool:
+	return ascendancy != null and ascendancy.ids.has(id)
 
 
 ## 1 + the bonus for any of these skill tags (see tag_damage_bonus).
@@ -836,6 +1015,8 @@ func _update_player_movement(delta: float) -> Vector2:
 		_dash_direction = _facing
 		_dash_time_left = dash_duration
 		dash_cooldown_left = dash_cooldown
+		if ascendancy != null:
+			ascendancy.on_dash()
 	if _dash_time_left > 0.0:
 		_dash_time_left -= delta
 		_spawn_dash_ghost()
@@ -857,6 +1038,8 @@ func _update_player_movement(delta: float) -> Vector2:
 			stamina = minf(stamina + stamina_regen * delta, max_stamina)
 
 	var speed := move_speed * (1.0 + move_speed_bonus) * (sprint_multiplier if sprinting else 1.0)
+	if ascendancy != null:
+		speed *= ascendancy.get_move_speed_multiplier()
 	return direction * speed * (1.0 - chill_amount)
 
 
@@ -888,8 +1071,8 @@ func _animate_sprite(delta: float) -> void:
 	if _shadow == null and sprite.texture != null:
 		_shadow = CharacterShadow.new()
 		var sprite_size := sprite.texture.get_size() * sprite.scale.abs()
-		_shadow.radius = Vector2(sprite_size.x * 0.32, sprite_size.x * 0.12)
-		_shadow.position = _sprite_base_position + Vector2(0, sprite_size.y * 0.42)
+		_shadow.radius = Vector2(sprite_size.x * 0.46, sprite_size.x * 0.18)
+		_shadow.position = _sprite_base_position + Vector2(0, sprite_size.y * 0.44)
 		add_child(_shadow)
 	var target_rotation := 0.0
 	var target_offset := 0.0
@@ -945,13 +1128,19 @@ func character_update(_delta: float) -> void:
 func take_damage(amount: float, damage_type: int = SkillTags.Tag.PHYSICAL, crit: bool = false) -> void:
 	if amount <= 0.0 or health <= 0.0 or is_dashing():
 		return
-	# Relics like Aegis Shard can stop a hit outright.
+	# Relics like Aegis Shard (and Wind Dancer) can stop a hit outright.
 	if not is_damage_over_time:
 		for relic in relics:
 			if relic.try_block_hit(self):
 				return
+		if ascendancy != null and not is_ground_damage and ascendancy.try_block_hit():
+			return
 		for relic in relics:
 			relic.on_damaged(self, amount)
+		# "When hit" effects: real hits only, not burning or floor damage.
+		if ascendancy != null and not is_ground_damage:
+			ascendancy.on_hit_taken(amount)
+	amount *= damage_taken_multiplier
 	time_since_damage = 0.0  # interrupts energy shield recharge
 	amount *= 1.0 + shock_amount
 	_on_damage_taken(amount, damage_type, crit)
@@ -986,7 +1175,7 @@ static func find_living(tree: SceneTree, groups: Array) -> Array[BaseCharacter]:
 	for group in groups:
 		for node in tree.get_nodes_in_group(group):
 			var character := node as BaseCharacter
-			if character != null and character.health > 0.0:
+			if character != null and character.health > 0.0 and character.untargetable_time <= 0.0:
 				result.append(character)
 	return result
 
@@ -1080,14 +1269,42 @@ func _give_gem_exp(amount: float) -> void:
 	for index in skill_slots.size():
 		var slot: SkillSlot = skill_slots[index]
 		if slot.skill_gem is SkillGem and slot.skill_gem.add_exp(amount):
-			gem_levelled.emit(slot.skill_gem)
-			if slot.weapon_node != null:
-				_remove_weapon(slot.weapon_node)
-				slot.weapon_node = null
-			_refresh_skill(index)
+			gem_ready.emit(slot.skill_gem)
 		var inner := get_inner_skill(index)
 		if inner != null and inner.add_exp(amount):
-			gem_levelled.emit(inner)  # the clone uses the new level next time
+			gem_ready.emit(inner)
+
+
+## Socketed skill gems (and gems held in modifiable skills) with enough
+## experience to level up: [[location, gem], ...].
+func get_gems_ready_to_level() -> Array:
+	var ready := []
+	for index in skill_slots.size():
+		var slot: SkillSlot = skill_slots[index]
+		if slot.skill_gem is SkillGem and slot.skill_gem.is_ready_to_level():
+			ready.append([ItemLocation.skill(index), slot.skill_gem])
+		var inner := get_inner_skill(index)
+		if inner != null and inner.is_ready_to_level():
+			ready.append([ItemLocation.support(index, 0), inner])
+	return ready
+
+
+## Levels up the skill gem at a skill (or modifiable skill's first) socket,
+## if it has the experience and you have the attribute for the next level.
+func level_up_gem(location: ItemLocation) -> bool:
+	var gem := get_item_at(location) as SkillGem
+	if gem == null or gem.level_up_problem(self) != "":
+		return false
+	gem.level_up()
+	if location.kind == ItemLocation.Kind.SKILL:
+		var slot := get_skill_slot(location.index)
+		if slot.weapon_node != null:
+			_remove_weapon(slot.weapon_node)
+			slot.weapon_node = null
+		_refresh_skill(location.index)
+	gem_levelled.emit(gem)  # a clone/totem uses the new level next time
+	gear_changed.emit()
+	return true
 
 
 ## Raises (or lowers, with a negative amount) an attribute and its bonus.

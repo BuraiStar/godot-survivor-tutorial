@@ -22,7 +22,7 @@ func build() -> void:
 	_gold_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_gold_label.modulate = Color(1.0, 0.82, 0.3)
 	content.add_child(_gold_label)
-	character.gold_changed.connect(func(_gold): _update_gold())
+	character.gold_changed.connect(_on_gold_changed)
 
 	var scroll := ScrollContainer.new()
 	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -178,3 +178,7 @@ func refresh() -> void:
 	super()
 	if _gold_label != null:
 		_update_gold()
+
+
+func _on_gold_changed(_gold: int) -> void:
+	_update_gold()

@@ -25,6 +25,16 @@ var ricochets: int = 0
 ## Fire hits: ignite chance and burn strength (from the weapon).
 var ignite_chance := Weapon.IGNITE_CHANCE
 var ignite_dps := Weapon.IGNITE_DPS
+## Enemies it flies through before stopping (-1 = all of them; Sniper).
+var pierce := 0
+## Turns towards the nearest enemy (radians per second; Wind Dancer).
+var homing := 0.0
+## The skill's tags (Artillerist and others check them).
+var skill_tags: Array = []
+const HOMING_RANGE := 140.0
+## Above 0: explodes (radius in pixels) when it hits an enemy or a wall or
+## runs out of range, hurting every enemy around for its damage.
+var explode_radius := 0.0
 ## How far it looks for the next enemy to bounce to.
 const RICOCHET_RANGE := 160.0
 
@@ -38,11 +48,14 @@ func _ready() -> void:
 
 
 func _physics_process(delta: float) -> void:
+	if homing > 0.0:
+		_steer(delta)
 	var step := speed * delta
 	global_position += direction * step
 	_distance_travelled += step
 	# Walls and rocks stop projectiles.
 	if Arena.current != null and Arena.current.is_blocked(global_position):
+		_explode()
 		queue_free()
 		return
 
@@ -54,14 +67,49 @@ func _physics_process(delta: float) -> void:
 			Weapon.apply_ailments(target, damage, elements, crit, ignite_chance, ignite_dps)
 			if is_instance_valid(source) and source.health > 0.0:
 				source.on_hit(target, damage)
+				source.on_projectile_hit(self, target, damage)
 			_already_hit.append(target)
 			if ricochets > 0 and _bounce_from(target):
 				return
+			if pierce != 0:
+				pierce -= 1  # flies on (-1 never runs out)
+				continue
+			_explode()
 			queue_free()
 			return
 
 	if _distance_travelled >= max_distance:
+		_explode()
 		queue_free()
+
+
+func _explode() -> void:
+	if explode_radius <= 0.0 or get_parent() == null:
+		return
+	var radius := explode_radius
+	explode_radius = 0.0  # only once
+	var blast := AscFx.blast(get_parent(), source if is_instance_valid(source) else null, global_position,
+		radius, damage, color, damage_type, elements)
+	blast.target_groups = target_groups
+
+
+## Homing: turn a little towards the nearest enemy it hasn't hit.
+func _steer(delta: float) -> void:
+	var best: BaseCharacter = null
+	var best_distance := HOMING_RANGE
+	for other in BaseCharacter.find_living(get_tree(), target_groups):
+		if _already_hit.has(other):
+			continue
+		var distance := global_position.distance_to(other.global_position)
+		if distance < best_distance:
+			best = other
+			best_distance = distance
+	if best == null:
+		return
+	var wanted := global_position.direction_to(best.global_position).angle()
+	var turn := clampf(angle_difference(direction.angle(), wanted), -homing * delta, homing * delta)
+	direction = direction.rotated(turn)
+	rotation = direction.angle()
 
 
 ## Turns towards the closest enemy not hit yet. False if there is none in range.

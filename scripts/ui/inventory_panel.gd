@@ -14,7 +14,7 @@ func build() -> void:
 	_gold_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_gold_label.modulate = Color(1.0, 0.82, 0.3)
 	content.add_child(_gold_label)
-	character.gold_changed.connect(func(_gold): refresh())
+	character.gold_changed.connect(_on_gold_changed)
 
 	var grid := make_grid(COLUMNS)
 	for i in Inventory.SIZE:
@@ -42,3 +42,7 @@ func build() -> void:
 func refresh() -> void:
 	super()
 	_gold_label.text = "Gold: %d" % character.gold
+
+
+func _on_gold_changed(_gold: int) -> void:
+	refresh()

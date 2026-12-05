@@ -14,6 +14,8 @@ var _level_label: Label
 var _gold_label: Label
 var _points_label: Label
 var _relic_row: HBoxContainer
+var _gem_label: Label
+var _focus_label: Label
 
 
 func setup(character_: BaseCharacter) -> void:
@@ -37,6 +39,12 @@ func setup(character_: BaseCharacter) -> void:
 	_points_label = Label.new()
 	_points_label.modulate = Color(0.6, 1.0, 0.6)
 	box.add_child(_points_label)
+	_focus_label = Label.new()
+	box.add_child(_focus_label)
+	_gem_label = Label.new()
+	_gem_label.modulate = Color(0.6, 1.0, 0.6)
+	_gem_label.text = "Gem can level up (O)"
+	box.add_child(_gem_label)
 	_relic_row = HBoxContainer.new()
 	_relic_row.add_theme_constant_override("separation", 2)
 	_relic_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -66,9 +74,27 @@ func _process(_delta: float) -> void:
 	_stamina_bar.modulate.a = 0.5 if character.exhausted else 1.0
 	_set_bar(_dash_bar, character.dash_cooldown - character.dash_cooldown_left, character.dash_cooldown)
 	_level_label.text = "%s  Lv %d" % [character.character_name, character.level]
+	if character.ascendancy != null:
+		_level_label.text = "%s (%s)  Lv %d" % [character.character_name, character.ascendancy.ids.map(
+			func(id): return Ascendancy.get_display_name(id)).back(), character.level]
+		var asc := character.ascendancy
+		_focus_label.visible = asc.has("bowmaster")
+		_focus_label.text = "FOCUS ON (R)" if asc.focus_on else "Focus off (R)"
+		_focus_label.modulate = Color(1.0, 0.85, 0.4) if asc.focus_on else Color(1, 1, 1, 0.5)
+		if asc.has("war_chieftain") and asc.frenzy > 0.0:
+			_focus_label.visible = true
+			_focus_label.text = "Frenzy +%d%% attack speed" % roundi(asc.frenzy * 100)
+			_focus_label.modulate = Color(1.0, 0.5, 0.4)
+		if asc.has("wind_dancer"):
+			_focus_label.visible = true
+			_focus_label.text = "Wind block ready" if asc.block_cooldown <= 0.0 else "Wind block %ds" % ceili(asc.block_cooldown)
+			_focus_label.modulate = Color(0.7, 1.0, 0.9)
+	else:
+		_focus_label.visible = false
 	_gold_label.text = "Gold: %d" % character.gold
 	_points_label.visible = character.attribute_points > 0
 	_points_label.text = "%d attribute points (C)" % character.attribute_points
+	_gem_label.visible = not character.get_gems_ready_to_level().is_empty()
 
 
 static func _set_bar(bar: ProgressBar, value: float, max_value: float) -> void:

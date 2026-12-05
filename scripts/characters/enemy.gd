@@ -254,6 +254,7 @@ func die() -> void:
 	else:
 		_drop_gold()
 		_drop_loot()
+	Corpse.spawn_from(self)  # lies there for 20s (skeletons, Corpse Explosion)
 	super()
 
 

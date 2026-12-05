@@ -79,6 +79,14 @@ var auto_attack := true
 ## Weapons only: what kind of weapon this is (set from the item).
 var weapon_type: Item.WeaponType = Item.WeaponType.NONE
 
+## MODIFIABLE skills: which skill gems their first socket takes:
+##   "mana"           - skills that cost mana (Mirror Arrow, Berserker)
+##   "spell_or_melee" - spells or melee skills, not auras (totems)
+##   "aura"           - auras only (Aura Statue)
+var inner_skill_filter := "mana"
+## Only Minion supports fit (summoning skills).
+var minion_supports_only := false
+
 ## Support gems linked to this weapon (only for skills from skill gems).
 var support_gems: Array[SupportGem] = []
 
@@ -109,6 +117,7 @@ func describe_gem_level() -> String:
 func get_total_damage_multiplier() -> float:
 	var wielder := get_wielder()
 	return wielder.damage_multiplier * wielder.get_tag_damage_multiplier(tags) \
+		* wielder.get_conditional_damage_multiplier(self) \
 		* get_gem_level_multiplier() * _support_product("damage_multiplier")
 
 
@@ -134,6 +143,7 @@ func tick(delta: float) -> void:
 		return
 
 	attack(target)
+	get_wielder().on_skill_used(self, target)
 	# += (not =) keeps leftover time, so the attack rate stays accurate.
 	_cooldown_left = maxf(_cooldown_left + 1.0 / get_attacks_per_second(), 0.0)
 
@@ -224,7 +234,7 @@ func get_attack_range() -> float:
 
 func get_attack_size() -> float:
 	return attack_size * get_wielder().attack_size_multiplier \
-		* _support_product("attack_size_multiplier")
+		* get_wielder().get_size_multiplier(tags) * _support_product("attack_size_multiplier")
 
 
 ## Final (min, max) damage after all multipliers, for showing in the UI.
@@ -239,12 +249,14 @@ func get_attacks_per_second() -> float:
 		base = source.attacks_per_second * weapon_speed_multiplier
 	var wielder := get_wielder()
 	if wielder != null:
-		base *= wielder.attack_speed_multiplier
+		base *= wielder.attack_speed_multiplier * wielder.get_conditional_attack_speed_multiplier()
 	return base * _support_product("attack_speed_multiplier")
 
 
 func get_mana_cost() -> float:
-	return mana_cost * _support_product("mana_cost_multiplier")
+	var wielder := get_wielder()
+	var multiplier := wielder.get_mana_cost_multiplier(self) if wielder != null else 1.0
+	return mana_cost * _support_product("mana_cost_multiplier") * multiplier
 
 
 func get_projectile_count() -> int:

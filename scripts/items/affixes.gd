@@ -15,7 +15,13 @@ const ALL := {
 	"fire_damage": {"text": "Adds %d fire damage to hits", "on": [WEAPON], "range": [2, 5], "prefix": "Flaming"},
 	"cold_damage": {"text": "Adds %d cold damage to hits", "on": [WEAPON], "range": [2, 5], "prefix": "Frozen"},
 	"lightning_damage": {"text": "Adds %d lightning damage to hits", "on": [WEAPON], "range": [1, 7], "prefix": "Shocking"},
-	"increased_damage": {"text": "+%d%% physical damage", "on": [WEAPON], "range": [15, 35], "prefix": "Heavy"},
+	# Each weapon kind gets the damage bonus that suits it ("weapon_types").
+	"increased_damage": {"text": "+%d%% melee physical damage", "on": [WEAPON], "range": [15, 35], "prefix": "Heavy",
+		"weapon_types": [Item.WeaponType.AXE, Item.WeaponType.SWORD, Item.WeaponType.MACE]},
+	"projectile_damage": {"text": "+%d%% projectile damage", "on": [WEAPON], "range": [12, 30], "prefix": "Piercing",
+		"weapon_types": [Item.WeaponType.BOW]},
+	"spell_damage": {"text": "+%d%% spell damage", "on": [WEAPON], "range": [12, 30], "prefix": "Arcane",
+		"weapon_types": [Item.WeaponType.WAND, Item.WeaponType.STAFF]},
 	"crit_chance": {"text": "+%d%% critical strike chance", "on": [WEAPON, JEWELLERY], "range": [2, 6], "suffix": "of Precision"},
 	"attack_speed": {"text": "+%d%% attack speed", "on": [WEAPON, JEWELLERY], "range": [5, 12], "suffix": "of Speed"},
 	# Armour and rings
@@ -58,7 +64,8 @@ static func can_have_affixes(item: Item) -> bool:
 ## count different random affixes for the item: [[id, value], ...].
 static func roll(item: Item, count: int) -> Array:
 	var group := group_for(item)
-	var ids := ALL.keys().filter(func(id): return ALL[id]["on"].has(group))
+	var ids := ALL.keys().filter(func(id): return ALL[id]["on"].has(group) \
+		and (not ALL[id].has("weapon_types") or ALL[id]["weapon_types"].has(item.weapon_type)))
 	ids.shuffle()
 	var result := []
 	for i in mini(count, ids.size()):
