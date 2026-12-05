@@ -171,6 +171,19 @@ var untargetable_time := 0.0
 var dots := {}
 ## Being knocked back: velocity, seconds left, damage if slammed into a
 ## wall, and whether it knocks other enemies it passes (Typhoon Lord).
+## Chance (0-1) that a skill's knockback works on this character. Enemies
+## set it by type (bosses 0). A skill with knockback_chance 0.8 knocks back
+## a character with knockback_chance 0.5 40% of the time.
+var knockback_chance := 1.0
+## Leap Slam: flying from _leap_from to _leap_to (the shadow stays on the ground).
+var _leap_from := Vector2.ZERO
+var _leap_to := Vector2.ZERO
+var _leap_time := 0.0
+var _leap_duration := 0.0
+var _leap_height := 0.0
+var _on_land := Callable()
+## Witch: Space blinks (teleports) instead of dashing.
+var dash_is_blink := false
 var _knockback_velocity := Vector2.ZERO
 var _knockback_time := 0.0
 var _knockback_wall_damage := 0.0
@@ -795,13 +808,16 @@ func _physics_process(delta: float) -> void:
 
 	_update_status_effects(delta)
 	untargetable_time = maxf(untargetable_time - delta, 0.0)
-	if _knockback_time > 0.0:
+	if is_leaping():
+		_update_leap(delta)
+	elif _knockback_time > 0.0:
 		velocity = _knockback_velocity
 	elif is_player_controlled:
 		velocity = _update_player_movement(delta)
 	else:
 		velocity = get_move_direction() * move_speed * (1.0 - chill_amount)
-	move_and_slide()
+	if not is_leaping():
+		move_and_slide()
 	if _knockback_time > 0.0:
 		_update_knockback(delta)
 	if sprite != null and absf(velocity.x) > 0.1:
@@ -858,6 +874,54 @@ func apply_knockback(direction: Vector2, distance: float, wall_damage: float = 0
 	_knockback_wall_damage = wall_damage
 	_knockback_chain = chain
 	_knocked_by_this = [self]
+
+
+## Rolls skill_chance x this character's knockback_chance; knocks it back
+## if it succeeds. Returns whether it did.
+func try_knockback(skill_chance: float, direction: Vector2, distance: float, wall_damage: float = 0.0) -> bool:
+	if is_leaping() or randf() >= skill_chance * knockback_chance:
+		return false
+	apply_knockback(direction, distance, wall_damage)
+	return true
+
+
+## Jumps through the air to `to` (over enemies and rocks) in duration
+## seconds; on_land is called when it lands. The landing spot is moved
+## out of walls. Can't be hit while in the air.
+func leap_to(to: Vector2, duration: float, height: float, on_land: Callable = Callable()) -> void:
+	if Arena.current != null:
+		to = Arena.current.find_open_spot(to, 7.0)
+	_leap_from = global_position
+	_leap_to = to
+	_leap_time = 0.0
+	_leap_duration = maxf(duration, 0.01)
+	_leap_height = height
+	_on_land = on_land
+	_knockback_time = 0.0
+	_knockback_velocity = Vector2.ZERO
+
+
+func is_leaping() -> bool:
+	return _leap_duration > 0.0
+
+
+## How high the sprite is off the ground right now (0 when not leaping).
+func get_leap_offset() -> float:
+	if not is_leaping():
+		return 0.0
+	return sin(PI * clampf(_leap_time / _leap_duration, 0.0, 1.0)) * _leap_height
+
+
+func _update_leap(delta: float) -> void:
+	_leap_time += delta
+	var t := clampf(_leap_time / _leap_duration, 0.0, 1.0)
+	velocity = (_leap_to - _leap_from) / _leap_duration
+	global_position = _leap_from.lerp(_leap_to, t)
+	if t >= 1.0:
+		_leap_duration = 0.0
+		if _on_land.is_valid():
+			_on_land.call()
+		_on_land = Callable()
 
 
 func is_knocked_back() -> bool:
@@ -1011,7 +1075,9 @@ func _update_player_movement(delta: float) -> Vector2:
 		_facing = direction.normalized()
 
 	# Dash: a short, fast burst in the held direction (or the way you face).
-	if Input.is_action_just_pressed("dash") and dash_cooldown_left <= 0.0 and _dash_time_left <= 0.0:
+	if Input.is_action_just_pressed("dash") and dash_is_blink and dash_cooldown_left <= 0.0 and not is_leaping():
+		blink(_facing)
+	elif Input.is_action_just_pressed("dash") and dash_cooldown_left <= 0.0 and _dash_time_left <= 0.0:
 		_dash_direction = _facing
 		_dash_time_left = dash_duration
 		dash_cooldown_left = dash_cooldown
@@ -1019,6 +1085,8 @@ func _update_player_movement(delta: float) -> Vector2:
 			ascendancy.on_dash()
 	if _dash_time_left > 0.0:
 		_dash_time_left -= delta
+		if dash_is_blink:
+			return Vector2.ZERO  # blinked: stands still for that moment
 		_spawn_dash_ghost()
 		return _dash_direction * dash_distance / dash_duration
 
@@ -1041,6 +1109,39 @@ func _update_player_movement(delta: float) -> Vector2:
 	if ascendancy != null:
 		speed *= ascendancy.get_move_speed_multiplier()
 	return direction * speed * (1.0 - chill_amount)
+
+
+## Teleports up to dash_distance in direction, instantly. It passes over
+## rocks and walls but always lands on open ground (the furthest open spot
+## along the way). Uses the dash cooldown.
+const BLINK_INVULNERABLE := 0.1
+
+func blink(direction: Vector2) -> void:
+	if direction == Vector2.ZERO:
+		direction = Vector2.RIGHT
+	var start := global_position
+	var landing := start
+	var arena := Arena.current
+	var step := 4.0
+	var distance := dash_distance
+	while distance > 0.0:
+		var spot := start + direction.normalized() * distance
+		if arena == null or arena.is_walkable(spot, 6.0):
+			landing = spot
+			break
+		distance -= step
+	dash_cooldown_left = dash_cooldown
+	_knockback_time = 0.0
+	global_position = landing
+	untargetable_time = maxf(untargetable_time, BLINK_INVULNERABLE)
+	_dash_time_left = BLINK_INVULNERABLE  # a moment of not being hit
+	_dash_direction = Vector2.ZERO
+	if get_parent() != null:
+		AscFx.flash(get_parent(), start, "implode", Color(0.75, 0.5, 1.0), 14.0, 0.25)
+		AscFx.flash(get_parent(), landing, "ring", Color(0.75, 0.5, 1.0), 16.0, 0.3)
+		_spawn_dash_ghost_at(start + (sprite.position if sprite != null else Vector2.ZERO))
+	if ascendancy != null:
+		ascendancy.on_dash()
 
 
 func is_dashing() -> bool:
@@ -1077,7 +1178,11 @@ func _animate_sprite(delta: float) -> void:
 	var target_rotation := 0.0
 	var target_offset := 0.0
 	var follow := 1.0 - exp(-delta * 18.0)
-	if is_dashing():
+	if is_leaping():
+		sprite.rotation = lerpf(sprite.rotation, 0.0, follow)
+		sprite.position.y = _sprite_base_position.y - get_leap_offset()
+		return
+	if is_dashing() and not dash_is_blink:
 		var side := signf(_dash_direction.x) if absf(_dash_direction.x) > 0.1 else (-1.0 if sprite.flip_h else 1.0)
 		target_rotation = DASH_TILT * side
 		_anim_time = 0.0
@@ -1094,6 +1199,11 @@ func _animate_sprite(delta: float) -> void:
 
 ## A fading copy of the sprite left behind while dashing.
 func _spawn_dash_ghost() -> void:
+	if sprite != null:
+		_spawn_dash_ghost_at(sprite.global_position)
+
+
+func _spawn_dash_ghost_at(at: Vector2) -> void:
 	if sprite == null or get_parent() == null:
 		return
 	var ghost := Sprite2D.new()
@@ -1103,7 +1213,7 @@ func _spawn_dash_ghost() -> void:
 	ghost.rotation = sprite.rotation
 	ghost.modulate = Color(sprite.modulate, 0.5)
 	get_parent().add_child(ghost)
-	ghost.global_position = sprite.global_position
+	ghost.global_position = at
 	var tween := ghost.create_tween()
 	tween.tween_property(ghost, "modulate:a", 0.0, 0.25)
 	tween.tween_callback(ghost.queue_free)
@@ -1126,7 +1236,7 @@ func character_update(_delta: float) -> void:
 ## damage_type: a SkillTags.Tag (PHYSICAL, FIRE, COLD, LIGHTNING, CHAOS);
 ## crit: whether it was a critical strike. Both only change how it's shown.
 func take_damage(amount: float, damage_type: int = SkillTags.Tag.PHYSICAL, crit: bool = false) -> void:
-	if amount <= 0.0 or health <= 0.0 or is_dashing():
+	if amount <= 0.0 or health <= 0.0 or is_dashing() or is_leaping():
 		return
 	# Relics like Aegis Shard (and Wind Dancer) can stop a hit outright.
 	if not is_damage_over_time:

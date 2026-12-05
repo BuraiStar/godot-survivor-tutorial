@@ -7,6 +7,12 @@ class_name Enemy
 
 enum EnemyType { NORMAL, MAGIC, RARE, UNIQUE, BOSS }
 
+## Chance (0-1) that a knockback skill (Leap Slam...) moves this enemy.
+const KNOCKBACK_CHANCE := {
+	EnemyType.NORMAL: 1.0, EnemyType.MAGIC: 0.75, EnemyType.RARE: 0.4,
+	EnemyType.UNIQUE: 0.2, EnemyType.BOSS: 0.0,
+}
+
 ## Chance to drop gold, and the gold amount multiplier, per type.
 const GOLD_DROP_CHANCE := {
 	EnemyType.NORMAL: 0.2, EnemyType.MAGIC: 0.2, EnemyType.RARE: 1.0,
@@ -72,6 +78,7 @@ func _ready() -> void:
 	damage_multiplier *= stats[1]
 	exp_reward *= stats[2]
 	_size = stats[4]
+	knockback_chance = KNOCKBACK_CHANCE[enemy_type]
 	_roll_modifiers()
 
 	if sprite == null and texture != null:

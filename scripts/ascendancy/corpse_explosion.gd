@@ -43,4 +43,4 @@ func attack(_target: BaseCharacter) -> void:
 		var blast := AscFx.blast(wielder.get_parent(), wielder, corpse.global_position, get_radius(), damage,
 			Color(0.9, 0.3, 0.2), SkillTags.Tag.FIRE, get_elements())
 		blast.crit = _last_roll_crit
-		corpse.consume()
+		corpse.consume("explode")

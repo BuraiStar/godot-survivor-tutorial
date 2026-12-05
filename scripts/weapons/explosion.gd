@@ -30,6 +30,7 @@ func _physics_process(delta: float) -> void:
 	_time += delta
 	if not _exploded and _time >= delay:
 		_exploded = true
+		Lighting.flash(get_parent(), global_position, colour, radius * 2.2, 0.35)
 		for target in BaseCharacter.find_living(get_tree(), target_groups):
 			if global_position.distance_to(target.global_position) <= radius:
 				target.is_ground_damage = true  # "when hit" effects ignore it

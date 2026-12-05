@@ -56,11 +56,14 @@ func _ready() -> void:
 	arena = Arena.new(room.layout)
 	arena.name = "Arena"
 	add_child(arena)
+	arena.place_torches()
+	Lighting.add_ambient(self)
 
 	player = RunState.player
 	player.position = Vector2.ZERO
 	player.velocity = Vector2.ZERO
 	add_child(player)
+	Lighting.attach_player_light(player)
 
 	spawner = EnemySpawner.new()
 	spawner.name = "EnemySpawner"

@@ -45,6 +45,9 @@ var _distance_travelled: float = 0.0
 
 func _ready() -> void:
 	rotation = direction.angle()
+	# Spells (fire, cold, lightning) glow and light up what they fly past.
+	if damage_type in [SkillTags.Tag.FIRE, SkillTags.Tag.COLD, SkillTags.Tag.LIGHTNING]:
+		Lighting.attach_glow(self, color, 45.0)
 
 
 func _physics_process(delta: float) -> void:

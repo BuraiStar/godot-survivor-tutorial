@@ -281,9 +281,13 @@ func find_target() -> BaseCharacter:
 	var max_range := get_attack_range()
 	var closest: BaseCharacter = null
 	var closest_distance_sq := max_range * max_range
+	# Minions don't hit (or shoot) enemies on the other side of a wall.
+	var needs_sight: bool = wielder is Ally and not wielder.floating and Arena.current != null
 	for other in wielder.get_opponents():
 		var distance_sq := wielder.global_position.distance_squared_to(other.global_position)
 		if distance_sq <= closest_distance_sq:
+			if needs_sight and not Arena.current.has_line_of_sight(wielder.global_position, other.global_position):
+				continue
 			closest = other
 			closest_distance_sq = distance_sq
 	return closest

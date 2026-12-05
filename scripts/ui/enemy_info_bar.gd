@@ -84,6 +84,9 @@ func _rebuild() -> void:
 		var label := _make_label(_modifier_box)
 		label.text = modifier.get_description()
 		label.modulate = modifier.get_colour()
+	var knockback := _make_label(_modifier_box)
+	knockback.text = "Knockback chance: %d%%" % roundi(enemy.knockback_chance * 100.0)
+	knockback.modulate = Color(1, 1, 1, 0.6)
 	offset_bottom = offset_top  # shrink back to fit (it grows down to its contents)
 
 

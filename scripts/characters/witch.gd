@@ -13,6 +13,10 @@ func _init() -> void:
 	intelligence_per_level = 3
 	dexterity = 10
 	mana_regen = 5.0
+	# Space blinks: appears at the spot instantly, longer cooldown than a dash.
+	dash_is_blink = true
+	dash_distance = 110.0
+	dash_cooldown = 2.5
 
 
 func create_starting_item() -> Item:

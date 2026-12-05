@@ -300,7 +300,83 @@ func _build_body() -> void:
 		shape.position = Vector2(rect.position * CELL) - Vector2.ONE * EXTENT + box.size / 2.0
 		body.add_child(shape)
 	add_child(body)
+	_build_occluders()
 	queue_redraw()
+
+
+## Walls and rocks block light: each rectangle casts a shadow away from
+## lights. Only the far sides cast (cull mode), so a lit wall face stays lit.
+func _build_occluders() -> void:
+	light_mask = Lighting.WALL_LAYER
+	for rect in _rects:
+		var area := Rect2(Vector2(rect.position * CELL) - Vector2.ONE * EXTENT, Vector2(rect.size * CELL))
+		var polygon := OccluderPolygon2D.new()
+		polygon.cull_mode = OccluderPolygon2D.CULL_COUNTER_CLOCKWISE
+		polygon.polygon = PackedVector2Array([area.position, Vector2(area.end.x, area.position.y),
+			area.end, Vector2(area.position.x, area.end.y)])
+		var occluder := LightOccluder2D.new()
+		occluder.occluder = polygon
+		add_child(occluder)
+
+
+## Torches on wall faces that look into the room (one every few squares,
+## mostly near where you play) and, in open fields, braziers on the floor.
+## Uses the room's seed (call after reseeding), so a room always looks the same.
+const TORCH_SPACING := 7  # squares between torches
+const TORCH_AREA := 40    # squares from the middle that get torches
+const BRAZIER_SPACING := 11
+
+func place_torches() -> Array[Torch]:
+	var torches: Array[Torch] = []
+	var middle := SIZE / 2
+	var rock_cells := {}
+	for i in _rects.size():
+		if _is_rock[i]:
+			for y in range(_rects[i].position.y, _rects[i].end.y):
+				for x in range(_rects[i].position.x, _rects[i].end.x):
+					rock_cells[Vector2i(x, y)] = true
+	var used := {}
+	for y in range(maxi(middle - TORCH_AREA, 1), mini(middle + TORCH_AREA, SIZE - 1)):
+		for x in range(maxi(middle - TORCH_AREA, 1), mini(middle + TORCH_AREA, SIZE - 1)):
+			var cell := Vector2i(x, y)
+			if not is_cell_blocked(cell) or rock_cells.has(cell):
+				continue
+			# A wall square with open floor below it or beside it (a face you can see).
+			var face := Vector2i.ZERO
+			for side in [Vector2i(0, 1), Vector2i(1, 0), Vector2i(-1, 0)]:
+				if not is_cell_blocked(cell + side):
+					face = side
+					break
+			if face == Vector2i.ZERO:
+				continue
+			var bucket := Vector2i(floori(float(x) / TORCH_SPACING), floori(float(y) / TORCH_SPACING))
+			if used.has(bucket) or randf() < 0.35:
+				continue
+			used[bucket] = true
+			var torch := Torch.new()
+			torch.facing = Vector2(face)
+			torch.position = cell_to_world(cell) + Vector2(face) * (CELL / 2.0 - 4.0)
+			torches.append(torch)
+	# Open ground far from walls stays dark otherwise: braziers.
+	for by in range(-TORCH_AREA / BRAZIER_SPACING, TORCH_AREA / BRAZIER_SPACING + 1):
+		for bx in range(-TORCH_AREA / BRAZIER_SPACING, TORCH_AREA / BRAZIER_SPACING + 1):
+			if randf() < 0.45 or (bx == 0 and by == 0):
+				continue
+			var spot := Vector2(bx, by) * BRAZIER_SPACING * CELL + Vector2(randf_range(-3, 3), randf_range(-3, 3)) * CELL
+			if not is_walkable(spot, 14.0):
+				continue
+			var nearest_wall := INF
+			for torch in torches:
+				nearest_wall = minf(nearest_wall, torch.position.distance_to(spot))
+			if nearest_wall < BRAZIER_SPACING * CELL * 0.6:
+				continue
+			var brazier := Torch.new()
+			brazier.brazier = true
+			brazier.position = spot
+			torches.append(brazier)
+	for torch in torches:
+		add_child(torch)
+	return torches
 
 
 func _draw() -> void:

@@ -30,6 +30,14 @@ var bar_colour := Color(0.4, 0.8, 1.0)
 var near_owner_damage := 1.0
 const NEAR_RANGE := 90.0
 var _time := 0.0
+## Walking minions pick an enemy they can actually reach in a straight line
+## (no wall in between), re-checked every RETARGET_TIME seconds; otherwise
+## they come back to you, following the arena's path around walls.
+const RETARGET_TIME := 0.25
+var _target: BaseCharacter
+var _retarget_left := 0.0
+## Stuck against a wall while chasing: go back to you for this long.
+var _unstick_left := 0.0
 
 
 func _init() -> void:
@@ -91,19 +99,39 @@ func nearest_enemy(max_distance: float = INF) -> BaseCharacter:
 	return best
 
 
+## The closest enemy within max_distance with no wall between you and it.
+func nearest_visible_enemy(max_distance: float) -> BaseCharacter:
+	var arena := Arena.current
+	var candidates: Array = []
+	for other in get_opponents():
+		var distance := global_position.distance_to(other.global_position)
+		if distance <= max_distance:
+			candidates.append([distance, other])
+	candidates.sort_custom(func(a, b): return a[0] < b[0])
+	for entry in candidates:
+		if arena == null or floating or arena.has_line_of_sight(global_position, entry[1].global_position):
+			return entry[1]
+	return null
+
+
+## Whether nothing blocks the way from here to point (always for floaters).
+func can_see(point: Vector2) -> bool:
+	return floating or Arena.current == null or Arena.current.has_line_of_sight(global_position, point)
+
+
 func get_move_direction() -> Vector2:
 	if move_mode == Move.STILL or not is_instance_valid(owner_character):
 		return Vector2.ZERO
 	var owner_pos := owner_character.global_position
 	var to_owner := owner_pos - global_position
-	# Too far from you: come back first.
-	if to_owner.length() > leash:
-		return to_owner.normalized()
+	# Too far from you, or stuck on a wall: come back first.
+	if to_owner.length() > leash or _unstick_left > 0.0:
+		return _towards_owner()
 	if move_mode == Move.FOLLOW_OWNER:
-		return to_owner.normalized() if to_owner.length() > 30.0 else Vector2.ZERO
-	var enemy := nearest_enemy(leash + 60.0)
+		return _towards_owner() if to_owner.length() > 30.0 else Vector2.ZERO
+	var enemy := _get_target()
 	if enemy == null:
-		return to_owner.normalized() if to_owner.length() > 40.0 else Vector2.ZERO
+		return _towards_owner() if to_owner.length() > 40.0 else Vector2.ZERO
 	var to_enemy := enemy.global_position - global_position
 	if move_mode == Move.KEEP_DISTANCE:
 		if to_enemy.length() < keep_distance * 0.75:
@@ -115,8 +143,33 @@ func get_move_direction() -> Vector2:
 	return to_enemy.normalized()
 
 
+## Straight to you if nothing is in the way, else around the walls (the
+## arena's flow field leads to the player).
+func _towards_owner() -> Vector2:
+	var owner_pos := owner_character.global_position
+	if not can_see(owner_pos) and owner_character.is_in_group("player"):
+		var around := Arena.current.get_flow_direction(global_position)
+		if around != Vector2.ZERO:
+			return around
+	return global_position.direction_to(owner_pos)
+
+
+func _get_target() -> BaseCharacter:
+	if _retarget_left <= 0.0 or not is_instance_valid(_target) or _target.health <= 0.0:
+		_retarget_left = RETARGET_TIME * randf_range(0.8, 1.2)
+		_target = nearest_visible_enemy(leash + 60.0)
+	return _target
+
+
 func character_update(delta: float) -> void:
 	_time += delta
+	_retarget_left -= delta
+	_unstick_left = maxf(_unstick_left - delta, 0.0)
+	# Walking into a wall and barely moving: give up on that enemy for a bit.
+	if not floating and move_mode != Move.STILL and get_slide_collision_count() > 0 \
+			and get_real_velocity().length() < move_speed * 0.25 and _unstick_left <= 0.0:
+		_unstick_left = 0.6
+		_target = null
 	if time_left > 0.0:
 		time_left -= delta
 		if time_left <= 0.0:
