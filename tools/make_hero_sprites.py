@@ -4,14 +4,16 @@ Run from the project root:  python3 tools/make_hero_sprites.py
 Writes assets/characters/heroes/<id>.png and a preview sheet
 (tools/hero_sprites_preview.png).
 
-Style: chunky "chibi" heroes (big head, big eyes), each shape shaded with
-four tones (light from the top-left; shadows shift towards purple, lights
-towards warm yellow) and outlined in a darker shade of its own colour.
+Style: GBA tactics-RPG battle sprites - natural proportions (the head is
+about a sixth of the height), small faces, hard cel shading lit from the
+top-left. Every hero has one LINE colour, a dark shade of their most
+prominent colour, used for all inner outlines; the outer silhouette gets a
+near-black outline of the same hue.
 
   Witch     - pale woman, deep blue eyes, long black hair, white dress,
               sparkling wand in one hand, a blue flame in the other.
   Ranger    - auburn-haired woman in a light green tunic and green shoes,
-              bow in one arm, quiver on her back.
+              bow held out in front, quiver on her back.
   Barbarian - topless man, strap across the chest with a pauldron on one
               shoulder, double-bladed great axe, pants, wrapped leather shoes.
 
@@ -31,23 +33,34 @@ SIZE = 64
 def shade(c, k):
     """Darker, shifted towards purple-blue (k 0..1)."""
     r, g, b = c[:3]
-    return (int(r * (1 - k * 0.85)), int(g * (1 - k)), min(255, int(b * (1 - k * 0.65) + 28 * k)))
+    return (int(r * (1 - k * 0.88)), int(g * (1 - k)), min(255, int(b * (1 - k * 0.7) + 26 * k)))
 
 
 def light(c, k):
     """Lighter, shifted towards warm yellow."""
     r, g, b = c[:3]
-    return (int(r + (255 - r) * k), int(g + (255 - g) * k * 0.92), int(b + (255 - b) * k * 0.7))
+    return (int(r + (255 - r) * k), int(g + (255 - g) * k * 0.94), int(b + (255 - b) * k * 0.75))
+
+
+def line_colour(main):
+    """Inner outline: a dark shade of the hero's main colour. Very light
+    colours (a white dress) get a dark slate of their tint instead."""
+    r, g, b = main
+    if (r + g + b) / 3 > 200:
+        return (max(0, int(r * 0.4)), max(0, int(g * 0.42)), min(255, int(b * 0.55)))
+    return shade(main, 0.62)
 
 
 class Sprite:
-    def __init__(self):
+    def __init__(self, main):
         self.img = Image.new("RGBA", (SIZE, SIZE), (0, 0, 0, 0))
         self.px = self.img.load()
+        self.line = line_colour(main)
+        self.outer = shade(self.line, 0.55)
 
-    def part(self, shapes, colour, border=True, depth=3, glossy=0.22):
-        """A shaded shape. shapes: ("ellipse"|"rectangle"|"polygon", coords)
-        or ("line", points, width)."""
+    def part(self, shapes, colour, border=True, depth=2, gloss=0.28, flat=False):
+        """A cel-shaded shape, outlined in the hero's line colour.
+        shapes: ("ellipse"|"rectangle"|"polygon", coords) or ("line", points, width)."""
         mask = Image.new("L", (SIZE, SIZE), 0)
         draw = ImageDraw.Draw(mask)
         for shape in shapes:
@@ -66,11 +79,11 @@ class Sprite:
                     continue
                 c = colour
                 if border and not (inside(x + 1, y) and inside(x, y + 1) and inside(x - 1, y) and inside(x, y - 1)):
-                    c = shade(colour, 0.62 if not (inside(x + 1, y) and inside(x, y + 1)) else 0.48)
-                elif not inside(x + depth, y + depth) or not inside(x + depth, y):
-                    c = shade(colour, 0.26)
-                elif glossy and (not inside(x - 2, y - 2) or not inside(x, y - 2)):
-                    c = light(colour, glossy)
+                    c = self.line
+                elif not flat and (not inside(x + depth, y + depth) or not inside(x + depth + 1, y)):
+                    c = shade(colour, 0.3)
+                elif not flat and gloss and (not inside(x - 2, y - 1) or not inside(x - 1, y - 2)):
+                    c = light(colour, gloss)
                 self.px[x, y] = c + (255,)
 
     def dot(self, points, colour, alpha=255):
@@ -78,11 +91,10 @@ class Sprite:
             if 0 <= x < SIZE and 0 <= y < SIZE:
                 self.px[x, y] = colour + (alpha,)
 
-    def line(self, a, b, colour, width=1):
+    def stroke(self, a, b, colour, width=1):
         ImageDraw.Draw(self.img).line([a, b], fill=colour + (255,), width=width)
 
     def glow(self, centre, radius, colour, strength=170):
-        """See-through glow behind/around things (only on empty pixels)."""
         cx, cy = centre
         for y in range(SIZE):
             for x in range(SIZE):
@@ -96,215 +108,206 @@ class Sprite:
             self.dot([(x - 2, y), (x + 2, y), (x, y - 2), (x, y + 2)], light(colour, 0.3))
         self.dot([(x, y)], (255, 255, 255))
 
+    def outline(self):
+        """Silhouette edge pixels become the near-black outer outline."""
+        solid = [[self.px[x, y][3] >= 220 for x in range(SIZE)] for y in range(SIZE)]
+        for y in range(SIZE):
+            for x in range(SIZE):
+                if not solid[y][x]:
+                    continue
+                for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1)):
+                    nx, ny = x + dx, y + dy
+                    if not (0 <= nx < SIZE and 0 <= ny < SIZE) or not solid[ny][nx]:
+                        self.px[x, y] = self.outer + (255,)
+                        break
 
-# ----------------------------------------------------------------- body bits
 
-SKIN = (240, 188, 150)
-PALE = (248, 226, 218)
-TAN = (214, 150, 104)
+# ---------------------------------------------------------------- body bits
+
+SKIN = (246, 196, 158)
+PALE = (250, 228, 218)
+TAN = (214, 148, 100)
+
+HEAD = [28, 5, 38, 16]  # face box: about a sixth of the height
 
 
-def face(s, skin, iris, female=True, lash=(40, 24, 36), eye_glow=None):
-    """Big 3/4 eyes, a hint of nose and mouth (and blush for women)."""
-    for x in (27, 35):
-        s.dot([(x, 17), (x + 1, 17), (x + 2, 17)], lash)            # lash / brow line
-        s.dot([(x, 18), (x + 1, 18), (x, 19), (x + 1, 19)], iris)
-        s.dot([(x + 2, 18), (x + 2, 19)], light(iris, 0.35))
-        s.dot([(x, 18)], (255, 255, 255))                          # shine
-        s.dot([(x, 20), (x + 1, 20)], shade(iris, 0.5))
-        if female:
-            s.dot([(x + 3, 17)], lash)
-    s.dot([(33, 21)], shade(skin, 0.25))                           # nose
-    s.dot([(32, 23), (33, 23)], shade(skin, 0.45) if female else shade(skin, 0.55))
+def limb(s, points, colour, width):
+    s.part([("line", points, width)], colour, gloss=0.22)
+
+
+def hand(s, at, colour):
+    x, y = at
+    s.part([("ellipse", [x - 2, y - 2, x + 2, y + 2])], colour, gloss=0.15)
+
+
+def head(s, skin, iris, brow, female=True):
+    s.part([("ellipse", HEAD), ("polygon", [(31, 13), (38, 12), (36, 17), (32, 17)])], skin, gloss=0.18)
+    # Small face, looking right: one clear eye, a hint of the far one.
+    s.dot([(34, 10), (35, 10)], brow)
+    s.dot([(34, 11), (35, 11)], iris)
+    s.dot([(34, 12)], shade(iris, 0.4))
+    s.dot([(35, 11)], light(iris, 0.6))
+    s.dot([(38, 11)], iris)
+    s.dot([(37, 10)], brow)
+    s.dot([(37, 15)], shade(skin, 0.45))           # mouth
+    s.dot([(38, 13)], shade(skin, 0.3))            # nose shadow
     if female:
-        s.dot([(26, 21), (27, 21), (37, 21), (38, 21)], (240, 140, 140), 150)
-    if eye_glow:
-        for x in (27, 35):
-            s.dot([(x, 18), (x + 1, 18), (x, 19), (x + 1, 19)], eye_glow)
-
-
-def head(s, skin):
-    s.part([("ellipse", [22, 6, 42, 27])], skin, glossy=0.12)
+        s.dot([(33, 13)], (240, 150, 140), 160)    # blush
 
 
 def neck(s, skin):
-    s.part([("rectangle", [29, 25, 35, 30])], shade(skin, 0.15), border=False)
-
-
-def arm(s, start, end, colour, width, hand_colour=None):
-    s.part([("line", [start, end], width)], colour, glossy=0.15)
-    hx, hy = end
-    s.part([("ellipse", [hx - 3, hy - 1, hx + 3, hy + 5])], hand_colour or colour, glossy=0.1)
-
-
-def hair_long(s, colour, length=46, front=True):
-    """Long hair falling down the back (drawn before the body)."""
-    s.part([("polygon", [(21, 12), (43, 12), (45, length - 4), (40, length), (24, length), (19, length - 4)])],
-           colour, glossy=0)
-    for x in (24, 29, 36, 40):
-        s.line((x, 30), (x + 1, length - 2), shade(colour, 0.35))
-
-
-def hair_cap(s, colour, style="bangs"):
-    """Top of the hair with bangs over the forehead (drawn after the face)."""
-    shapes = [("ellipse", [20, 3, 44, 17]), ("rectangle", [21, 9, 43, 13])]
-    if style == "bangs":
-        shapes += [("polygon", [(20, 10), (25, 12), (24, 18), (21, 26)]),
-                   ("polygon", [(24, 12), (29, 12), (27, 16)]),
-                   ("polygon", [(29, 12), (34, 12), (32, 15)]),
-                   ("polygon", [(33, 12), (38, 12), (37, 16)]),
-                   ("polygon", [(38, 11), (44, 10), (43, 26), (40, 18)])]
-    elif style == "spiky":
-        shapes += [("polygon", [(21, 12), (17, 7), (24, 8)]), ("polygon", [(25, 6), (24, -1), (30, 4)]),
-                   ("polygon", [(31, 4), (35, -2), (37, 4)]), ("polygon", [(38, 6), (45, 1), (43, 9)]),
-                   ("polygon", [(42, 10), (48, 9), (43, 16)]),
-                   ("polygon", [(22, 12), (27, 12), (24, 16)]), ("polygon", [(30, 12), (35, 12), (33, 15)]),
-                   ("polygon", [(37, 12), (42, 12), (41, 16)])]
-    s.part(shapes, colour, glossy=0)
-    # Shine across the top.
-    s.line((25, 7), (31, 5), light(colour, 0.45))
-    s.line((31, 5), (36, 6), light(colour, 0.3))
-
-
-def ponytail(s, colour):
-    s.part([("polygon", [(20, 10), (14, 14), (11, 26), (13, 38), (18, 30), (20, 20)])], colour, glossy=0)
-    s.line((15, 18), (13, 32), shade(colour, 0.35))
-    s.part([("ellipse", [17, 9, 22, 14])], shade(colour, 0.2), glossy=0)  # tie
+    s.part([("rectangle", [31, 15, 35, 19])], shade(skin, 0.12), gloss=0)
 
 
 # ------------------------------------------------------------------- props
 
-def great_axe(s, blade=(196, 204, 216), haft=(112, 74, 44), x=50):
-    """A double-bladed great axe held upright in the front hand."""
-    s.part([("rectangle", [x - 1, 4, x + 1, 60])], haft, glossy=0.25)
-    for y in (24, 40, 52):
-        s.line((x - 1, y), (x + 1, y + 1), shade(haft, 0.5))
-    # Two crescent blades.
-    s.part([("polygon", [(x + 1, 6), (x + 9, 1), (x + 12, 9), (x + 9, 17), (x + 1, 13)])], blade, glossy=0.35)
-    s.part([("polygon", [(x - 1, 6), (x - 9, 1), (x - 12, 9), (x - 9, 17), (x - 1, 13)])], blade, glossy=0.35)
-    s.line((x + 11, 4), (x + 12, 12), light(blade, 0.6))
-    s.line((x - 11, 5), (x - 12, 12), light(blade, 0.6))
-    s.part([("rectangle", [x - 2, 5, x + 2, 14])], shade(blade, 0.35), glossy=0.2)
-    s.dot([(x, 9)], (230, 190, 80))
+def great_axe(s, blade=(206, 214, 226), haft=(120, 80, 46)):
+    """Double-bladed great axe held upright, blades high above the hand."""
+    s.part([("rectangle", [47, 2, 49, 61])], haft, gloss=0.3)
+    for y in (22, 46, 54):
+        s.stroke((47, y), (49, y + 1), s.line)
+    s.part([("polygon", [(49, 5), (55, 1), (59, 4), (60, 10), (58, 16), (55, 18), (49, 14)])], blade, gloss=0.4)
+    s.part([("polygon", [(47, 5), (41, 1), (37, 4), (36, 10), (38, 16), (41, 18), (47, 14)])], blade, gloss=0.4)
+    s.stroke((59, 5), (59, 15), light(blade, 0.7))
+    s.stroke((37, 5), (37, 15), light(blade, 0.7))
+    s.part([("rectangle", [46, 4, 50, 15])], shade(blade, 0.35), gloss=0.2)
+    s.dot([(48, 9)], (230, 190, 80))
 
 
-def hammer(s, head_colour=(140, 140, 152), haft=(110, 74, 44), x=50, top=8):
-    s.part([("rectangle", [x - 1, top, x + 1, 60])], haft)
-    s.part([("rectangle", [x - 7, top - 5, x + 7, top + 6])], head_colour, glossy=0.3)
-    s.line((x - 7, top), (x + 7, top), (230, 190, 80))
+def hammer(s, head_colour=(150, 150, 162), haft=(110, 74, 44)):
+    s.part([("rectangle", [47, 6, 49, 61])], haft, gloss=0.3)
+    s.part([("rectangle", [41, 0, 55, 9])], head_colour, gloss=0.35)
+    s.stroke((41, 4), (55, 4), (230, 190, 80))
 
 
-def bow(s, wood=(140, 92, 52), x=47):
-    """Bow held upright in the front arm."""
-    s.line((x + 1, 16), (x + 1, 56), (236, 232, 220))  # string
-    s.part([("line", [(x + 1, 15), (x + 6, 22), (x + 8, 36), (x + 6, 50), (x + 1, 57)], 3)], wood, glossy=0.3)
-    s.part([("rectangle", [x + 6, 33, x + 9, 39])], (90, 60, 36), border=True, glossy=0)  # grip
+def totem_staff(s, gold=False):
+    wood = (206, 164, 66) if gold else (140, 94, 54)
+    s.part([("rectangle", [47, 10, 49, 61])], wood, gloss=0.3)
+    s.part([("rectangle", [44, 0, 52, 12])], (230, 190, 76) if gold else shade(wood, 0.05), gloss=0.3)
+    s.dot([(46, 4), (47, 4), (49, 4), (50, 4)], (255, 220, 90))
+    s.stroke((46, 8), (50, 8), s.line)
+    s.part([("line", [(44, 2), (40, -2)], 2)], (220, 70, 50), border=False)
+    s.part([("line", [(52, 2), (56, -2)], 2)], (60, 180, 170), border=False)
 
 
-def quiver(s, colour=(130, 84, 46), fletch=(230, 80, 60)):
-    s.part([("polygon", [(18, 22), (24, 19), (30, 38), (25, 41)])], colour, glossy=0.2)
-    s.line((20, 24), (26, 38), (220, 190, 90))
-    for x, y in ((17, 14), (20, 12), (23, 13)):
-        s.line((x + 3, y + 8), (x, y), (210, 200, 180))
+def bow(s, wood=(150, 96, 52), grip=(46, 27)):
+    """Bow held out in front: upright arc, string on the near side."""
+    gx, gy = grip
+    s.stroke((gx - 1, gy - 20), (gx - 1, gy + 20), (238, 234, 222))
+    s.part([("line", [(gx - 1, gy - 21), (gx + 3, gy - 15), (gx + 5, gy - 5), (gx + 5, gy + 5),
+                      (gx + 3, gy + 15), (gx - 1, gy + 21)], 3)], wood, gloss=0.35)
+    s.part([("rectangle", [gx + 3, gy - 3, gx + 6, gy + 3])], (96, 62, 38), gloss=0)
+
+
+def quiver(s, colour=(140, 88, 48), fletch=(230, 80, 60)):
+    s.part([("polygon", [(23, 17), (28, 15), (32, 32), (28, 34)])], colour, gloss=0.25)
+    s.stroke((25, 19), (30, 31), (226, 194, 96))
+    for x, y in ((21, 10), (24, 9), (26, 11)):
+        s.stroke((x + 2, y + 7), (x, y), (214, 204, 184))
         s.dot([(x, y), (x - 1, y + 1), (x + 1, y - 1), (x - 1, y)], fletch)
 
 
-def wand(s, colour=(236, 232, 240), tip=(150, 200, 255), hand=(44, 44)):
-    hx, hy = hand
-    s.line((hx, hy), (hx + 8, hy - 10), shade(colour, 0.3), 2)
-    s.line((hx, hy - 1), (hx + 8, hy - 11), colour)
-    s.glow((hx + 9, hy - 12), 7, tip)
-    s.dot([(hx + 9, hy - 12), (hx + 8, hy - 12), (hx + 9, hy - 11)], (255, 255, 255))
-    for dx, dy in ((14, -18), (4, -16), (15, -8)):
+def wand(s, tip=(150, 200, 255), hand_at=(45, 24)):
+    hx, hy = hand_at
+    s.stroke((hx, hy), (hx + 6, hy - 9), shade((236, 232, 240), 0.3), 2)
+    s.stroke((hx, hy - 1), (hx + 6, hy - 10), (236, 232, 240))
+    s.glow((hx + 7, hy - 11), 6, tip)
+    s.dot([(hx + 7, hy - 11), (hx + 6, hy - 11), (hx + 7, hy - 10)], (255, 255, 255))
+    for dx, dy in ((12, -16), (3, -16), (13, -6)):
         s.sparkle(hx + dx, hy + dy, tip)
 
 
-def flame(s, at=(17, 40), colour=(80, 150, 255)):
+def flame(s, at=(21, 29), colour=(80, 150, 255)):
     x, y = at
-    s.glow((x, y - 3), 9, colour, 190)
-    s.part([("polygon", [(x - 4, y), (x - 3, y - 6), (x - 1, y - 4), (x, y - 11), (x + 2, y - 5),
-                         (x + 4, y - 7), (x + 4, y)])], colour, border=False, glossy=0)
-    s.part([("polygon", [(x - 2, y), (x - 1, y - 4), (x + 1, y - 7), (x + 2, y - 2), (x + 2, y)])],
-           light(colour, 0.55), border=False, glossy=0)
+    s.glow((x, y - 3), 8, colour, 190)
+    s.part([("polygon", [(x - 4, y), (x - 3, y - 5), (x - 1, y - 3), (x, y - 10), (x + 2, y - 4),
+                         (x + 4, y - 6), (x + 4, y)])], colour, border=False, flat=True)
+    s.part([("polygon", [(x - 2, y), (x - 1, y - 3), (x + 1, y - 6), (x + 2, y - 2), (x + 2, y)])],
+           light(colour, 0.55), border=False, flat=True)
     s.dot([(x, y - 1), (x + 1, y - 1)], (255, 255, 255))
 
 
-def staff(s, wood=(110, 76, 44), orb=(150, 200, 255), x=47, top=8):
-    s.part([("rectangle", [x - 1, top, x + 1, 60])], wood)
-    s.glow((x, top - 3), 8, orb)
-    s.part([("ellipse", [x - 4, top - 7, x + 4, top + 1])], orb, glossy=0.4)
-    s.dot([(x - 2, top - 5)], (255, 255, 255))
+def staff(s, wood=(110, 76, 44), orb=(150, 200, 255)):
+    s.part([("rectangle", [45, 7, 47, 61])], wood, gloss=0.3)
+    s.glow((46, 4), 7, orb)
+    s.part([("ellipse", [43, 1, 49, 7])], orb, gloss=0.45)
+    s.dot([(44, 2)], (255, 255, 255))
 
 
-def scythe(s, x=48):
-    s.part([("rectangle", [x - 1, 4, x + 1, 60])], (70, 56, 60))
-    s.part([("polygon", [(x, 3), (x + 12, 0), (x + 15, 8), (x + 9, 4), (x, 7)])], (210, 210, 222), glossy=0.4)
+def scythe(s):
+    s.part([("rectangle", [45, 2, 47, 61])], (76, 60, 64), gloss=0.3)
+    s.part([("polygon", [(46, 2), (57, 0), (62, 7), (55, 4), (46, 6)])], (214, 214, 226), gloss=0.4)
 
 
 def feather(s, base, tip, colour, width=2):
-    s.part([("line", [base, tip], width)], colour, border=False, glossy=0.25)
+    s.part([("line", [base, tip], width)], colour, border=False, gloss=0.3)
 
 
 # ----------------------------------------------------------------- heroes
 
 def witch(v):
-    s = Sprite()
-    dress = v.get("dress", (244, 242, 248))
-    hair = v.get("hair", (40, 34, 58))
+    dress = v.get("dress", (244, 244, 250))
+    s = Sprite(v.get("main", dress))
+    hair = v.get("hair", (44, 38, 64))
+    skin = v.get("skin", PALE)
     if v.get("cloak"):
-        s.part([("polygon", [(22, 28), (42, 28), (48, 60), (16, 60)])], v["cloak"], glossy=0)
-    hair_long(s, hair)
-    # back arm raised a little holding the flame
-    arm(s, (26, 31), (19, 41), dress, 4, PALE if not v.get("gloves") else v["gloves"])
-    neck(s, v.get("skin", PALE))
-    # Dress: fitted top, flared skirt, trims.
-    s.part([("polygon", [(26, 29), (38, 29), (37, 41), (27, 41)])], dress, glossy=0.25)
-    s.part([("polygon", [(27, 39), (37, 39), (45, 59), (19, 59)])], dress, glossy=0.25)
-    trim = v.get("trim", (150, 180, 230))
-    s.line((27, 40), (37, 40), trim)
-    s.line((20, 58), (44, 58), trim)
-    s.line((32, 30), (32, 39), shade(dress, 0.2))
-    for x in (26, 32, 38):
-        s.line((x, 44), (x + (x - 32) // 3, 57), shade(dress, 0.18))
+        s.part([("polygon", [(27, 18), (39, 18), (45, 61), (19, 61)])], v["cloak"], gloss=0)
+    # Long hair down her back.
+    s.part([("polygon", [(28, 7), (34, 6), (31, 20), (29, 34), (23, 37), (25, 22), (26, 10)])], hair, gloss=0.15)
+    # Back arm raised, holding the blue flame.
+    limb(s, [(29, 20), (25, 26), (22, 30)], dress, 4)
+    hand(s, (21, 31), skin)
+    neck(s, skin)
+    # Dress: fitted bodice, long flowing skirt to the ground.
+    s.part([("polygon", [(28, 29), (38, 29), (45, 61), (21, 61)])], dress, gloss=0.3)
+    s.part([("polygon", [(28, 18), (38, 18), (37, 30), (29, 30)])], dress, gloss=0.3)
+    for x0, x1 in ((30, 26), (34, 34), (37, 41)):
+        s.stroke((x0, 33), (x1, 59), shade(dress, 0.2))
+    trim = v.get("trim", (130, 170, 230))
+    s.stroke((29, 30), (37, 30), trim)
+    s.stroke((22, 60), (44, 60), trim)
+    s.stroke((33, 19), (33, 29), shade(dress, 0.18))
     if v.get("armor"):
-        s.part([("polygon", [(25, 29), (39, 29), (38, 40), (26, 40)])], v["armor"], glossy=0.3)
+        s.part([("polygon", [(27, 18), (39, 18), (38, 30), (28, 30)])], v["armor"], gloss=0.35)
     if v.get("pauldrons"):
-        for x in (20, 36):
-            s.part([("ellipse", [x, 27, x + 8, 34])], v["pauldrons"], glossy=0.3)
-            s.dot([(x + 2, 30), (x + 5, 30), (x + 3, 32), (x + 4, 32)], (50, 36, 40))
-    s.part([("ellipse", [30, 36, 34, 40])], v.get("gem", (90, 140, 230)), glossy=0.5)   # brooch
-    # Staffs go under the hand (so she grips them); the wand is drawn from it later.
+        for x in (25, 36):
+            s.part([("ellipse", [x, 16, x + 6, 22])], v["pauldrons"], gloss=0.35)
+            s.dot([(x + 2, 19), (x + 4, 19)], s.line)
+    s.part([("ellipse", [31, 27, 35, 31])], v.get("gem", (80, 130, 230)), gloss=0.5)   # brooch
+    # Front arm: wand raised (or gripping a staff).
     weapon = v.get("weapon", "wand")
     if weapon == "staff":
-        staff(s, v.get("staff_wood", (110, 76, 44)), v.get("magic", (150, 200, 255)), x=45)
+        staff(s, v.get("staff_wood", (110, 76, 44)), v.get("magic", (150, 200, 255)))
     elif weapon == "scythe":
-        scythe(s, x=45)
-    arm(s, (38, 31), (44, 41), dress, 4, PALE if not v.get("gloves") else v["gloves"])
-    head(s, v.get("skin", PALE))
-    face(s, v.get("skin", PALE), v.get("eyes", (40, 70, 190)), eye_glow=v.get("eye_glow"))
-    hair_cap(s, hair)
-    # side locks framing the face
-    s.part([("polygon", [(20, 14), (24, 14), (25, 34), (20, 32)])], hair, glossy=0)
-    s.part([("polygon", [(40, 14), (44, 14), (44, 32), (39, 34)])], hair, glossy=0)
+        scythe(s)
+    limb(s, [(37, 20), (41, 25), (45, 25 if weapon == "wand" else 28)], dress, 4)
+    hand(s, (45, 24 if weapon == "wand" else 28), skin)
+    head(s, skin, v.get("eyes", (36, 64, 190)), shade(hair, 0.2))
+    # Hair on top, bangs, and a lock in front of the shoulder.
+    s.part([("ellipse", [27, 3, 39, 9]), ("polygon", [(27, 6), (30, 6), (30, 17), (27, 19)]),
+            ("polygon", [(34, 6), (39, 6), (39, 10), (37, 8)])], hair, gloss=0.18)
+    s.stroke((30, 5), (34, 4), light(hair, 0.45))
     hat = v.get("hat")
     if hat:
-        s.part([("ellipse", [14, 8, 50, 15])], hat, glossy=0.2)
-        s.part([("polygon", [(23, 11), (41, 11), (35, -1), (26, -3), (20, -1), (28, 3)])], hat, glossy=0.2)
-        s.part([("rectangle", [23, 8, 41, 11])], v.get("band", (220, 190, 80)), glossy=0.3)
+        s.part([("ellipse", [23, 6, 45, 11])], hat, gloss=0.25)
+        s.part([("polygon", [(28, 8), (39, 8), (36, 0), (31, -3), (25, -1), (31, 2)])], hat, gloss=0.25)
+        s.part([("rectangle", [28, 5, 39, 8])], v.get("band", (220, 190, 80)), gloss=0.3)
         if v.get("hat_star"):
-            s.sparkle(32, 4, v["hat_star"], big=True)
+            s.sparkle(33, 1, v["hat_star"], big=True)
     if v.get("crown"):
-        s.part([("rectangle", [23, 4, 41, 7])], v["crown"], glossy=0.3)
-        for x in (23, 28, 33, 38):
-            s.part([("polygon", [(x, 5), (x + 1, -1), (x + 3, 5)])], v["crown"], glossy=0.3)
-        s.dot([(32, 5)], (220, 30, 50))
+        s.part([("rectangle", [28, 3, 38, 5])], v["crown"], gloss=0.3)
+        for x in (28, 31, 34, 37):
+            s.part([("polygon", [(x, 4), (x + 1, -1), (x + 2, 4)])], v["crown"], gloss=0.3)
+        s.dot([(33, 4)], (220, 30, 50))
     if v.get("helm"):
-        s.part([("ellipse", [21, 2, 43, 18]), ("rectangle", [21, 10, 43, 14])], v["helm"], glossy=0.35)
-        s.line((32, 3), (32, 13), light(v["helm"], 0.4))
-        s.part([("polygon", [(31, 3), (24, -2), (18, 1), (26, 6)])], v.get("plume", (190, 40, 40)), glossy=0.3)
+        s.part([("ellipse", [27, 2, 39, 12]), ("rectangle", [27, 7, 39, 10])], v["helm"], gloss=0.4)
+        s.stroke((33, 3), (33, 9), light(v["helm"], 0.4))
+        s.part([("polygon", [(32, 3), (26, -1), (21, 1), (28, 5)])], v.get("plume", (190, 40, 40)), gloss=0.3)
     if v.get("hood"):
-        s.part([("polygon", [(20, 16), (22, 4), (32, 0), (42, 4), (44, 16), (40, 10), (24, 10)])], v["hood"], glossy=0.2)
-    # Hands: wand (front) and flame (back), or the variant's own weapon.
+        s.part([("polygon", [(26, 12), (27, 3), (33, 0), (39, 3), (40, 12), (38, 7), (28, 7)])], v["hood"], gloss=0.25)
+    if v.get("eye_glow"):
+        s.glow((35, 11), 3, v["eye_glow"], 230)
+        s.dot([(34, 11), (35, 11)], v["eye_glow"])
     if weapon == "wand":
         wand(s, tip=v.get("magic", (150, 200, 255)))
     flame(s, colour=v.get("flame", (80, 150, 255)))
@@ -312,299 +315,294 @@ def witch(v):
 
 
 def ranger(v):
-    s = Sprite()
-    tunic = v.get("tunic", (120, 196, 104))
-    hair = v.get("hair", (168, 74, 40))
+    tunic = v.get("tunic", (116, 200, 96))
+    s = Sprite(v.get("main", tunic))
+    hair = v.get("hair", (176, 76, 38))
     skin = v.get("skin", SKIN)
     if v.get("cloak"):
-        s.part([("polygon", [(22, 27), (40, 27), (44, 50), (16, 52)])], v["cloak"], glossy=0)
-    ponytail(s, hair)
-    quiver(s, v.get("quiver", (130, 84, 46)), v.get("fletch", (230, 80, 60)))
-    arm(s, (26, 31), (21, 42), skin, 4)
-    s.part([("rectangle", [21, 36, 24, 40])], v.get("bracer", (120, 80, 48)), glossy=0.2)  # bracer
-    # Legs in light tights, green shoes.
-    legs = v.get("legs", (226, 206, 170))
-    s.part([("rectangle", [27, 43, 31, 56])], legs)
-    s.part([("rectangle", [33, 43, 37, 56])], legs)
-    shoes = v.get("shoes", (70, 150, 70))
-    s.part([("polygon", [(26, 54), (31, 54), (32, 60), (25, 60)])], shoes, glossy=0.3)
-    s.part([("polygon", [(33, 54), (38, 54), (40, 60), (33, 60)])], shoes, glossy=0.3)
+        s.part([("polygon", [(27, 17), (37, 17), (38, 42), (19, 44)])], v["cloak"], gloss=0)
+    # Ponytail swinging behind.
+    s.part([("polygon", [(28, 6), (23, 9), (20, 18), (21, 26), (25, 19), (28, 12)])], hair, gloss=0.2)
+    quiver(s, v.get("quiver", (140, 88, 48)), v.get("fletch", (230, 80, 60)))
+    # Back arm (hand by her hip).
+    limb(s, [(29, 20), (27, 27), (28, 33)], skin, 3)
+    s.part([("rectangle", [26, 28, 29, 31])], v.get("bracer", (126, 82, 48)), gloss=0.2)
+    hand(s, (28, 34), skin)
+    # Legs in a ready stance: leggings, green shoes.
+    legs = v.get("legs", (222, 196, 150))
+    s.part([("polygon", [(29, 38), (33, 38), (30, 56), (26, 56)])], legs, gloss=0.2)
+    s.part([("polygon", [(34, 38), (38, 38), (40, 56), (36, 56)])], legs, gloss=0.2)
+    shoes = v.get("shoes", (64, 150, 66))
+    s.part([("polygon", [(25, 53), (30, 53), (31, 61), (23, 61)])], shoes, gloss=0.3)
+    s.part([("polygon", [(36, 53), (41, 53), (43, 61), (35, 61)])], shoes, gloss=0.3)
     neck(s, skin)
-    # Light tunic: short sleeves, a short skirt, belt.
-    s.part([("polygon", [(25, 29), (39, 29), (38, 42), (40, 47), (24, 47), (26, 42)])], tunic, glossy=0.25)
-    s.part([("polygon", [(24, 29), (28, 29), (27, 34), (23, 34)]), ("polygon", [(36, 29), (40, 29), (41, 34), (37, 34)])],
-           tunic, glossy=0.2)
-    s.line((26, 45), (38, 45), shade(tunic, 0.3))
-    for x in (28, 32, 36):
-        s.line((x, 43), (x, 46), shade(tunic, 0.22))
-    s.part([("rectangle", [25, 40, 39, 42])], v.get("belt", (110, 70, 40)), glossy=0.2)
-    s.dot([(32, 41)], (230, 200, 100))
-    s.line((26, 31), (37, 39), v.get("strap", (110, 70, 40)), 2)  # quiver strap
-    if v.get("bombs"):
-        for x in (24, 38):
-            s.part([("ellipse", [x, 41, x + 4, 45])], (54, 54, 60), glossy=0.3)
-            s.dot([(x + 2, 40)], (255, 170, 60))
+    # Light tunic, short skirt, belt.
+    s.part([("polygon", [(28, 18), (38, 18), (38, 30), (40, 41), (27, 41), (28, 30)])], tunic, gloss=0.3)
+    s.part([("polygon", [(27, 18), (30, 18), (29, 23), (26, 23)]), ("polygon", [(36, 18), (39, 18), (40, 23), (37, 23)])],
+           tunic, gloss=0.25)
+    for x in (30, 33, 36, 39):
+        s.stroke((x, 34), (x + (x - 34) // 4, 40), shade(tunic, 0.25))
+    s.part([("rectangle", [28, 30, 38, 32])], v.get("belt", (116, 72, 40)), gloss=0.2)
+    s.dot([(33, 31)], (230, 200, 100))
+    s.stroke((29, 19), (37, 30), v.get("strap", (116, 72, 40)))   # quiver strap
     if v.get("trim"):
-        s.line((25, 47), (39, 47), v["trim"])
-        s.line((32, 30), (32, 39), v["trim"])
-    bow(s, v.get("bow", (140, 92, 52)), x=40)
-    arm(s, (38, 31), (47, 37), skin, 4)
-    s.part([("rectangle", [42, 33, 45, 36])], v.get("bracer", (120, 80, 48)), glossy=0.2)
-    head(s, skin)
-    face(s, skin, v.get("eyes", (60, 130, 70)), eye_glow=v.get("eye_glow"))
-    hair_cap(s, hair)
-    s.part([("polygon", [(40, 13), (43, 13), (43, 26), (40, 24)])], hair, glossy=0)
+        s.stroke((27, 40), (40, 40), v["trim"])
+        s.stroke((33, 19), (33, 29), v["trim"])
+    if v.get("bombs"):
+        for x in (26, 37):
+            s.part([("ellipse", [x, 31, x + 4, 35])], (56, 56, 62), gloss=0.35)
+            s.dot([(x + 2, 30)], (255, 170, 60))
+    # Front arm held out with the bow.
+    bow(s, v.get("bow", (150, 96, 52)))
+    limb(s, [(37, 20), (42, 25), (46, 27)], skin, 3)
+    s.part([("rectangle", [41, 23, 44, 27])], v.get("bracer", (126, 82, 48)), gloss=0.2)
+    hand(s, (46, 27), skin)
+    head(s, skin, v.get("eyes", (56, 130, 64)), shade(hair, 0.25))
+    s.part([("ellipse", [27, 3, 39, 9]), ("polygon", [(27, 6), (30, 6), (30, 15), (27, 15)]),
+            ("polygon", [(34, 6), (39, 6), (39, 10), (37, 8)])], hair, gloss=0.2)
+    s.stroke((30, 5), (34, 4), light(hair, 0.45))
     if v.get("hood"):
-        s.part([("polygon", [(19, 22), (20, 6), (32, 0), (44, 6), (45, 22), (41, 12), (23, 12)])], v["hood"], glossy=0.2)
+        s.part([("polygon", [(25, 15), (26, 3), (33, 0), (40, 3), (41, 12), (38, 7), (28, 7), (28, 16)])],
+               v["hood"], gloss=0.25)
     if v.get("mask"):
-        s.part([("rectangle", [24, 20, 41, 27])], v["mask"], glossy=0.15)
+        s.part([("rectangle", [31, 12, 40, 16])], v["mask"], gloss=0.15)
     if v.get("lens"):
-        s.glow((36, 18), 6, v["lens"])
-        s.part([("ellipse", [33, 15, 39, 21])], v["lens"], glossy=0.5)
-        s.dot([(35, 17)], (255, 255, 255))
+        s.glow((36, 10), 4, v["lens"])
+        s.part([("ellipse", [34, 8, 38, 12])], v["lens"], gloss=0.5)
     if v.get("goggles"):
-        s.part([("rectangle", [21, 9, 43, 12])], (100, 66, 34), glossy=0.2)
-        for x in (25, 34):
-            s.part([("ellipse", [x, 6, x + 6, 13])], v["goggles"], glossy=0.5)
+        s.part([("rectangle", [27, 5, 39, 7])], (104, 68, 36), gloss=0.2)
+        for x in (30, 35):
+            s.part([("ellipse", [x, 3, x + 4, 7])], v["goggles"], gloss=0.5)
     if v.get("cap"):
-        s.part([("ellipse", [19, 2, 45, 13]), ("polygon", [(40, 8), (50, 10), (42, 12)])], v["cap"], glossy=0.25)
-        feather(s, (24, 6), (13, -2), v.get("cap_feather", (230, 80, 60)), 3)
+        s.part([("ellipse", [26, 1, 40, 8]), ("polygon", [(37, 5), (45, 7), (38, 8)])], v["cap"], gloss=0.3)
+        feather(s, (29, 3), (21, -2), v.get("cap_feather", (230, 80, 60)), 2)
     if v.get("scarf"):
-        s.part([("rectangle", [26, 26, 39, 30])], v["scarf"], glossy=0.3)
-        s.part([("polygon", [(27, 27), (8, 22), (3, 28), (9, 27), (5, 34), (26, 31)])], v["scarf"], glossy=0.3)
+        s.part([("rectangle", [30, 16, 37, 19])], v["scarf"], gloss=0.3)
+        s.part([("polygon", [(30, 17), (17, 14), (12, 19), (18, 19), (14, 24), (30, 20)])], v["scarf"], gloss=0.3)
     if v.get("circlet"):
-        s.line((22, 11), (42, 11), v["circlet"])
-        s.dot([(32, 11), (31, 10), (33, 10)], v["circlet"])
+        s.stroke((28, 6), (38, 6), v["circlet"])
+        s.dot([(34, 5)], v["circlet"])
     return s
 
 
 def barbarian(v):
-    s = Sprite()
     skin = v.get("skin", TAN)
-    hair = v.get("hair", (84, 50, 34))
+    s = Sprite(v.get("main", skin))
+    hair = v.get("hair", (90, 52, 32))
     if v.get("cape"):
-        s.part([("polygon", [(20, 27), (44, 27), (48, 58), (14, 58)])], v["cape"], glossy=0)
-    # Back arm (thick, bare).
-    arm(s, (23, 31), (18, 43), skin, 6)
+        s.part([("polygon", [(23, 18), (41, 18), (44, 56), (17, 58)])], v["cape"], gloss=0)
+    # Back arm, heavy and bare.
+    limb(s, [(25, 21), (21, 28), (22, 36)], skin, 5)
     if v.get("bracer"):
-        s.part([("rectangle", [16, 37, 21, 41])], v["bracer"], glossy=0.25)
-    # Pants and wrapped leather shoes.
-    pants = v.get("pants", (92, 70, 56))
-    s.part([("polygon", [(24, 43), (31, 43), (31, 55), (23, 55)])], pants, glossy=0.15)
-    s.part([("polygon", [(33, 43), (40, 43), (41, 55), (33, 55)])], pants, glossy=0.15)
-    shoes = v.get("shoes", (150, 104, 66))
-    for x0 in (22, 33):
-        s.part([("polygon", [(x0, 53), (x0 + 9, 53), (x0 + 10, 60), (x0 - 1, 60)])], shoes, glossy=0.25)
-        for y in (54, 56, 58):
-            s.line((x0, y), (x0 + 9, y + 1), shade(shoes, 0.35))
+        s.part([("rectangle", [19, 29, 24, 33])], v["bracer"], gloss=0.3)
+    hand(s, (22, 37), skin)
+    # Wide stance: pants, wrapped leather shoes.
+    pants = v.get("pants", (96, 72, 58))
+    s.part([("polygon", [(25, 35), (32, 35), (29, 47), (28, 55), (23, 55), (23, 46)])], pants, gloss=0.2)
+    s.part([("polygon", [(33, 35), (41, 35), (42, 46), (43, 55), (37, 55), (35, 46)])], pants, gloss=0.2)
+    shoes = v.get("shoes", (156, 108, 68))
+    for x0 in (22, 36):
+        s.part([("polygon", [(x0, 53), (x0 + 7, 53), (x0 + 9, 61), (x0 - 1, 61)])], shoes, gloss=0.3)
+        for y in (55, 57, 59):
+            s.stroke((x0, y), (x0 + 7, y + 1), s.line)
     neck(s, skin)
-    # Bare, broad chest with muscle shading.
-    s.part([("polygon", [(21, 28), (43, 28), (40, 44), (24, 44)])], skin, glossy=0.2)
-    s.line((32, 31), (32, 42), shade(skin, 0.28))
-    s.line((25, 34), (30, 35), shade(skin, 0.3))
-    s.line((34, 35), (39, 34), shade(skin, 0.3))
-    for y in (38, 41):
-        s.dot([(29, y), (30, y), (34, y), (35, y)], shade(skin, 0.22))
+    # Broad bare chest.
+    s.part([("polygon", [(23, 18), (43, 18), (45, 24), (41, 34), (26, 34), (22, 24)])], skin, gloss=0.25)
+    s.stroke((33, 22), (33, 32), shade(skin, 0.3))
+    s.stroke((27, 25), (32, 26), s.line)
+    s.stroke((34, 26), (40, 25), s.line)
+    for y in (29, 32):
+        s.dot([(31, y), (32, y), (34, y), (35, y)], shade(skin, 0.28))
     if v.get("paint"):
-        for x in (26, 37):
-            s.line((x, 30), (x + 1, 36), v["paint"], 2)
+        for x in (27, 38):
+            s.stroke((x, 20), (x + 1, 25), v["paint"], 2)
     if v.get("necklace"):
-        for x in range(26, 39, 3):
-            s.part([("ellipse", [x, 29 + (2 if 28 < x < 37 else 0), x + 2, 32 + (2 if 28 < x < 37 else 0)])],
-                   v["necklace"], border=False, glossy=0.3)
-    # Belt.
-    s.part([("rectangle", [23, 42, 41, 45])], v.get("belt", (96, 58, 34)), glossy=0.2)
-    s.part([("rectangle", [30, 41, 34, 46])], v.get("buckle", (220, 186, 80)), glossy=0.4)
+        for x in range(28, 39, 2):
+            s.part([("ellipse", [x, 19 + (1 if 29 < x < 37 else 0), x + 1, 21 + (1 if 29 < x < 37 else 0)])],
+                   v["necklace"], border=False, gloss=0.3)
+    # Belt and a cloth flap.
+    s.part([("rectangle", [25, 33, 42, 36])], v.get("belt", (100, 60, 34)), gloss=0.2)
+    s.part([("rectangle", [31, 32, 35, 37])], v.get("buckle", (224, 188, 80)), gloss=0.4)
+    s.part([("polygon", [(30, 36), (36, 36), (35, 44), (31, 44)])], v.get("flap", shade(pants, 0.1)), gloss=0.15)
     # Strap across the chest to the pauldron on the back shoulder.
-    strap = v.get("strap", (110, 66, 38))
-    s.part([("line", [(23, 30), (39, 43)], 3)], strap, glossy=0.15)
-    s.dot([(28, 34), (33, 38)], (210, 180, 90))
-    pauldron = v.get("pauldron", (150, 150, 162))
-    s.part([("ellipse", [16, 25, 29, 34])], pauldron, glossy=0.4)
-    s.line((18, 29), (27, 28), shade(pauldron, 0.35))
+    strap = v.get("strap", (112, 68, 38))
+    s.part([("line", [(25, 20), (41, 33)], 3)], strap, gloss=0.2)
+    s.dot([(30, 24), (35, 28)], (214, 182, 92))
+    pauldron = v.get("pauldron", (156, 156, 170))
+    s.part([("ellipse", [19, 16, 31, 25])], pauldron, gloss=0.45)
+    s.stroke((21, 20), (29, 19), s.line)
     if v.get("spikes"):
-        for x in (18, 22, 26):
-            s.part([("polygon", [(x, 27), (x + 1, 21), (x + 3, 27)])], v["spikes"], glossy=0.3)
+        for x in (20, 24, 28):
+            s.part([("polygon", [(x, 18), (x + 1, 12), (x + 3, 18)])], v["spikes"], gloss=0.3)
     if v.get("mantle"):
-        s.part([("ellipse", [17, 24, 31, 33]), ("ellipse", [33, 24, 46, 32])], v["mantle"], glossy=0.1)
-    # Weapon first, then the front arm, so the hand grips the haft.
+        s.part([("ellipse", [20, 15, 33, 24]), ("ellipse", [33, 15, 45, 23])], v["mantle"], gloss=0.15)
+    # Weapon first, then the front arm so the hand grips the haft.
     weapon = v.get("weapon", "axe")
     if weapon == "axe":
         great_axe(s)
     elif weapon == "red_axe":
-        great_axe(s, blade=(214, 70, 56))
+        great_axe(s, blade=(218, 74, 58))
     elif weapon == "totem":
         totem_staff(s)
     elif weapon == "gold_totem":
         totem_staff(s, gold=True)
     elif weapon == "hammer":
-        hammer(s, head_colour=(176, 176, 186))
+        hammer(s, head_colour=(186, 186, 196))
     elif weapon == "war_hammer":
-        hammer(s, head_colour=(128, 128, 140), top=10)
-    arm(s, (41, 31), (50, 39), skin, 6)
+        hammer(s, head_colour=(130, 130, 142))
+    limb(s, [(42, 21), (46, 27), (48, 31)], skin, 5)
     if v.get("bracer"):
-        s.part([("rectangle", [45, 33, 50, 37])], v["bracer"], glossy=0.25)
-    head(s, skin)
-    face(s, skin, v.get("eyes", (70, 50, 40)), female=False, eye_glow=v.get("eye_glow"))
-    # Brows and stubble/beard.
-    s.line((27, 16), (29, 15), shade(hair, 0.2))
-    s.line((35, 15), (37, 16), shade(hair, 0.2))
+        s.part([("rectangle", [44, 25, 49, 29])], v["bracer"], gloss=0.3)
+    hand(s, (48, 32), skin)
+    head(s, skin, v.get("eyes", (70, 52, 40)), shade(hair, 0.3), female=False)
     beard = v.get("beard", hair)
-    s.part([("polygon", [(24, 21), (26, 25), (31, 28), (34, 28), (39, 25), (41, 21), (38, 24), (26, 24)])],
-           beard, glossy=0.1)
-    s.dot([(32, 24), (33, 24)], shade(skin, 0.5))
-    hair_cap(s, hair, "spiky")
+    s.part([("polygon", [(31, 13), (33, 16), (36, 18), (39, 15), (39, 13), (36, 15)])], beard, gloss=0.1)
+    # Messy spiked hair.
+    s.part([("ellipse", [27, 3, 39, 9]), ("polygon", [(27, 6), (22, 3), (28, 3)]),
+            ("polygon", [(30, 4), (30, -1), (33, 3)]), ("polygon", [(34, 3), (38, 0), (37, 5)]),
+            ("polygon", [(37, 5), (42, 5), (39, 8)]), ("polygon", [(27, 7), (30, 7), (30, 13), (27, 12)])],
+           hair, gloss=0.22)
     if v.get("scar"):
-        s.line((37, 14), (39, 21), (190, 70, 60))
+        s.stroke((36, 8), (37, 13), (196, 70, 60))
     if v.get("face_paint"):
-        s.line((26, 19), (26, 22), v["face_paint"])
-        s.line((38, 19), (38, 22), v["face_paint"])
+        s.stroke((33, 12), (33, 14), v["face_paint"])
+        s.stroke((37, 12), (37, 14), v["face_paint"])
     return s
 
 
-# --------------------------------------------------------------- variants
+# ------------------------------------------------------------ ascendancies
 
-def headband(s, colour, y=10):
-    s.part([("rectangle", [21, y, 43, y + 2])], colour, glossy=0.2)
+def headband(s, colour, y=6):
+    s.part([("rectangle", [27, y, 39, y + 1])], colour, gloss=0.2)
 
 
 def horns(s, colour, big=False):
     if big:
-        s.part([("polygon", [(23, 9), (12, 6), (8, -2), (16, 4), (25, 5)])], colour, glossy=0.35)
-        s.part([("polygon", [(41, 9), (52, 6), (56, -2), (48, 4), (39, 5)])], colour, glossy=0.35)
+        s.part([("polygon", [(28, 6), (20, 3), (17, -3), (23, 2), (29, 3)])], colour, gloss=0.35)
+        s.part([("polygon", [(38, 6), (46, 3), (49, -3), (43, 2), (37, 3)])], colour, gloss=0.35)
     else:
-        s.part([("polygon", [(23, 9), (15, 6), (14, 0), (19, 5), (25, 5)])], colour, glossy=0.35)
-        s.part([("polygon", [(41, 9), (49, 6), (50, 0), (45, 5), (39, 5)])], colour, glossy=0.35)
+        s.part([("polygon", [(28, 6), (23, 3), (22, -1), (26, 2), (29, 3)])], colour, gloss=0.35)
+        s.part([("polygon", [(38, 6), (43, 3), (44, -1), (40, 2), (37, 3)])], colour, gloss=0.35)
 
 
 def helmet(s, colour, rim):
-    s.part([("ellipse", [20, 1, 44, 18]), ("rectangle", [20, 9, 44, 14])], colour, glossy=0.35)
-    s.part([("rectangle", [20, 12, 44, 15])], rim, glossy=0.3)
-    s.line((32, 2), (32, 12), light(colour, 0.45))
-
-
-def totem_staff(s, gold=False):
-    wood = (200, 160, 64) if gold else (136, 92, 52)
-    s.part([("rectangle", [49, 12, 51, 60])], wood, glossy=0.25)
-    s.part([("rectangle", [45, 2, 55, 16])], shade(wood, 0.1) if not gold else (226, 186, 74), glossy=0.3)
-    s.dot([(47, 7), (48, 7), (52, 7), (53, 7)], (255, 220, 90))
-    s.line((47, 12), (53, 12), (60, 30, 20))
-    feather(s, (46, 3), (41, -2), (220, 70, 50))
-    feather(s, (54, 3), (59, -2), (60, 180, 170))
+    s.part([("ellipse", [26, 1, 40, 12]), ("rectangle", [26, 6, 40, 9])], colour, gloss=0.4)
+    s.part([("rectangle", [26, 8, 40, 10])], rim, gloss=0.3)
+    s.stroke((33, 2), (33, 8), light(colour, 0.45))
 
 
 VARIANTS = {
     # ------------------------------------------------------------- Barbarian
     "barbarian": (barbarian, {}),
-    "totem_maker": (barbarian, {"hair": (44, 32, 28), "paint": (60, 190, 180), "face_paint": (60, 190, 180),
-                                "necklace": (240, 234, 214), "pauldron": (130, 96, 60), "weapon": "totem",
+    "totem_maker": (barbarian, {"hair": (48, 34, 28), "paint": (60, 190, 180), "face_paint": (60, 190, 180),
+                                "necklace": (242, 236, 216), "pauldron": (136, 100, 62), "weapon": "totem",
                                 "extra": "totem_maker"}),
-    "totem_emperor": (barbarian, {"hair": (44, 32, 28), "paint": (60, 190, 180), "face_paint": (60, 190, 180),
-                                  "cape": (180, 46, 46), "pauldron": (226, 186, 74), "belt": (200, 160, 60),
-                                  "bracer": (226, 186, 74), "pants": (150, 48, 48), "weapon": "gold_totem",
+    "totem_emperor": (barbarian, {"hair": (48, 34, 28), "paint": (60, 190, 180), "face_paint": (60, 190, 180),
+                                  "cape": (184, 48, 48), "pauldron": (228, 188, 76), "belt": (204, 164, 62),
+                                  "bracer": (228, 188, 76), "pants": (156, 50, 50), "weapon": "gold_totem",
                                   "extra": "totem_emperor"}),
-    "divinity_sculptor": (barbarian, {"hair": (226, 222, 214), "beard": (236, 232, 224), "pants": (232, 228, 218),
-                                      "pauldron": (236, 232, 222), "strap": (220, 190, 90), "belt": (220, 190, 90),
-                                      "shoes": (200, 170, 90), "weapon": "hammer", "extra": "divinity_sculptor"}),
-    "feralist": (barbarian, {"hair": (96, 64, 44), "mantle": (136, 130, 124), "extra": "feralist"}),
-    "berserker": (barbarian, {"hair": (150, 40, 26), "beard": (150, 40, 26), "eye_glow": (255, 60, 50),
-                              "paint": (210, 36, 36), "face_paint": (210, 36, 36), "scar": True,
-                              "pauldron": (96, 96, 108), "spikes": (230, 224, 210), "weapon": "red_axe", "extra": "berserker"}),
-    "war_chieftain": (barbarian, {"hair": (70, 44, 28), "cape": (100, 74, 52), "necklace": (240, 234, 214),
-                                  "pauldron": (130, 130, 142), "bracer": (220, 180, 64), "belt": (200, 160, 60),
+    "divinity_sculptor": (barbarian, {"hair": (228, 224, 216), "beard": (238, 234, 226), "pants": (234, 230, 220),
+                                      "pauldron": (238, 234, 224), "strap": (222, 192, 92), "belt": (222, 192, 92),
+                                      "shoes": (204, 174, 92), "weapon": "hammer", "extra": "divinity_sculptor"}),
+    "feralist": (barbarian, {"hair": (100, 66, 44), "mantle": (140, 134, 128), "extra": "feralist"}),
+    "berserker": (barbarian, {"hair": (154, 42, 28), "beard": (154, 42, 28), "eyes": (255, 50, 40),
+                              "paint": (212, 38, 38), "face_paint": (212, 38, 38), "scar": True,
+                              "pauldron": (100, 100, 112), "spikes": (232, 226, 212), "weapon": "red_axe",
+                              "extra": "berserker"}),
+    "war_chieftain": (barbarian, {"hair": (72, 46, 30), "cape": (104, 78, 54), "necklace": (242, 236, 216),
+                                  "pauldron": (134, 134, 146), "bracer": (222, 182, 66), "belt": (204, 164, 62),
                                   "weapon": "war_hammer", "extra": "war_chieftain"}),
     # ---------------------------------------------------------------- Ranger
     "ranger": (ranger, {}),
-    "bowmaster": (ranger, {"tunic": (70, 120, 180), "cap": (50, 90, 150), "bow": (210, 170, 70),
-                           "trim": (236, 206, 100), "shoes": (60, 90, 140)}),
-    "sniper": (ranger, {"tunic": (66, 70, 80), "hood": (40, 42, 50), "mask": (36, 36, 42), "lens": (255, 60, 60),
-                        "legs": (60, 60, 68), "shoes": (40, 40, 46), "bow": (80, 80, 92), "fletch": (40, 40, 46),
-                        "cloak": (44, 46, 54)}),
-    "artillerist": (ranger, {"tunic": (168, 128, 76), "goggles": (140, 216, 255), "bombs": True,
-                             "trim": (226, 186, 80), "shoes": (110, 80, 50), "bow": (160, 116, 64)}),
-    "wind_dancer": (ranger, {"hair": (236, 240, 240), "tunic": (150, 226, 214), "scarf": (110, 226, 214),
-                             "shoes": (90, 180, 170), "legs": (236, 240, 236), "circlet": (230, 240, 255)}),
-    "torrent_raider": (ranger, {"hair": (60, 110, 200), "tunic": (70, 160, 220), "trim": (190, 236, 255),
-                                "shoes": (40, 100, 170), "bow": (70, 170, 230), "fletch": (160, 226, 255),
-                                "quiver": (40, 100, 170), "cloak": (40, 110, 190)}),
-    "typhoon_lord": (ranger, {"hair": (200, 206, 226), "tunic": (96, 104, 146), "trim": (250, 230, 90),
-                              "scarf": (176, 186, 216), "shoes": (70, 76, 106), "bow": (240, 220, 90),
-                              "fletch": (250, 230, 90), "circlet": (250, 230, 90)}),
+    "bowmaster": (ranger, {"tunic": (72, 124, 186), "cap": (52, 94, 156), "bow": (212, 172, 72),
+                           "trim": (238, 208, 102), "shoes": (62, 94, 146)}),
+    "sniper": (ranger, {"tunic": (68, 72, 84), "hood": (44, 46, 56), "mask": (38, 38, 46), "lens": (255, 60, 60),
+                        "legs": (62, 62, 70), "shoes": (42, 42, 50), "bow": (84, 84, 96), "fletch": (44, 44, 50),
+                        "cloak": (48, 50, 60)}),
+    "artillerist": (ranger, {"tunic": (172, 130, 78), "goggles": (142, 218, 255), "bombs": True,
+                             "trim": (228, 188, 82), "shoes": (112, 82, 52), "bow": (164, 118, 66)}),
+    "wind_dancer": (ranger, {"hair": (238, 242, 242), "tunic": (152, 228, 216), "scarf": (112, 228, 216),
+                             "shoes": (92, 182, 172), "legs": (238, 242, 238), "circlet": (232, 242, 255)}),
+    "torrent_raider": (ranger, {"hair": (62, 112, 204), "tunic": (72, 162, 222), "trim": (192, 238, 255),
+                                "shoes": (42, 102, 172), "bow": (72, 172, 232), "fletch": (162, 228, 255),
+                                "quiver": (42, 102, 172), "cloak": (42, 112, 192)}),
+    "typhoon_lord": (ranger, {"hair": (204, 210, 230), "tunic": (98, 106, 148), "trim": (252, 232, 92),
+                              "scarf": (178, 188, 218), "shoes": (72, 78, 108), "bow": (242, 222, 92),
+                              "fletch": (252, 232, 92), "circlet": (252, 232, 92)}),
     # ----------------------------------------------------------------- Witch
     "witch": (witch, {}),
-    "ethereal_summoner": (witch, {"dress": (170, 226, 220), "trim": (90, 220, 210), "hair": (226, 236, 236),
+    "ethereal_summoner": (witch, {"dress": (172, 228, 222), "trim": (92, 222, 212), "hair": (228, 238, 238),
                                   "magic": (120, 255, 240), "flame": (100, 240, 220), "eye_glow": (120, 255, 240),
-                                  "gem": (90, 230, 210), "hood": (60, 120, 130)}),
-    "queen_of_death": (witch, {"dress": (48, 36, 48), "trim": (200, 36, 50), "hair": (30, 26, 34),
-                               "crown": (240, 234, 214), "weapon": "scythe", "flame": (220, 40, 60),
-                               "eyes": (220, 40, 50), "gem": (200, 36, 50)}),
-    "undying_commander": (witch, {"dress": (84, 90, 104), "armor": (130, 136, 150), "helm": (130, 136, 150),
-                                  "pauldrons": (236, 230, 214), "trim": (120, 210, 150), "weapon": "staff",
-                                  "magic": (120, 255, 160), "flame": (110, 230, 140), "eye_glow": (120, 255, 160),
-                                  "gem": (100, 220, 140)}),
-    "grand_magi": (witch, {"dress": (70, 110, 210), "trim": (240, 206, 80), "hat": (50, 80, 176),
-                           "band": (240, 206, 80), "hat_star": (255, 232, 130), "weapon": "staff",
-                           "magic": (140, 190, 255), "gem": (240, 206, 80)}),
-    "ultimate_wizard": (witch, {"dress": (250, 248, 240), "trim": (236, 186, 60), "hat": (246, 242, 232),
-                                "band": (236, 186, 60), "hat_star": (255, 220, 100), "weapon": "staff",
-                                "staff_wood": (226, 186, 74), "magic": (255, 236, 140), "flame": (255, 210, 90),
-                                "hair": (246, 246, 250), "gem": (236, 186, 60)}),
-    "invoker": (witch, {"dress": (226, 150, 64), "trim": (250, 220, 130), "hair": (110, 60, 36), "hood": (190, 116, 46),
-                        "magic": (255, 160, 70), "flame": (255, 140, 50), "gem": (250, 220, 130)}),
+                                  "gem": (92, 232, 212), "hood": (62, 122, 132)}),
+    "queen_of_death": (witch, {"dress": (52, 40, 52), "trim": (204, 38, 52), "hair": (32, 28, 36),
+                               "crown": (242, 236, 216), "weapon": "scythe", "flame": (222, 42, 62),
+                               "eyes": (222, 42, 52), "gem": (204, 38, 52)}),
+    "undying_commander": (witch, {"dress": (86, 92, 106), "armor": (132, 138, 152), "helm": (132, 138, 152),
+                                  "pauldrons": (238, 232, 216), "trim": (122, 212, 152), "weapon": "staff",
+                                  "magic": (120, 255, 160), "flame": (112, 232, 142), "eye_glow": (120, 255, 160),
+                                  "gem": (102, 222, 142)}),
+    "grand_magi": (witch, {"dress": (72, 112, 212), "trim": (242, 208, 82), "hat": (52, 82, 178),
+                           "band": (242, 208, 82), "hat_star": (255, 234, 132), "weapon": "staff",
+                           "magic": (142, 192, 255), "gem": (242, 208, 82)}),
+    "ultimate_wizard": (witch, {"dress": (250, 248, 242), "trim": (238, 188, 62), "hat": (248, 244, 234),
+                                "band": (238, 188, 62), "hat_star": (255, 222, 102), "weapon": "staff",
+                                "staff_wood": (228, 188, 76), "magic": (255, 238, 142), "flame": (255, 212, 92),
+                                "hair": (248, 248, 252), "gem": (238, 188, 62), "main": (226, 190, 100)}),
+    "invoker": (witch, {"dress": (228, 152, 66), "trim": (252, 222, 132), "hair": (112, 62, 38), "hood": (192, 118, 48),
+                        "magic": (255, 162, 72), "flame": (255, 142, 52), "gem": (252, 222, 132)}),
 }
 
 
 def finish(variant_id, s, options):
     extra = options.get("extra", "")
     if extra == "totem_maker":
-        headband(s, (190, 64, 44), 9)
-        feather(s, (24, 9), (19, -1), (244, 230, 210), 3)
-        feather(s, (28, 8), (27, -2), (60, 190, 180), 3)
+        headband(s, (194, 66, 46))
+        feather(s, (29, 6), (25, -2), (246, 232, 212))
+        feather(s, (31, 5), (31, -3), (60, 190, 180))
     elif extra == "totem_emperor":
-        s.part([("rectangle", [21, 5, 43, 10])], (230, 192, 74), glossy=0.4)
-        for bx, tx, c in [(22, 13, (214, 64, 54)), (27, 22, (60, 190, 180)), (32, 32, (252, 232, 130)),
-                          (37, 42, (60, 190, 180)), (42, 51, (214, 64, 54))]:
-            feather(s, (bx, 5), (tx, -3), c, 3)
-        s.dot([(32, 7), (31, 7), (33, 7)], (80, 210, 130))
+        s.part([("rectangle", [27, 3, 39, 6])], (232, 194, 76), gloss=0.4)
+        for bx, tx, c in [(28, 21, (216, 66, 56)), (30, 26, (60, 190, 180)), (33, 33, (252, 234, 132)),
+                          (36, 40, (60, 190, 180)), (38, 45, (216, 66, 56))]:
+            feather(s, (bx, 3), (tx, -3), c)
+        s.dot([(33, 4)], (82, 212, 132))
     elif extra == "divinity_sculptor":
-        for x in range(22, 43, 3):
-            s.part([("ellipse", [x, 6, x + 3, 9])], (120, 180, 80), border=False, glossy=0.3)
-        s.part([("polygon", [(4, 46), (13, 44), (15, 60), (5, 60)])], (210, 206, 200), glossy=0.3)
+        for x in range(27, 39, 2):
+            s.part([("ellipse", [x, 3, x + 2, 5])], (122, 182, 82), border=False, gloss=0.3)
+        s.part([("polygon", [(6, 46), (14, 44), (16, 61), (7, 61)])], (212, 208, 202), gloss=0.35)
     elif extra == "feralist":
-        # Wolf pelt over the head: ears, snout, eyes.
-        s.part([("ellipse", [19, 0, 45, 14]), ("polygon", [(40, 5), (52, 9), (43, 13)])], (140, 134, 128), glossy=0.2)
-        s.part([("polygon", [(22, 4), (22, -3), (28, 2)]), ("polygon", [(34, 2), (38, -3), (39, 4)])], (116, 110, 104))
-        s.dot([(51, 9), (50, 9)], (30, 30, 34))
-        s.dot([(41, 6)], (250, 210, 60))
-        for x in (45, 47, 49):
-            s.line((x, 45), (x + 2, 49), (244, 240, 226))
+        s.part([("ellipse", [25, -1, 41, 9]), ("polygon", [(37, 3), (47, 6), (39, 9)])], (142, 136, 130), gloss=0.25)
+        s.part([("polygon", [(27, 2), (27, -3), (31, 1)]), ("polygon", [(34, 1), (37, -3), (38, 2)])], (118, 112, 106))
+        s.dot([(46, 6)], (30, 30, 34))
+        s.dot([(39, 4)], (252, 212, 62))
+        for x in (49, 51, 53):
+            s.stroke((x, 31), (x + 1, 35), (246, 242, 228))
     elif extra == "berserker":
-        helmet(s, (110, 110, 122), (72, 72, 84))
-        horns(s, (236, 228, 204))
+        helmet(s, (112, 112, 124), (74, 74, 86))
+        horns(s, (238, 230, 206))
     elif extra == "war_chieftain":
-        helmet(s, (130, 130, 142), (226, 186, 70))
-        horns(s, (236, 228, 204), big=True)
-        s.dot([(32, 8), (31, 9), (33, 9), (32, 10)], (226, 186, 70))
-    # Invoker: Quas, Wex and Exort orbs float around the head.
+        helmet(s, (132, 132, 144), (228, 188, 72))
+        horns(s, (238, 230, 206), big=True)
+        s.dot([(33, 4), (32, 5), (34, 5)], (228, 188, 72))
     if variant_id == "invoker":
-        for (x, y), c in zip([(11, 12), (32, -1), (53, 12)], [(110, 200, 255), (210, 110, 255), (255, 150, 50)]):
-            s.glow((x, y + 3), 7, c)
-            s.part([("ellipse", [x - 3, y, x + 3, y + 6])], c, glossy=0.5)
+        for (x, y), c in zip([(21, 6), (33, -1), (46, 10)], [(110, 200, 255), (210, 110, 255), (255, 150, 50)]):
+            s.glow((x, y + 2), 6, c)
+            s.part([("ellipse", [x - 2, y, x + 2, y + 4])], c, gloss=0.5)
     if variant_id == "ethereal_summoner":
-        for x, y in [(7, 26), (9, 50), (57, 46)]:
+        for x, y in [(10, 24), (12, 50), (55, 44)]:
             s.glow((x, y), 6, (120, 255, 240))
     if variant_id == "ultimate_wizard":
-        for x, y in [(8, 14), (56, 30), (10, 52), (55, 54)]:
-            s.sparkle(x, y, (255, 220, 100), big=True)
+        for x, y in [(12, 12), (56, 32), (12, 50), (56, 54)]:
+            s.sparkle(x, y, (255, 222, 102), big=True)
     if variant_id == "typhoon_lord":
-        for (a, b) in [((7, 4), (11, 11)), ((11, 11), (7, 12)), ((7, 12), (12, 20))]:
-            s.line(a, b, (250, 232, 100))
+        for a, b in [((10, 4), (14, 11)), ((14, 11), (10, 12)), ((10, 12), (15, 20))]:
+            s.stroke(a, b, (252, 234, 102))
     if variant_id == "wind_dancer":
-        for y in (36, 42, 48):
-            s.line((2, y), (11, y - 2), (210, 248, 244))
+        for y in (34, 40, 46):
+            s.stroke((6, y), (15, y - 2), (212, 248, 244))
     if variant_id == "torrent_raider":
-        for x, y in [(6, 36), (11, 48), (4, 52)]:
-            s.part([("ellipse", [x, y, x + 3, y + 4])], (130, 206, 255), glossy=0.6)
+        for x, y in [(10, 36), (14, 48), (8, 52)]:
+            s.part([("ellipse", [x, y, x + 3, y + 4])], (132, 208, 255), gloss=0.6)
+    s.outline()
     return s
 
 
@@ -615,7 +613,7 @@ def main():
     scale = 3
     cell = SIZE * scale + 8
     rows = math.ceil(len(ids) / columns)
-    sheet = Image.new("RGBA", (columns * cell, rows * cell), (120, 124, 120, 255))
+    sheet = Image.new("RGBA", (columns * cell, rows * cell), (120, 150, 170, 255))
     for i, variant_id in enumerate(ids):
         draw_fn, options = VARIANTS[variant_id]
         sprite = finish(variant_id, draw_fn(options), options)
