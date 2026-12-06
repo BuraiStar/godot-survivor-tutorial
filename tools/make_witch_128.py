@@ -91,7 +91,7 @@ class Canvas:
     """Material, part and tone maps at a given size. All drawing uses
     128-space coordinates and is scaled to the canvas."""
 
-    def __init__(self, size, fs=0.86):
+    def __init__(self, size, fs=1.0):
         self.n = size
         self.k = size / BIG
         self.fs = fs
@@ -121,6 +121,19 @@ class Canvas:
                 x0, y0, x1, y1 = sh[1]
                 a, b = T(x0, y0), T(x1, y1)
                 d.ellipse([a[0], a[1], b[0], b[1]], fill=255)
+            elif kind == "lock":
+                # Cubic Bezier stroke tapering from r0 to r1: hair locks,
+                # curved limbs. ("lock", p0, p1, p2, p3, r0, r1)
+                _, p0, p1, p2, p3, r0, r1 = sh
+                steps = max(8, int(60 * k))
+                for i in range(steps + 1):
+                    t = i / steps
+                    u = 1 - t
+                    x = u**3 * p0[0] + 3 * u * u * t * p1[0] + 3 * u * t * t * p2[0] + t**3 * p3[0]
+                    y = u**3 * p0[1] + 3 * u * u * t * p1[1] + 3 * u * t * t * p2[1] + t**3 * p3[1]
+                    r = max(0.4, (r0 + (r1 - r0) * t) * k)
+                    cx, cy = T(x, y)
+                    d.ellipse([cx - r, cy - r, cx + r, cy + r], fill=255)
             elif kind == "tube":
                 # Tapered capsule along a path: [(x, y, radius), ...]
                 pts = sh[1]
@@ -242,214 +255,181 @@ def tones(m, r):
 
 
 # ---------------------------------------------------------------- figure
-# Landmarks (128 space): top 6, chin 27, shoulders 32, bust 41, waist 52,
-# hips 60, crotch 67, knees 93, ankles 117, soles 123.
-LANDMARKS = [("top", 6), ("chin", 27), ("shoulder", 32), ("bust", 41), ("waist", 52), ("hips", 60),
-             ("crotch", 67), ("knee", 93), ("ankle", 117), ("sole", 123)]
-
-HEAD = [("ellipse", (52, 6, 73, 26)),
-        ("poly", [(53, 15), (73, 14), (74, 19), (71, 24), (66, 28), (60, 27), (55, 23)])]
-NECK = [("tube", [(61, 24, 3.6), (62, 33, 3.6)])]
-TORSO = [("poly", [(50, 32), (74, 31), (77, 35), (74, 44), (70, 52), (74, 58), (76, 63), (71, 68), (63, 70),
-                   (56, 69), (50, 65), (50, 58), (54, 52), (52, 44), (48, 37)])]
-BUST = [("ellipse", (62, 36, 76, 47))]
-BACK_ARM = [("tube", [(52, 35, 4.6), (47, 41, 3.9), (43, 46, 3.3), (37, 51, 2.6)])]       # flame hand out to the side
-BACK_HAND = [("ellipse", (31, 47, 39, 54))]
-FRONT_ARM = [("tube", [(72, 35, 4.8), (78, 39, 4.0), (83, 42, 3.4), (90, 33, 2.6)])]      # wand arm raised
-FRONT_HAND = [("ellipse", (86, 27, 95, 35))]
-BACK_LEG = [("tube", [(57, 62, 7.8), (54, 76, 6.2), (52, 91, 4.2), (51, 99, 4.9), (50, 108, 3.7), (50, 117, 2.8)])]
-FRONT_LEG = [("tube", [(69, 62, 7.8), (72, 76, 6.2), (74, 91, 4.2), (75, 99, 4.9), (76, 108, 3.7), (78, 116, 2.8)])]
-BACK_FOOT = [("poly", [(46, 114), (53, 114), (57, 120), (58, 123), (45, 123)])]
-FRONT_FOOT = [("poly", [(74, 113), (81, 113), (86, 119), (88, 123), (74, 123)])]
+# Measured from pixel-art female references (~60px tall natives):
+# head with hair ~1/5 of the height, short wide face with the eyes low,
+# shoulders ~1/6 wide, waist ~1/9, hips ~1/5.5 (wider than the shoulders),
+# crotch at half height, knees ~0.73, ankles ~0.93. Always an S-curve:
+# weight on one leg, that hip out, shoulders tilting the other way, the
+# free knee bent; arms bent, never hanging straight.
+# Figure space: 128 canvas, hair top 20, soles 124 (104px tall).
+TOP, SOLE = 20, 124
 
 
-def base_body(c):
-    """Stage 2: the female base, in simple neutral underclothes."""
-    c.draw("hair", [("ellipse", (50, 3, 74, 18)), ("poly", [(50, 10), (56, 12), (55, 30), (49, 28)])], round_=6)
-    c.draw("skin", BACK_LEG, round_=6)
-    c.draw("skin", BACK_FOOT, round_=3)
-    c.draw("skin", BACK_ARM, round_=4)
+def F(f):
+    return TOP + f * (SOLE - TOP)
+
+
+LANDMARKS = [("hair top", 0.0), ("eyes", 0.125), ("chin", 0.19), ("shoulders", 0.22), ("bust", 0.285),
+             ("waist", 0.37), ("hips", 0.45), ("crotch", 0.515), ("knees", 0.735), ("ankles", 0.93), ("soles", 1.0)]
+
+SKULL = ("ellipse", (54, 21, 72, 40))
+JAW = ("poly", [(55, 31), (72, 31), (72, 36), (69, 40), (65, 42), (61, 41), (57, 38)])
+NECK = [("tube", [(62, 39, 2.6), (62, 45, 2.9)])]
+# Torso: shoulders tilt down to the right, ribcage, narrow waist, hips
+# pushed out to the left over the weight leg.
+TORSO = [("poly", [(54, 44), (70, 43), (73, 46), (72, 52), (69, 57), (68, 60), (71, 65), (72, 70), (67, 76),
+                   (60, 76), (52, 73), (49, 67), (52, 61), (56, 57), (55, 51), (52, 47)])]
+BUST = [("ellipse", (61, 46, 73, 55))]
+CHEST_FAR = [("ellipse", (53, 47, 62, 54))]
+# Weight leg (back, left in the picture): straight, under the head.
+BACK_LEG = [("lock", (56, 70), (54, 82), (55, 92), (55, 98), 6.4, 3.3),
+            ("lock", (55, 98), (54, 103), (55, 110), (56, 117), 3.4, 2.0)]
+BACK_CALF = [("ellipse", (51, 100, 56, 109))]
+BACK_FOOT = [("poly", [(53, 116), (58, 116), (61, 121), (62, 124), (52, 124)])]
+# Free leg (front, right): knee bent forward, heel lifted, toes down.
+FRONT_LEG = [("lock", (67, 70), (72, 79), (75, 88), (76, 94), 6.1, 3.2),
+             ("lock", (76, 94), (77, 101), (76, 109), (75, 116), 3.3, 1.9)]
+FRONT_CALF = [("ellipse", (72, 97, 77, 106))]
+FRONT_FOOT = [("poly", [(73, 114), (77, 115), (80, 120), (81, 124), (76, 124), (74, 119)])]
+# Arms: soft curves. Back arm out to the side, palm up; front arm bent
+# with the hand raised by the shoulder.
+BACK_ARM = [("lock", (54, 46), (49, 49), (47, 56), (43, 61), 3.3, 2.0)]
+BACK_HAND = [("ellipse", (37, 58, 44, 63)), ("poly", [(37, 59), (35, 58), (38, 61)])]
+FRONT_ARM = [("lock", (71, 46), (78, 49), (82, 56), (84, 47), 3.3, 2.0)]
+FRONT_HAND = [("ellipse", (81, 40, 87, 47))]
+
+
+def body(c):
+    """The female base: body, simple neutral underclothes, wavy hair."""
+    hair_back(c)
+    c.draw("skin", BACK_ARM, round_=3)
     c.draw("skin", BACK_HAND, round_=3)
+    c.draw("skin", BACK_LEG, round_=5)
+    c.draw("skin", BACK_CALF, round_=4, line=False)
+    c.draw("skin", BACK_FOOT, round_=3)
     c.draw("skin", NECK, round_=3)
     c.draw("skin", TORSO, round_=9)
-    c.draw("skin", FRONT_LEG, round_=6)
+    c.draw("skin", CHEST_FAR, round_=4, line=False)
+    c.draw("skin", FRONT_LEG, round_=5)
+    c.draw("skin", FRONT_CALF, round_=4, line=False)
     c.draw("skin", FRONT_FOOT, round_=3)
-    c.draw("base_cloth", [("poly", [(51, 58), (75, 58), (76, 63), (71, 68), (63, 70), (56, 69), (50, 65)])], round_=5)
+    # Shorts and a crop top.
+    c.draw("base_cloth", [("poly", [(50, 67), (72, 65), (72, 69), (67, 74), (63, 79), (59, 75), (50, 71)])],
+           round_=4)
     c.draw("skin", BUST, round_=5, line=False)
-    c.draw("base_cloth", [("poly", [(53, 37), (76, 37), (77, 44), (70, 47), (60, 47), (52, 44)])], round_=4)
-    c.draw("skin", FRONT_ARM, round_=4)
+    c.draw("base_cloth", [("poly", [(53, 47), (73, 46), (74, 52), (69, 56), (62, 56), (55, 55), (52, 51)])],
+           round_=4)
+    c.stroke("skin", [(62, 63), (62, 64)], 1)                    # navel
+    c.draw("skin", FRONT_ARM, round_=3)
     c.draw("skin", FRONT_HAND, round_=3)
-    c.draw("skin", HEAD, round_=7)
-    c.draw("hair", [("ellipse", (51, 3, 74, 13)), ("poly", [(51, 8), (57, 9), (56, 20), (51, 22)])], round_=5)
+    head(c)
+
+
+def hair_back(c):
+    """Long hair flowing back and to the left in wavy clumps."""
+    locks = [
+        ((60, 24), (46, 30), (54, 52), (40, 68), 8, 1.5),
+        ((56, 28), (42, 40), (50, 60), (35, 63), 6, 1.2),
+        ((64, 25), (55, 42), (61, 56), (51, 74), 6, 1.2),
+        ((57, 32), (45, 50), (43, 52), (31, 52), 4.5, 0.8),
+        ((62, 30), (52, 48), (56, 62), (46, 78), 5, 1.0),
+    ]
+    c.draw("hair", [("lock",) + l for l in locks], round_=5)
+    for p0, p1, p2, p3, *_ in locks:
+        c.stroke("hair", [p0, p1, p2, p3][1:], 0)
+
+
+def head(c):
+    c.draw("skin", [SKULL, JAW], round_=7)
     face(c)
+    # Crown bigger than the skull: hair has volume. Fringe in pointed
+    # clumps, a side lock framing the face.
+    c.draw("hair", [("ellipse", (51, 17, 75, 33)),
+                    ("lock", (66, 20), (69, 24), (71, 28), (72, 32), 3.4, 0.4),
+                    ("lock", (62, 21), (63, 25), (64, 28), (63, 32), 3.4, 0.4),
+                    ("lock", (58, 22), (58, 26), (57, 29), (56, 33), 3.2, 0.4),
+                    ("lock", (69, 21), (73, 23), (75, 27), (75, 30), 2.6, 0.4),
+                    ("lock", (56, 25), (53, 33), (56, 40), (55, 48), 3.4, 0.8)], round_=5)
+    for pts in ([(56, 19), (61, 18), (66, 18)], [(60, 21), (63, 20)]):
+        c.stroke("hair", pts, 4)
+    for pts in ([(63, 22), (63, 30)], [(67, 21), (70, 29)], [(59, 23), (57, 31)]):
+        c.stroke("hair", pts, 0)
 
 
 def face(c):
-    """Eyes, brows, nose, mouth: pixel templates placed relative to the
-    near eye's corner, one template per size."""
-    A = (60, 14)
+    """Big low-set eyes, small nose and mouth: one template per size,
+    placed from the near eye's top-left corner."""
+    A = (61, 31)
     def D(pts, rgb):
         c.dot(pts, rgb, anchor=A)
-    if c.n == BIG:
-        blue_d, blue, blue_l = (24, 40, 120), (48, 84, 200), (120, 170, 255)
-        D([(x, 0) for x in range(1, 6)] + [(0, 1)], OUTLINE)                       # upper lash
-        D([(1, 2), (1, 3)], (250, 248, 252))                                       # white
-        D([(x, y) for x in (2, 3, 4) for y in (1, 2, 3, 4)], blue)
-        D([(2, 1), (3, 1), (4, 1)], blue_d)
-        D([(2, 2), (2, 3)], (255, 255, 255))                                       # catch-light
-        D([(3, 4), (4, 4)], blue_l)
-        D([(2, 5), (3, 5), (4, 5)], (196, 140, 148))                               # lower lid
-        D([(7, 0), (8, 0), (7, 1), (8, 1), (8, 2), (8, 3), (7, 2)], blue_d)        # far eye
+    blue_d, blue, blue_l = (24, 40, 120), (48, 84, 200), (120, 170, 255)
+    if c.n >= BIG:
+        D([(x, 0) for x in range(0, 5)] + [(-1, 1), (5, 1)], OUTLINE)             # upper lash
+        D([(0, 2), (0, 3), (0, 4)], (250, 248, 252))                              # white
+        D([(x, y) for x in (1, 2, 3) for y in (1, 2, 3, 4)], blue)
+        D([(1, 1), (2, 1), (3, 1)], blue_d)
+        D([(1, 2)], (255, 255, 255))                                              # catch-light
+        D([(2, 4), (3, 4)], blue_l)
+        D([(1, 5), (2, 5), (3, 5)], (214, 150, 150))                              # lower lid
+        D([(7, 0), (8, 0), (9, 0)], OUTLINE)                                      # far eye
+        D([(7, 1), (8, 1), (7, 2), (8, 2), (7, 3), (8, 3), (8, 4)], blue)
+        D([(7, 1), (8, 1)], blue_d)
         D([(7, 2)], (255, 255, 255))
-        D([(7, 3)], blue)
-        D([(x, -3) for x in range(1, 5)] + [(7, -3), (8, -3)], (60, 50, 82))       # brows
-        D([(9, 5), (9, 6)], (214, 160, 150))                                       # nose
-        D([(6, 8), (7, 8)], (190, 100, 110))                                       # mouth
-        D([(0, 7), (1, 7), (2, 7)], (246, 176, 176))                               # blush
+        D([(1, -3), (2, -3), (3, -3), (8, -3), (9, -3)], (80, 56, 70))            # brows
+        D([(10, 6)], (214, 150, 140))                                             # nose
+        D([(7, 9), (8, 9)], (196, 96, 106))                                       # mouth
+        D([(0, 7), (1, 7), (2, 7), (8, 7)], (248, 180, 176))                      # blush
     else:
         D([(0, 0), (1, 0), (2, 0)], OUTLINE)
-        D([(1, 1), (2, 1)], (48, 84, 200))
+        D([(1, 1), (2, 1), (1, 2), (2, 2)], blue)
         D([(1, 1)], (255, 255, 255))
-        D([(1, 2), (2, 2)], (24, 40, 120))
         D([(4, 0)], OUTLINE)
-        D([(4, 1), (4, 2)], (48, 84, 200))
-        D([(0, -2), (1, -2), (2, -2), (4, -2)], (60, 50, 82))
-        D([(5, 3)], (214, 160, 150))
-        D([(4, 4)], (190, 100, 110))
-        D([(0, 3)], (246, 176, 176))
-
-
-def witch(c, hat=False):
-    """Stages 3-6: the witch built over the base."""
-    # Long hair down her back, flowing behind.
-    c.draw("hair", [("poly", [(52, 6), (64, 4), (60, 20), (57, 34), (52, 50), (45, 66), (38, 72), (36, 64),
-                              (40, 50), (44, 34), (47, 18)])], round_=8)
-    for pts in ([(52, 12), (47, 32), (42, 52), (38, 68)], [(56, 16), (52, 36), (47, 56), (43, 66)],
-                [(50, 22), (45, 40), (40, 60)]):
-        c.stroke("hair", pts, 0)
-    # Legs in boots below the skirt.
-    c.draw("boot", [("tube", [(52, 98, 4.6), (51, 106, 4.6), (50, 117, 3.4)])] + BACK_FOOT, round_=4)
-    c.draw("boot", [("tube", [(75, 98, 4.6), (76, 106, 4.6), (78, 116, 3.4)])] + FRONT_FOOT, round_=4)
-    c.stroke("boot", [(47, 104), (56, 104)], 4)
-    c.stroke("boot", [(71, 104), (80, 104)], 4)
-    # Back arm in a bell sleeve, palm up under the flame.
-    c.draw("dress", BACK_ARM, round_=4)
-    c.draw("dress", [("poly", [(44, 45), (36, 46), (30, 54), (40, 55), (44, 50)])], round_=3)
-    c.draw("blue", [("poly", [(30, 53), (40, 54), (40, 56), (29, 56)])], round_=2)
-    c.draw("skin", [("ellipse", (31, 47, 38, 53))], round_=3)
-    c.draw("skin", NECK, round_=3)
-    # Skirt: long, flaring, swept back by the stance; folds as strokes.
-    c.draw("dress", [("poly", [(54, 52), (71, 52), (75, 62), (80, 78), (85, 92), (86, 99), (78, 100), (70, 101),
-                               (52, 102), (36, 104), (28, 102), (36, 88), (47, 66)])], round_=14)
-    for pts, t in (([(58, 57), (54, 70), (47, 86), (38, 102)], 1), ([(64, 57), (63, 72), (61, 86), (57, 101)], 1),
-                   ([(70, 57), (73, 70), (77, 84), (80, 99)], 1), ([(61, 59), (59, 74), (55, 88), (49, 101)], 3),
-                   ([(67, 59), (68, 74), (70, 88), (70, 100)], 3)):
-        c.stroke("dress", pts, t)
-    c.draw("blue", [("poly", [(28, 101), (36, 103), (52, 101), (70, 100), (86, 98), (86, 101), (70, 103),
-                              (52, 104), (36, 106), (27, 104)])], round_=2)
-    # Bodice.
-    c.draw("dress", TORSO[:1] and [("poly", [(50, 32), (74, 31), (77, 35), (74, 44), (71, 54), (53, 54),
-                                             (52, 44), (48, 37)])], round_=8)
-    c.draw("dress", BUST, round_=5, line=False)
-    c.stroke("dress", [(62, 34), (62, 52)], 1)
-    # Sash with a gold buckle.
-    c.draw("blue", [("poly", [(52, 50), (72, 50), (73, 55), (53, 55)])], round_=2)
-    c.draw("gold", [("ellipse", (59, 49, 65, 56))], round_=3)
-    # Capelet over the shoulders, gold clasp at the throat.
-    c.draw("blue", [("poly", [(47, 31), (56, 29), (68, 29), (77, 32), (80, 40), (75, 44), (68, 41), (62, 43),
-                              (55, 41), (48, 44), (44, 39)])], round_=5)
-    c.draw("gold", [("ellipse", (59, 29, 64, 34))], round_=2)
-    # Front arm raised, sleeve, hand on the wand.
-    c.draw("wand", [("tube", [(84, 44, 1.4), (104, 10, 1.4)])], round_=2)
-    c.draw("dress", FRONT_ARM, round_=4)
-    c.draw("dress", [("poly", [(84, 38), (92, 36), (94, 42), (86, 44)])], round_=3)
-    c.draw("blue", [("poly", [(86, 42), (94, 40), (95, 43), (87, 45)])], round_=2)
-    c.draw("skin", FRONT_HAND, round_=3)
-    c.draw("gem", [("ellipse", (100, 5, 109, 14))], round_=4)
-    c.draw("gold", [("poly", [(99, 13), (104, 11), (106, 15), (101, 17)])], round_=2)
-    # Head and the hair over it: crown, parted fringe, side lock.
-    c.draw("skin", HEAD, round_=7)
-    c.draw("hair", [("ellipse", (50, 2, 75, 13)), ("poly", [(50, 8), (58, 9), (57, 24), (55, 34), (50, 32)]),
-                    ("poly", [(58, 8), (63, 8), (60, 14)]), ("poly", [(64, 8), (70, 8), (67, 13)]),
-                    ("poly", [(70, 7), (76, 9), (75, 15), (72, 11)])], round_=5)
-    c.stroke("hair", [(55, 5), (60, 3), (66, 3)], 4, 1)
-    c.stroke("hair", [(54, 12), (53, 28)], 0)
-    if hat:
-        # Wide brim above the eyes, cone bending back with a crooked tip.
-        c.draw("hat", [("ellipse", (36, -1, 92, 10))], round_=4)
-        c.draw("hat", [("poly", [(49, 5), (76, 5), (72, -4), (66, -12), (58, -18), (47, -21), (38, -17), (44, -15),
-                                 (50, -11), (53, -3)])], round_=7)
-        c.draw("gold", [("poly", [(50, 2), (75, 2), (76, 5), (49, 5)])], round_=1)
-        c.draw("gem", [("ellipse", (61, 1, 64, 5))], round_=1)
-    face(c)
-    # Blue flame over the back hand, sparkles at the wand tip (no outline).
-    flame = [(34, 46), (28, 40), (29, 33), (32, 36), (33, 26), (37, 33), (40, 29), (41, 38), (39, 46)]
-    c.draw("gem", [("poly", flame)], flat=True, cast=False, line=False, tone=1)
-    c.draw("gem", [("poly", [(32, 45), (31, 39), (34, 41), (35, 34), (38, 40), (37, 45)])], cast=False,
-           line=False, tone=3)
-    c.draw("gem", [("ellipse", (33, 40, 37, 45))], cast=False, line=False, tone=4)
-    for x, y, r in ((110, 4, 3), (98, 2, 2), (112, 16, 2)):
-        c.draw("gem", [("poly", [(x - r, y), (x, y - r - 1), (x + r, y), (x, y + r + 1)])], cast=False, line=False,
-               tone=4)
+        D([(4, 1), (4, 2)], blue)
+        D([(4, 5)], (196, 96, 106))
+        D([(0, 4)], (248, 180, 176))
 
 
 def guide(img, c):
-    """Stage 1 overlay: landmark lines and head units."""
+    """Landmark lines and head units over the figure."""
     g = img.copy()
     d = ImageDraw.Draw(g)
-    for name, y in LANDMARKS:
-        yy = c.T(0, y)[1]
-        d.line([(8, yy), (120, yy)], fill=(255, 90, 90, 160))
-    top, sole = c.T(0, 6)[1], c.T(0, 123)[1]
-    unit = (sole - top) / 5.5
-    for i in range(6):
-        y = top + i * unit
-        d.rectangle([2, y, 6, min(sole, y + unit - 1)], outline=(255, 220, 90, 255))
+    for name, f in LANDMARKS:
+        yy = c.T(0, F(f))[1]
+        d.line([(10, yy), (118, yy)], fill=(255, 90, 90, 150))
+    unit = (SOLE - TOP) / 5 * c.k
+    for i in range(5):
+        y = TOP * c.k + i * unit
+        d.rectangle([2, y, 6, y + unit - 1], outline=(255, 220, 90, 255))
     return g
 
 
 def main():
     os.makedirs(OUT, exist_ok=True)
     stages = []
-    b = Canvas(BIG)
-    base_body(b)
-    base = b.render()
-    stages.append(("1 proportions", guide(base, b)))
-    stages.append(("2 female base", base))
-    w = Canvas(BIG)
-    witch(w)
-    stages.append(("3 flat colours", w.render(shaded=False, outlines=False)))
-    stages.append(("4 shaded", w.render(outlines=False)))
-    stages.append(("5 final", w.render()))
-    h = Canvas(BIG)
-    witch(h, hat=True)
-    stages.append(("6 with hat", h.render()))
+    c = Canvas(BIG)
+    body(c)
+    final = c.render()
+    stages.append(("1 proportions", guide(final, c)))
+    stages.append(("2 flat colours", c.render(shaded=False, outlines=False)))
+    stages.append(("3 shaded", c.render(outlines=False)))
+    stages.append(("4 final", final))
+    s64 = Canvas(64)
+    body(s64)
+    small = s64.render()
     for i, (name, img) in enumerate(stages):
-        img.save(f"{OUT}/{i + 1}_{name.split(' ', 1)[1].replace(' ', '_')}.png")
-    small = []
-    for hat in (False, True):
-        s = Canvas(64)
-        witch(s, hat=hat)
-        img = s.render()
-        img.save(f"{OUT}/witch_64{'_hat' if hat else ''}.png")
-        small.append(img)
-    # Sheet: stages at 3x, then the 64 versions at 3x and 1x.
+        img.save(f"{OUT}/base_{i + 1}_{name.split(' ', 1)[1].replace(' ', '_')}.png")
+    small.save(f"{OUT}/base_64.png")
     sc = 3
     cell = BIG * sc + 10
-    sheet = Image.new("RGBA", (cell * 4 + 10, cell * 2 + 30), (118, 112, 96, 255))
+    sheet = Image.new("RGBA", (cell * 5 + 10, cell + 30), (118, 112, 96, 255))
     d = ImageDraw.Draw(sheet)
-    for i, (name, img) in enumerate(stages):
-        x, y = 10 + (i % 4) * cell, 10 + (i // 4) * (cell + 10)
+    for i, (name, img) in enumerate(stages + [("5 at 64px", small)]):
+        x = 10 + i * cell
         big = img.resize((BIG * sc, BIG * sc), Image.NEAREST)
-        sheet.paste(big, (x, y + 12), big)
-        d.text((x, y), name, fill=(255, 255, 255, 255))
-    for j, img in enumerate(small):
-        x, y = 10 + (2 + j) * cell, 10 + cell + 10
-        big = img.resize((64 * sc * 2, 64 * sc * 2), Image.NEAREST)
-        sheet.paste(big, (x, y + 12), big)
-        d.text((x, y), "64px" + (" with hat" if j else ""), fill=(255, 255, 255, 255))
-        sheet.paste(img, (x + cell - 80, y + cell - 70), img)
-    sheet.save(f"{OUT}/sheet.png")
+        sheet.paste(big, (x, 22), big)
+        d.text((x, 6), name, fill=(255, 255, 255, 255))
+    sheet.paste(small, (10 + 4 * cell + cell - 80, cell - 50), small)
+    sheet.save(f"{OUT}/base_sheet.png")
     print("ok")
 
 
