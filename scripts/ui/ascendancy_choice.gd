@@ -25,6 +25,12 @@ func _ready() -> void:
 		title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		title.modulate = Color(1.0, 0.85, 0.45)
 		column.add_child(title)
+		var portrait := TextureRect.new()
+		portrait.texture = HeroSprites.get_texture(id)
+		portrait.custom_minimum_size = Vector2(32, 32)
+		portrait.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		portrait.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		column.add_child(portrait)
 		var info := Label.new()
 		info.text = Ascendancy.DATA[id][3]
 		info.add_theme_font_size_override("font_size", 10)

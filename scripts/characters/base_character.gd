@@ -1171,9 +1171,17 @@ func _animate_sprite(delta: float) -> void:
 		_sprite_base_position = sprite.position
 	if _shadow == null and sprite.texture != null:
 		_shadow = CharacterShadow.new()
-		var sprite_size := sprite.texture.get_size() * sprite.scale.abs()
-		_shadow.radius = Vector2(sprite_size.x * 0.46, sprite_size.x * 0.18)
-		_shadow.position = _sprite_base_position + Vector2(0, sprite_size.y * 0.44)
+		# Sized from the visible pixels (hero art has empty space around it).
+		var texture_size := sprite.texture.get_size()
+		var used := Rect2(Vector2.ZERO, texture_size)
+		var image := sprite.texture.get_image()
+		if image != null:
+			used = Rect2(image.get_used_rect())
+		var scale_ := sprite.scale.abs()
+		var width := used.size.x * scale_.x * (0.6 if texture_size.x > 32 else 0.92)
+		_shadow.radius = Vector2(width * 0.5, width * 0.2)
+		var feet := (used.end.y - texture_size.y / 2.0) * scale_.y
+		_shadow.position = _sprite_base_position + Vector2(0, feet - 2.0 * scale_.y * (2.0 if texture_size.x > 32 else 1.0) + 1.0)
 		add_child(_shadow)
 	var target_rotation := 0.0
 	var target_offset := 0.0

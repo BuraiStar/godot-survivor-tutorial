@@ -188,8 +188,7 @@ func _make_card(index: int, group: ButtonGroup) -> Button:
 	box.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT, Control.PRESET_MODE_MINSIZE, 8)
 
 	var portrait := TextureRect.new()
-	portrait.texture = PlayerFactory.PLAYER_TEXTURE
-	portrait.modulate = RunState.HERO_TINTS[index]
+	portrait.texture = HeroSprites.get_texture(hero.character_name)
 	portrait.custom_minimum_size = PORTRAIT_SIZE
 	portrait.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	portrait.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED

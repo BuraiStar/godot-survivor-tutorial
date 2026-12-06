@@ -44,7 +44,7 @@ func start_run(hero_index: int, difficulty_: Difficulty.Level = difficulty) -> v
 		seed_text = random_seed_text()
 	run_seed = hash(seed_text.to_lower())
 	reseed(["start"])
-	player = PlayerFactory.create(heroes[hero_index], HERO_TINTS[hero_index])
+	player = PlayerFactory.create(heroes[hero_index])
 	Ascension.apply(player)
 	# Test items until there is loot.
 	for item in StarterItems.create_test_items(player.character_name):

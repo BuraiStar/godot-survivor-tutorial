@@ -13,14 +13,15 @@ static func create(hero_script: Script, tint: Color = Color.WHITE) -> BaseCharac
 	character.collision_mask = 1 << 0   # collides with "Terrain"
 
 	var sprite := Sprite2D.new()
-	sprite.texture = PLAYER_TEXTURE
+	sprite.texture = HeroSprites.get_texture(character.character_name)
 	sprite.modulate = tint
+	sprite.scale = Vector2.ONE * HeroSprites.SCALE
 	character.add_child(sprite)
 	character.sprite = sprite
 
 	var collision := CollisionShape2D.new()
 	var circle := CircleShape2D.new()
-	circle.radius = 5.0
+	circle.radius = 6.0
 	collision.shape = circle
 	character.add_child(collision)
 

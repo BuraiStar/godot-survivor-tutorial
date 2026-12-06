@@ -119,6 +119,8 @@ static func choose(character: BaseCharacter, id: String) -> void:
 		character.ascendancy.player = character
 	character.ascendancy.ids.append(id)
 	character.ascendancy._apply(id)
+	if character.is_player_controlled:
+		HeroSprites.apply(character)  # each ascendancy has its own look
 	character.gear_changed.emit()
 
 

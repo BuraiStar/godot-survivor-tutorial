@@ -51,6 +51,7 @@ func copy_from(owner_: BaseCharacter, share: float, duration: float) -> void:
 	if owner_.sprite != null:
 		sprite = Sprite2D.new()
 		sprite.texture = owner_.sprite.texture
+		sprite.scale = owner_.sprite.scale
 		sprite.modulate = Color(0.6, 0.85, 1.3, 0.75)  # ghostly blue
 		add_child(sprite)
 
