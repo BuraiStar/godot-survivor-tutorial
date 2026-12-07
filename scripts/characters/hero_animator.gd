@@ -16,6 +16,10 @@ class_name HeroAnimator
 ##   dash     dashing/blinking, and coming out of a portal into a room
 ## A tag with direction "reverse" plays from its last frame to its first.
 ##
+## Per-tag options in the JSON:
+##   "fps": N            play this animation at N frames a second
+##   "blocksAttacks": true  no attacks or casts until it has finished
+##
 ## Priority: an animation that is playing can only be cut off by one with a
 ## HIGHER priority; anything equal or lower is skipped until it finishes.
 ## Give a tag "priority": N in the JSON to change it; otherwise the default
@@ -37,6 +41,8 @@ var fps := 10.0
 var _frames: Array[Texture2D] = []
 var _tags := {}  # name -> Vector2i(from, to)
 var _interruptible := {}  # tag names marked "interruptible": true
+var _tag_fps := {}  # tag name -> frames per second from the JSON
+var _blocks := {}  # tag names with "blocksAttacks": true
 var _priority := {}  # tag name -> priority from the JSON, if given
 var _reversed := {}  # names of tags played backwards (direction "reverse")
 var _current := ""
@@ -87,6 +93,10 @@ static func load_from(json_path: String) -> HeroAnimator:
 		animator._tags[tag["name"]] = Vector2i(int(tag["from"]), int(tag["to"]))
 		if tag.get("interruptible", false):
 			animator._interruptible[tag["name"]] = true
+		if tag.has("fps"):
+			animator._tag_fps[tag["name"]] = float(tag["fps"])
+		if tag.get("blocksAttacks", false):
+			animator._blocks[tag["name"]] = true
 		if tag.has("priority"):
 			animator._priority[tag["name"]] = int(tag["priority"])
 		if tag.get("direction", "forward") == "reverse":
@@ -150,10 +160,15 @@ func play_action(name_: String, fit_time: float = 0.0) -> void:
 			return
 	_switch(chosen, true)
 	var length := _length(chosen)
-	_action_fps = ACTION_FPS
+	_action_fps = _tag_fps.get(chosen, ACTION_FPS)
 	if fit_time > 0.0:
 		_action_fps = maxf(ACTION_FPS, length / fit_time)
 	_apply()
+
+
+## True while an animation marked "blocksAttacks" is playing.
+func is_blocking_attacks() -> bool:
+	return _one_shot and _blocks.has(_current)
 
 
 ## A tag's priority: its own from the JSON, else its group's default.

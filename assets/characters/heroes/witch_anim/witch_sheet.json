@@ -105,7 +105,9 @@
     "to": 87,
     "direction": "reverse",
     "priority": 30,
-    "interruptible": false
+    "interruptible": false,
+    "fps": 8,
+    "blocksAttacks": true
    },
    {
     "name": "run",

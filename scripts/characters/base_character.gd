@@ -838,8 +838,13 @@ func _physics_process(delta: float) -> void:
 		ascendancy.update(delta)
 	# The character drives its weapons, so if it is stunned/dead later on,
 	# skipping this loop stops all of its attacks at once.
+	# An animation like the dash can hold attacks until it finishes
+	# (auras keep working).
+	var attacks_held := animator != null and animator.is_blocking_attacks()
 	for child in get_children():
 		if child is Weapon and child.auto_attack:
+			if attacks_held and not child.tags.has(SkillTags.Tag.AURA):
+				continue
 			child.tick(delta)
 
 
