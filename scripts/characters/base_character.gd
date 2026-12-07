@@ -826,7 +826,7 @@ func _physics_process(delta: float) -> void:
 	if _knockback_time > 0.0:
 		_update_knockback(delta)
 	if animator != null:
-		animator.update(delta, velocity)
+		animator.update(delta, velocity, get_facing_x())
 	elif sprite != null and absf(velocity.x) > 0.1:
 		sprite.flip_h = velocity.x < 0.0
 	_animate_sprite(delta)
@@ -1394,6 +1394,12 @@ func die() -> void:
 
 ## How long the death animation runs (0 = none); read by the death screen.
 var death_animation_time := 0.0
+
+
+## Which way an animated sprite should face (sign of x); 0 keeps it.
+## Default: the way it moves. Enemies face their target when standing.
+func get_facing_x() -> float:
+	return velocity.x
 
 
 ## Coming out of a portal into a room, or dashing: the dash animation.

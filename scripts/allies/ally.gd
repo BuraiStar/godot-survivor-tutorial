@@ -154,6 +154,13 @@ func _towards_owner() -> Vector2:
 	return global_position.direction_to(owner_pos)
 
 
+## Faces the way it walks; standing, it turns to its target.
+func get_facing_x() -> float:
+	if velocity.length() < 5.0 and is_instance_valid(_target):
+		return _target.global_position.x - global_position.x
+	return velocity.x
+
+
 func _get_target() -> BaseCharacter:
 	if _retarget_left <= 0.0 or not is_instance_valid(_target) or _target.health <= 0.0:
 		_retarget_left = RETARGET_TIME * randf_range(0.8, 1.2)

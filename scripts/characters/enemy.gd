@@ -41,6 +41,12 @@ const TYPE_STATS := {
 @export var preferred_distance: float = 0.0
 ## Sprite image; a Sprite2D and collision shape are created from it automatically.
 @export var texture: Texture2D
+## Or an animated sprite sheet (Aseprite-style JSON, see HeroAnimator):
+## idle/walk/move loop, attack plays on every attack.
+@export var sheet_json: String = ""
+
+## Sheet art is 42x42; drawn at half size (about 19 game pixels tall).
+const SHEET_SCALE := 0.5
 
 ## Scales the gold this enemy drops (set by the spawner from floor and difficulty).
 var gold_multiplier := 1.0
@@ -81,13 +87,24 @@ func _ready() -> void:
 	knockback_chance = KNOCKBACK_CHANCE[enemy_type]
 	_roll_modifiers()
 
+	var sheet_scale := 1.0
+	if sprite == null and sheet_json != "":
+		var sheet := HeroAnimator.load_from(sheet_json)
+		if sheet != null:
+			sprite = Sprite2D.new()
+			add_child(sprite)
+			sheet.name = "Animator"
+			add_child(sheet)
+			animator = sheet
+			sheet.attach(sprite)
+			sheet_scale = SHEET_SCALE
 	if sprite == null and texture != null:
 		sprite = Sprite2D.new()
 		sprite.texture = texture
 		add_child(sprite)
 	if sprite != null:
 		sprite.modulate = stats[3]
-		sprite.scale = Vector2.ONE * _size
+		sprite.scale = Vector2.ONE * _size * sheet_scale
 	if not get_children().any(func(child): return child is CollisionShape2D):
 		var collision := CollisionShape2D.new()
 		var circle := CircleShape2D.new()
@@ -157,6 +174,15 @@ func character_update(delta: float) -> void:
 	_show_dot_numbers(delta)
 	for modifier in modifiers:
 		modifier.update(self, delta)
+
+
+## Ranged enemies always face the player; others face the way they walk,
+## and turn to the player when they stop (to attack).
+func get_facing_x() -> float:
+	var player := get_player()
+	if player != null and (preferred_distance > 0.0 or velocity.length() < 5.0):
+		return player.global_position.x - global_position.x
+	return velocity.x
 
 
 func get_player() -> BaseCharacter:

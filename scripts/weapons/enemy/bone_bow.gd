@@ -1,6 +1,6 @@
 extends ProjectileWeapon
 class_name BoneBow
-## Skeleton ranged attack: slow arrows you can dodge.
+## Skeleton ranged attack: thrown bones (spinning) you can dodge.
 
 
 func _init() -> void:
@@ -13,3 +13,5 @@ func _init() -> void:
 	attacks_per_second = 0.5
 	projectile_speed = 140.0
 	projectile_color = Color(0.9, 0.88, 0.8)
+	projectile_sheet = "res://assets/characters/enemies/bone.json"
+	projectile_animation = "spin"

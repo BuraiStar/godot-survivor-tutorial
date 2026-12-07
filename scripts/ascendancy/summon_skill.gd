@@ -130,7 +130,10 @@ func make_minion(kind: String) -> Ally:
 	return minion
 
 
-## An Ally that looks like a skeleton (tinted).
+const SKELETON_SHEET := "res://assets/characters/enemies/skeleton_minion.json"
+
+## An Ally that looks like a skeleton (tinted): the animated sword skeleton
+## (idle, walk, attack), or the old still sprite if the sheet is missing.
 static func new_skeleton(tint: Color, size: float = 1.0) -> Ally:
 	var minion := Ally.new()
 	var sprite := Sprite2D.new()
@@ -139,6 +142,13 @@ static func new_skeleton(tint: Color, size: float = 1.0) -> Ally:
 	sprite.scale = Vector2.ONE * size
 	minion.add_child(sprite)
 	minion.sprite = sprite
+	var sheet := HeroAnimator.load_from(SKELETON_SHEET)
+	if sheet != null:
+		sheet.name = "Animator"
+		minion.add_child(sheet)
+		minion.animator = sheet
+		sheet.attach(sprite)
+		sprite.scale = Vector2.ONE * size * Enemy.SHEET_SCALE
 	minion.bar_colour = Color(0.6, 0.8, 1.0)
 	return minion
 

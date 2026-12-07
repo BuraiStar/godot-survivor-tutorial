@@ -42,6 +42,12 @@ var _already_hit: Array[BaseCharacter] = []
 
 var _distance_travelled: float = 0.0
 
+## Animated look (e.g. a spinning bone); empty = a plain coloured line.
+var frames: Array[Texture2D] = []
+var frames_per_second := 10.0
+var sprite_scale := 0.5
+var _anim_time := 0.0
+
 
 func _ready() -> void:
 	rotation = direction.angle()
@@ -51,6 +57,11 @@ func _ready() -> void:
 
 
 func _physics_process(delta: float) -> void:
+	if not frames.is_empty():
+		var before := int(_anim_time * frames_per_second)
+		_anim_time += delta
+		if int(_anim_time * frames_per_second) != before:
+			queue_redraw()
 	if homing > 0.0:
 		_steer(delta)
 	var step := speed * delta
@@ -136,4 +147,9 @@ func _bounce_from(from: BaseCharacter) -> bool:
 
 
 func _draw() -> void:
+	if not frames.is_empty():
+		var frame := frames[int(_anim_time * frames_per_second) % frames.size()]
+		var size := frame.get_size() * sprite_scale
+		draw_texture_rect(frame, Rect2(-size / 2.0, size), false)
+		return
 	draw_line(Vector2(-6, 0), Vector2(6, 0), color, 2.0)

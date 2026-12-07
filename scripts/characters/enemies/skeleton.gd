@@ -1,6 +1,6 @@
 extends Enemy
 class_name Skeleton
-## Normal enemy: fragile archer that keeps its distance and shoots bone arrows.
+## Normal enemy: fragile, keeps its distance and throws spinning bones.
 
 
 func _init() -> void:
@@ -10,7 +10,8 @@ func _init() -> void:
 	move_speed = 55.0
 	exp_reward = 8.0
 	preferred_distance = 110.0
-	texture = preload("res://assets/characters/skeleton.png")
+	texture = preload("res://assets/characters/skeleton.png")  # fallback
+	sheet_json = "res://assets/characters/enemies/skeleton.json"
 
 
 func create_starting_item() -> Item:

@@ -8,7 +8,8 @@ class_name HeroAnimator
 ##
 ## Tags used, by name or by name prefix plus a number (any count works):
 ##   idle     standing still (loops)
-##   run      moving (loops)
+##   run      moving (loops); "walk" or "move" work too
+##            (no idle? standing shows the first moving frame)
 ##   attackN  each time a skill attacks or casts (a random one)
 ##   summonN  summoning minions or Corpse Explosion (a random one)
 ##   deathN   dying (a random one, holds the last frame)
@@ -81,6 +82,7 @@ static func load_from(json_path: String) -> HeroAnimator:
 		atlas.atlas = sheet
 		atlas.region = rect
 		animator._frames.append(atlas)
+	animator.faces_left = bool(meta.get("facesLeft", true))
 	for tag in meta.get("frameTags", []):
 		animator._tags[tag["name"]] = Vector2i(int(tag["from"]), int(tag["to"]))
 		if tag.get("interruptible", false):
@@ -94,13 +96,33 @@ static func load_from(json_path: String) -> HeroAnimator:
 
 func attach(sprite_: Sprite2D) -> void:
 	sprite = sprite_
-	_switch("idle", false)
+	_switch(_base_tag(false), false)
 	_apply()
+
+
+## The looping animation for standing (false) or moving (true).
+func _base_tag(moving: bool) -> String:
+	var order := ["run", "walk", "move", "idle"] if moving else ["idle", "run", "walk", "move"]
+	for tag in order:
+		if _tags.has(tag):
+			return tag
+	return ""
+
+
+## All frames of one tag, in play order (projectiles use this).
+func get_frames(tag: String) -> Array[Texture2D]:
+	var out: Array[Texture2D] = []
+	if not _tags.has(tag):
+		return out
+	for i in _length(tag):
+		var range_: Vector2i = _tags[tag]
+		out.append(_frames[(range_.y - i) if _reversed.has(tag) else (range_.x + i)])
+	return out
 
 
 ## The first idle frame (portraits).
 func get_still() -> Texture2D:
-	var tag: Vector2i = _tags.get("idle", Vector2i.ZERO)
+	var tag: Vector2i = _tags.get(_base_tag(false), Vector2i.ZERO)
 	return _frames[tag.x] if tag.x < _frames.size() else null
 
 
@@ -161,16 +183,24 @@ func is_dead() -> bool:
 
 
 ## Called every physics frame by the character.
-func update(delta: float, velocity: Vector2) -> void:
+## facing_x: which way to face (sign), 0 = keep facing the same way.
+func update(delta: float, velocity: Vector2, facing_x: float = NAN) -> void:
 	if sprite == null:
 		return
-	if absf(velocity.x) > 0.1 and not _dead:
-		sprite.flip_h = (velocity.x > 0.0) if faces_left else (velocity.x < 0.0)
+	if is_nan(facing_x):
+		facing_x = velocity.x
+	if absf(facing_x) > 0.1 and not _dead:
+		sprite.flip_h = (facing_x > 0.0) if faces_left else (facing_x < 0.0)
+	var moving := velocity.length() > 5.0
 	if not _one_shot:
-		var wanted := "run" if velocity.length() > 5.0 else "idle"
-		if wanted != _current and _tags.has(wanted):
+		var wanted := _base_tag(moving)
+		if wanted != _current and wanted != "":
 			_switch(wanted, false)
-	_time += delta
+	# Standing still with no idle animation: hold the first moving frame.
+	var hold := not _one_shot and not moving and not _tags.has("idle")
+	_time = 0.0 if hold else _time + delta
+	if hold:
+		_frame = 0
 	var step := 1.0 / (_action_fps if _one_shot else fps)
 	while _time >= step:
 		_time -= step
@@ -180,7 +210,7 @@ func update(delta: float, velocity: Vector2) -> void:
 				_frame = _length(_current) - 1
 			elif _one_shot:
 				_one_shot = false
-				_switch("run" if velocity.length() > 5.0 else "idle", false)
+				_switch(_base_tag(moving), false)
 			else:
 				_frame = 0
 	_apply()

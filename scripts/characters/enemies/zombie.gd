@@ -9,7 +9,8 @@ func _init() -> void:
 	max_health = 15.0
 	move_speed = 40.0
 	exp_reward = 5.0
-	texture = preload("res://assets/characters/zombie.png")
+	texture = preload("res://assets/characters/zombie.png")  # fallback
+	sheet_json = "res://assets/characters/enemies/zombie.json"
 
 
 func create_starting_item() -> Item:
