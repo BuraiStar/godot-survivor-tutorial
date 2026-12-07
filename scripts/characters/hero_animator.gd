@@ -166,6 +166,15 @@ func play_action(name_: String, fit_time: float = 0.0) -> void:
 	_apply()
 
 
+## How long an action animation takes to play once (seconds).
+func get_duration(name_: String) -> float:
+	var options := _variants(name_)
+	if options.is_empty():
+		return 0.0
+	var tag: String = options[0]
+	return _length(tag) / float(_tag_fps.get(tag, ACTION_FPS))
+
+
 ## True while an animation marked "blocksAttacks" is playing.
 func is_blocking_attacks() -> bool:
 	return _one_shot and _blocks.has(_current)

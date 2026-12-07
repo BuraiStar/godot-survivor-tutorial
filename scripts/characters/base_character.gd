@@ -1088,9 +1088,12 @@ func add_relic(relic: Relic) -> void:
 ## Returns the velocity for this frame.
 func _update_player_movement(delta: float) -> Vector2:
 	dash_cooldown_left = maxf(dash_cooldown_left - delta, 0.0)
-	_slide_velocity *= exp(-SLIDE_DECAY * delta)
-	if _slide_velocity.length() < 2.0:
-		_slide_velocity = Vector2.ZERO
+	# Sliding after a dash: carried along, slowing to a stop as the dash
+	# animation ends. WASD can't steer until then.
+	if _slide_time_left > 0.0:
+		_slide_time_left -= delta
+		_dash_time_left = maxf(_dash_time_left - delta, 0.0)
+		return get_slide_velocity()
 	var direction := get_move_direction()
 	if direction != Vector2.ZERO:
 		_facing = direction.normalized()
@@ -1108,7 +1111,7 @@ func _update_player_movement(delta: float) -> Vector2:
 	if _dash_time_left > 0.0:
 		_dash_time_left -= delta
 		if dash_is_blink:
-			return _slide_velocity  # blinked: only the landing slide moves her
+			return Vector2.ZERO  # blinked: stands still for that moment
 		_spawn_dash_ghost()
 		return _dash_direction * dash_distance / dash_duration
 
@@ -1130,7 +1133,7 @@ func _update_player_movement(delta: float) -> Vector2:
 	var speed := move_speed * (1.0 + move_speed_bonus) * (sprint_multiplier if sprinting else 1.0)
 	if ascendancy != null:
 		speed *= ascendancy.get_move_speed_multiplier()
-	return direction * speed * (1.0 - chill_amount) + _slide_velocity
+	return direction * speed * (1.0 - chill_amount)
 
 
 ## Teleports up to dash_distance in direction, instantly. It passes over
@@ -1415,12 +1418,25 @@ func get_facing_x() -> float:
 	return velocity.x
 
 
-## After a blink (or stepping out of a portal) she skids to a stop:
-## starts at SLIDE_SPEED and slows down (about SLIDE_SPEED / SLIDE_DECAY
-## pixels in all). Only heroes with a dash animation slide.
-const SLIDE_SPEED := 150.0
-const SLIDE_DECAY := 5.0
-var _slide_velocity := Vector2.ZERO
+## After a blink (or stepping out of a portal) she slides on: starts at
+## SLIDE_SPEED in the dash direction and slows evenly to a stop exactly when
+## the dash animation ends (distance = SLIDE_SPEED x animation time / 2).
+## Movement keys can't change the direction until then. Only heroes with a
+## dash animation slide.
+const SLIDE_SPEED := 160.0
+var _slide_direction := Vector2.ZERO
+var _slide_duration := 0.0
+var _slide_time_left := 0.0
+
+
+func get_slide_velocity() -> Vector2:
+	if _slide_time_left <= 0.0 or _slide_duration <= 0.0:
+		return Vector2.ZERO
+	return _slide_direction * SLIDE_SPEED * (_slide_time_left / _slide_duration)
+
+
+func is_sliding() -> bool:
+	return _slide_time_left > 0.0
 
 
 ## Coming out of a portal into a room, or dashing: the dash animation.
@@ -1430,7 +1446,9 @@ func play_dash_animation(slide_direction: Vector2 = Vector2.ZERO) -> void:
 		return
 	animator.play_action("dash")
 	if slide_direction != Vector2.ZERO:
-		_slide_velocity = slide_direction.normalized() * SLIDE_SPEED
+		_slide_direction = slide_direction.normalized()
+		_slide_duration = animator.get_duration("dash")
+		_slide_time_left = _slide_duration
 
 
 func gain_exp(amount: float) -> void:

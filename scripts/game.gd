@@ -101,9 +101,15 @@ func _ready() -> void:
 		ui.show_banner(room.get_layout_name(), 2.0)
 
 
+## Play the dash (slide) when the hero enters a room. Off by default.
+const DASH_OUT_OF_PORTAL := false
+
+
 ## Once the room has faded in, she steps out of the portal: the dash
-## animation, skidding a little to a stop.
+## animation, skidding a little to a stop (only if DASH_OUT_OF_PORTAL).
 func _step_out_of_portal() -> void:
+	if not DASH_OUT_OF_PORTAL:
+		return
 	if SceneTransition.is_busy():
 		await SceneTransition.finished
 	if is_instance_valid(player) and player.health > 0.0:
