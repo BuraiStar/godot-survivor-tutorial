@@ -14,7 +14,14 @@ class_name HeroAnimator
 ##   deathN   dying (a random one, holds the last frame)
 ##   dash     dashing/blinking, and coming out of a portal into a room
 ## A tag with direction "reverse" plays from its last frame to its first.
+##
+## Priority: an animation that is playing can only be cut off by one with a
+## HIGHER priority; anything equal or lower is skipped until it finishes.
+## Give a tag "priority": N in the JSON to change it; otherwise the default
+## for its group is used (DEFAULT_PRIORITY). Death always wins.
 
+## Default priorities by name (a tag "summon2" uses "summon"'s).
+const DEFAULT_PRIORITY := {"attack": 10, "summon": 20, "dash": 30}
 const ACTION_FPS := 14.0  ## attacks, summons and dashes play a bit faster
 
 var sprite: Sprite2D
@@ -24,6 +31,7 @@ var fps := 10.0
 
 var _frames: Array[Texture2D] = []
 var _tags := {}  # name -> Vector2i(from, to)
+var _priority := {}  # tag name -> priority from the JSON, if given
 var _reversed := {}  # names of tags played backwards (direction "reverse")
 var _current := ""
 var _frame := 0
@@ -70,6 +78,8 @@ static func load_from(json_path: String) -> HeroAnimator:
 		animator._frames.append(atlas)
 	for tag in meta.get("frameTags", []):
 		animator._tags[tag["name"]] = Vector2i(int(tag["from"]), int(tag["to"]))
+		if tag.has("priority"):
+			animator._priority[tag["name"]] = int(tag["priority"])
 		if tag.get("direction", "forward") == "reverse":
 			animator._reversed[tag["name"]] = true
 	return animator
@@ -96,19 +106,29 @@ func has_animation(name_: String) -> bool:
 func play_action(name_: String, fit_time: float = 0.0) -> void:
 	if _dead:
 		return
-	# Don't restart an attack/summon that is still playing; dashes always win.
-	if _one_shot and name_ != "dash" and _current.begins_with(name_):
-		return
 	var options := _variants(name_)
 	if options.is_empty():
 		return
 	var chosen: String = options.pick_random()
+	# Only a higher priority cuts off the animation that is playing.
+	if _one_shot and get_priority(chosen) <= get_priority(_current):
+		return
 	_switch(chosen, true)
 	var length := _length(chosen)
 	_action_fps = ACTION_FPS
 	if fit_time > 0.0:
 		_action_fps = maxf(ACTION_FPS, length / fit_time)
 	_apply()
+
+
+## A tag's priority: its own from the JSON, else its group's default.
+func get_priority(tag: String) -> int:
+	if _priority.has(tag):
+		return _priority[tag]
+	for group in DEFAULT_PRIORITY:
+		if tag.begins_with(group):
+			return DEFAULT_PRIORITY[group]
+	return 0
 
 
 func play_death() -> float:

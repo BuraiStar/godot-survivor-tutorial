@@ -43,25 +43,29 @@
     "name": "attack1",
     "from": 10,
     "to": 13,
-    "direction": "forward"
+    "direction": "forward",
+    "priority": 10
    },
    {
     "name": "attack2",
     "from": 14,
     "to": 21,
-    "direction": "forward"
+    "direction": "forward",
+    "priority": 10
    },
    {
     "name": "summon1",
     "from": 22,
     "to": 29,
-    "direction": "forward"
+    "direction": "forward",
+    "priority": 20
    },
    {
     "name": "attack3",
     "from": 30,
     "to": 46,
-    "direction": "forward"
+    "direction": "forward",
+    "priority": 10
    },
    {
     "name": "death1",
@@ -79,19 +83,22 @@
     "name": "summon2",
     "from": 62,
     "to": 69,
-    "direction": "forward"
+    "direction": "forward",
+    "priority": 20
    },
    {
     "name": "attack4",
     "from": 70,
     "to": 77,
-    "direction": "forward"
+    "direction": "forward",
+    "priority": 10
    },
    {
     "name": "dash",
     "from": 79,
     "to": 87,
-    "direction": "reverse"
+    "direction": "reverse",
+    "priority": 30
    },
    {
     "name": "run",
