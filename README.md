@@ -1,6 +1,6 @@
 # Exile Onslaught
 
-A Vampire Survivors x Path of Exile style game, made with Godot 4.2.
+A Vampire Survivors x Path of Exile style game, made with Godot 4.7 (4.7.2).
 
 ## How a run works
 
