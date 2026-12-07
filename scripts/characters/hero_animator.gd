@@ -13,6 +13,7 @@ class_name HeroAnimator
 ##   summonN  summoning minions or Corpse Explosion (a random one)
 ##   deathN   dying (a random one, holds the last frame)
 ##   dash     dashing/blinking, and coming out of a portal into a room
+## A tag with direction "reverse" plays from its last frame to its first.
 
 const ACTION_FPS := 14.0  ## attacks, summons and dashes play a bit faster
 
@@ -23,6 +24,7 @@ var fps := 10.0
 
 var _frames: Array[Texture2D] = []
 var _tags := {}  # name -> Vector2i(from, to)
+var _reversed := {}  # names of tags played backwards (direction "reverse")
 var _current := ""
 var _frame := 0
 var _time := 0.0
@@ -68,6 +70,8 @@ static func load_from(json_path: String) -> HeroAnimator:
 		animator._frames.append(atlas)
 	for tag in meta.get("frameTags", []):
 		animator._tags[tag["name"]] = Vector2i(int(tag["from"]), int(tag["to"]))
+		if tag.get("direction", "forward") == "reverse":
+			animator._reversed[tag["name"]] = true
 	return animator
 
 
@@ -172,6 +176,7 @@ func _switch(tag: String, one_shot: bool) -> void:
 func _apply() -> void:
 	if sprite == null or not _tags.has(_current):
 		return
-	var index: int = _tags[_current].x + _frame
+	var range_: Vector2i = _tags[_current]
+	var index: int = (range_.y - _frame) if _reversed.has(_current) else (range_.x + _frame)
 	if index < _frames.size():
 		sprite.texture = _frames[index]

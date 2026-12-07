@@ -60,12 +60,6 @@
    {
     "name": "attack3",
     "from": 30,
-    "to": 37,
-    "direction": "forward"
-   },
-   {
-    "name": "attack4",
-    "from": 38,
     "to": 46,
     "direction": "forward"
    },
@@ -88,16 +82,16 @@
     "direction": "forward"
    },
    {
-    "name": "summon3",
+    "name": "attack4",
     "from": 70,
     "to": 77,
     "direction": "forward"
    },
    {
     "name": "dash",
-    "from": 78,
-    "to": 80,
-    "direction": "forward"
+    "from": 79,
+    "to": 87,
+    "direction": "reverse"
    },
    {
     "name": "run",

@@ -63,7 +63,7 @@ func _ready() -> void:
 	player.position = Vector2.ZERO
 	player.velocity = Vector2.ZERO
 	add_child(player)
-	player.play_dash_animation()  # stepping out of the portal
+	_step_out_of_portal()
 	Lighting.attach_player_light(player)
 
 	spawner = EnemySpawner.new()
@@ -99,6 +99,14 @@ func _ready() -> void:
 	_place_encounter(room)
 	if room.layout != MapNode.Layout.OPEN:
 		ui.show_banner(room.get_layout_name(), 2.0)
+
+
+## Once the room has faded in, she steps out of the portal (dash animation).
+func _step_out_of_portal() -> void:
+	if SceneTransition.is_busy():
+		await SceneTransition.finished
+	if is_instance_valid(player) and player.health > 0.0:
+		player.play_dash_animation()
 
 
 ## Picks where the chests go now (so the seed decides it); they appear later.

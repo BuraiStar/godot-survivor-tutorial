@@ -7,6 +7,9 @@ const FADE_TIME := 0.3
 var _rect: ColorRect
 var _busy := false
 
+## The new scene has fully faded in.
+signal finished
+
 
 func _ready() -> void:
 	layer = 100  # above every other UI
@@ -46,3 +49,4 @@ func change_scene(path: String, before_change: Callable = Callable()) -> void:
 	await tween.finished
 	_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_busy = false
+	finished.emit()
