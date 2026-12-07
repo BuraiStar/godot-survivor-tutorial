@@ -92,28 +92,20 @@
     "interruptible": false
    },
    {
-    "name": "attack4",
-    "from": 70,
-    "to": 77,
-    "direction": "forward",
-    "priority": 10,
-    "interruptible": true
-   },
-   {
-    "name": "dash",
-    "from": 79,
-    "to": 87,
-    "direction": "reverse",
-    "priority": 30,
-    "interruptible": false,
-    "fps": 8,
-    "blocksAttacks": true
-   },
-   {
     "name": "run",
     "from": 81,
     "to": 98,
     "direction": "forward"
+   },
+   {
+    "name": "dash",
+    "from": 70,
+    "to": 77,
+    "direction": "forward",
+    "priority": 30,
+    "interruptible": false,
+    "fps": 8,
+    "blocksAttacks": true
    }
   ],
   "layers": [

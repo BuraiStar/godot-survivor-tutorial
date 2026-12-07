@@ -1088,6 +1088,9 @@ func add_relic(relic: Relic) -> void:
 ## Returns the velocity for this frame.
 func _update_player_movement(delta: float) -> Vector2:
 	dash_cooldown_left = maxf(dash_cooldown_left - delta, 0.0)
+	_slide_velocity *= exp(-SLIDE_DECAY * delta)
+	if _slide_velocity.length() < 2.0:
+		_slide_velocity = Vector2.ZERO
 	var direction := get_move_direction()
 	if direction != Vector2.ZERO:
 		_facing = direction.normalized()
@@ -1105,7 +1108,7 @@ func _update_player_movement(delta: float) -> Vector2:
 	if _dash_time_left > 0.0:
 		_dash_time_left -= delta
 		if dash_is_blink:
-			return Vector2.ZERO  # blinked: stands still for that moment
+			return _slide_velocity  # blinked: only the landing slide moves her
 		_spawn_dash_ghost()
 		return _dash_direction * dash_distance / dash_duration
 
@@ -1127,7 +1130,7 @@ func _update_player_movement(delta: float) -> Vector2:
 	var speed := move_speed * (1.0 + move_speed_bonus) * (sprint_multiplier if sprinting else 1.0)
 	if ascendancy != null:
 		speed *= ascendancy.get_move_speed_multiplier()
-	return direction * speed * (1.0 - chill_amount)
+	return direction * speed * (1.0 - chill_amount) + _slide_velocity
 
 
 ## Teleports up to dash_distance in direction, instantly. It passes over
@@ -1155,13 +1158,18 @@ func blink(direction: Vector2) -> void:
 	untargetable_time = maxf(untargetable_time, BLINK_INVULNERABLE)
 	_dash_time_left = BLINK_INVULNERABLE  # a moment of not being hit
 	_dash_direction = Vector2.ZERO
-	play_dash_animation()
+	play_dash_animation(direction)
 	if get_parent() != null:
 		AscFx.flash(get_parent(), start, "implode", Color(0.75, 0.5, 1.0), 14.0, 0.25)
 		AscFx.flash(get_parent(), landing, "ring", Color(0.75, 0.5, 1.0), 16.0, 0.3)
 		_spawn_dash_ghost_at(start + (sprite.position if sprite != null else Vector2.ZERO))
 	if ascendancy != null:
 		ascendancy.on_dash()
+
+
+## The way the player last moved (or is facing).
+func get_facing_direction() -> Vector2:
+	return _facing
 
 
 func is_dashing() -> bool:
@@ -1407,10 +1415,22 @@ func get_facing_x() -> float:
 	return velocity.x
 
 
+## After a blink (or stepping out of a portal) she skids to a stop:
+## starts at SLIDE_SPEED and slows down (about SLIDE_SPEED / SLIDE_DECAY
+## pixels in all). Only heroes with a dash animation slide.
+const SLIDE_SPEED := 150.0
+const SLIDE_DECAY := 5.0
+var _slide_velocity := Vector2.ZERO
+
+
 ## Coming out of a portal into a room, or dashing: the dash animation.
-func play_dash_animation() -> void:
-	if animator != null:
-		animator.play_action("dash")
+## slide_direction: which way to skid while it plays (none = no skid).
+func play_dash_animation(slide_direction: Vector2 = Vector2.ZERO) -> void:
+	if animator == null or not animator.has_animation("dash"):
+		return
+	animator.play_action("dash")
+	if slide_direction != Vector2.ZERO:
+		_slide_velocity = slide_direction.normalized() * SLIDE_SPEED
 
 
 func gain_exp(amount: float) -> void:
