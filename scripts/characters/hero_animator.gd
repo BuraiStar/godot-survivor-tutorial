@@ -19,6 +19,10 @@ class_name HeroAnimator
 ## HIGHER priority; anything equal or lower is skipped until it finishes.
 ## Give a tag "priority": N in the JSON to change it; otherwise the default
 ## for its group is used (DEFAULT_PRIORITY). Death always wins.
+##
+## Interruptible: a tag with "interruptible": true can also be cut off by
+## an animation of the SAME priority (or higher), so two attacks in a row
+## play twice, the second restarting it. Lower priorities still can't.
 
 ## Default priorities by name (a tag "summon2" uses "summon"'s).
 const DEFAULT_PRIORITY := {"attack": 10, "summon": 20, "dash": 30}
@@ -31,6 +35,7 @@ var fps := 10.0
 
 var _frames: Array[Texture2D] = []
 var _tags := {}  # name -> Vector2i(from, to)
+var _interruptible := {}  # tag names marked "interruptible": true
 var _priority := {}  # tag name -> priority from the JSON, if given
 var _reversed := {}  # names of tags played backwards (direction "reverse")
 var _current := ""
@@ -78,6 +83,8 @@ static func load_from(json_path: String) -> HeroAnimator:
 		animator._frames.append(atlas)
 	for tag in meta.get("frameTags", []):
 		animator._tags[tag["name"]] = Vector2i(int(tag["from"]), int(tag["to"]))
+		if tag.get("interruptible", false):
+			animator._interruptible[tag["name"]] = true
 		if tag.has("priority"):
 			animator._priority[tag["name"]] = int(tag["priority"])
 		if tag.get("direction", "forward") == "reverse":
@@ -110,9 +117,15 @@ func play_action(name_: String, fit_time: float = 0.0) -> void:
 	if options.is_empty():
 		return
 	var chosen: String = options.pick_random()
-	# Only a higher priority cuts off the animation that is playing.
-	if _one_shot and get_priority(chosen) <= get_priority(_current):
-		return
+	# Only a higher priority cuts off the animation that is playing (or an
+	# equal one, if the playing one is interruptible).
+	if _one_shot:
+		var new_priority := get_priority(chosen)
+		var old_priority := get_priority(_current)
+		var cuts := new_priority > old_priority \
+			or (new_priority == old_priority and _interruptible.has(_current))
+		if not cuts:
+			return
 	_switch(chosen, true)
 	var length := _length(chosen)
 	_action_fps = ACTION_FPS
