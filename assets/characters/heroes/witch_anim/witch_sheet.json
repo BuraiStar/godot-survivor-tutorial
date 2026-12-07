@@ -104,7 +104,8 @@
     "direction": "forward",
     "priority": 30,
     "interruptible": false,
-    "blocksAttacks": true
+    "blocksAttacks": true,
+    "fps": 28
    }
   ],
   "layers": [

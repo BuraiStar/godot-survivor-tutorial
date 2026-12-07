@@ -1423,7 +1423,7 @@ func get_facing_x() -> float:
 ## the dash animation ends (distance = SLIDE_SPEED x animation time / 2).
 ## Movement keys can't change the direction until then. Only heroes with a
 ## dash animation slide.
-const SLIDE_SPEED := 160.0
+const SLIDE_SPEED := 320.0
 var _slide_direction := Vector2.ZERO
 var _slide_duration := 0.0
 var _slide_time_left := 0.0
