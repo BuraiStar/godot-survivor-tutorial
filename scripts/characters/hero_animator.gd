@@ -1,0 +1,177 @@
+extends Node
+class_name HeroAnimator
+## Plays a hero's sprite-sheet animations on its Sprite2D.
+##
+## Reads an Aseprite JSON export: frames + meta.frameTags (name, from, to).
+## If the export is a single image holding a grid (one frame), the grid is
+## cut with meta.cellSize (42x42 for the witch) in reading order.
+##
+## Tags used, by name or by name prefix plus a number (any count works):
+##   idle     standing still (loops)
+##   run      moving (loops)
+##   attackN  each time a skill attacks or casts (a random one)
+##   summonN  summoning minions or Corpse Explosion (a random one)
+##   deathN   dying (a random one, holds the last frame)
+##   dash     dashing/blinking, and coming out of a portal into a room
+
+const ACTION_FPS := 14.0  ## attacks, summons and dashes play a bit faster
+
+var sprite: Sprite2D
+## The art faces left, so the sprite flips when moving right.
+var faces_left := true
+var fps := 10.0
+
+var _frames: Array[Texture2D] = []
+var _tags := {}  # name -> Vector2i(from, to)
+var _current := ""
+var _frame := 0
+var _time := 0.0
+var _one_shot := false
+var _action_fps := 10.0
+var _dead := false
+
+
+## Loads the animations from an Aseprite JSON (with the sheet next to it).
+static func load_from(json_path: String) -> HeroAnimator:
+	var file := FileAccess.open(json_path, FileAccess.READ)
+	if file == null:
+		return null
+	var data = JSON.parse_string(file.get_as_text())
+	if typeof(data) != TYPE_DICTIONARY:
+		return null
+	var meta: Dictionary = data.get("meta", {})
+	var sheet: Texture2D = load(json_path.get_base_dir().path_join(meta.get("image", "")))
+	if sheet == null:
+		return null
+	var animator := HeroAnimator.new()
+	var rects: Array[Rect2] = []
+	var frames = data.get("frames", {})
+	var list: Array = frames.values() if frames is Dictionary else frames
+	if list.size() > 1:
+		for f in list:
+			var r: Dictionary = f["frame"]
+			rects.append(Rect2(r["x"], r["y"], r["w"], r["h"]))
+		if list.size() > 0 and list[0].has("duration"):
+			animator.fps = 1000.0 / float(list[0]["duration"])
+	else:
+		var cell: Dictionary = meta.get("cellSize", {"w": 42, "h": 42})
+		var size := sheet.get_size()
+		for y in int(size.y / cell["h"]):
+			for x in int(size.x / cell["w"]):
+				rects.append(Rect2(x * cell["w"], y * cell["h"], cell["w"], cell["h"]))
+		if list.size() == 1 and list[0].has("duration"):
+			animator.fps = 1000.0 / float(list[0]["duration"])
+	for rect in rects:
+		var atlas := AtlasTexture.new()
+		atlas.atlas = sheet
+		atlas.region = rect
+		animator._frames.append(atlas)
+	for tag in meta.get("frameTags", []):
+		animator._tags[tag["name"]] = Vector2i(int(tag["from"]), int(tag["to"]))
+	return animator
+
+
+func attach(sprite_: Sprite2D) -> void:
+	sprite = sprite_
+	_switch("idle", false)
+	_apply()
+
+
+## The first idle frame (portraits).
+func get_still() -> Texture2D:
+	var tag: Vector2i = _tags.get("idle", Vector2i.ZERO)
+	return _frames[tag.x] if tag.x < _frames.size() else null
+
+
+func has_animation(name_: String) -> bool:
+	return not _variants(name_).is_empty()
+
+
+## Plays name (or a random nameN variant) once, then returns to idle/run.
+## fit_time > 0 speeds it up so it finishes within that many seconds.
+func play_action(name_: String, fit_time: float = 0.0) -> void:
+	if _dead:
+		return
+	# Don't restart an attack/summon that is still playing; dashes always win.
+	if _one_shot and name_ != "dash" and _current.begins_with(name_):
+		return
+	var options := _variants(name_)
+	if options.is_empty():
+		return
+	var chosen: String = options.pick_random()
+	_switch(chosen, true)
+	var length := _length(chosen)
+	_action_fps = ACTION_FPS
+	if fit_time > 0.0:
+		_action_fps = maxf(ACTION_FPS, length / fit_time)
+	_apply()
+
+
+func play_death() -> float:
+	var options := _variants("death")
+	if options.is_empty():
+		return 0.0
+	_dead = true
+	var chosen: String = options.pick_random()
+	_switch(chosen, true)
+	_action_fps = fps
+	_apply()
+	return _length(chosen) / fps
+
+
+func is_dead() -> bool:
+	return _dead
+
+
+## Called every physics frame by the character.
+func update(delta: float, velocity: Vector2) -> void:
+	if sprite == null:
+		return
+	if absf(velocity.x) > 0.1 and not _dead:
+		sprite.flip_h = (velocity.x > 0.0) if faces_left else (velocity.x < 0.0)
+	if not _one_shot:
+		var wanted := "run" if velocity.length() > 5.0 else "idle"
+		if wanted != _current and _tags.has(wanted):
+			_switch(wanted, false)
+	_time += delta
+	var step := 1.0 / (_action_fps if _one_shot else fps)
+	while _time >= step:
+		_time -= step
+		_frame += 1
+		if _frame >= _length(_current):
+			if _dead:
+				_frame = _length(_current) - 1
+			elif _one_shot:
+				_one_shot = false
+				_switch("run" if velocity.length() > 5.0 else "idle", false)
+			else:
+				_frame = 0
+	_apply()
+
+
+func _variants(name_: String) -> Array:
+	var found := []
+	for tag in _tags:
+		if tag == name_ or (tag.begins_with(name_) and tag.substr(name_.length()).is_valid_int()):
+			found.append(tag)
+	return found
+
+
+func _length(tag: String) -> int:
+	var range_: Vector2i = _tags.get(tag, Vector2i.ZERO)
+	return range_.y - range_.x + 1
+
+
+func _switch(tag: String, one_shot: bool) -> void:
+	_current = tag
+	_frame = 0
+	_time = 0.0
+	_one_shot = one_shot
+
+
+func _apply() -> void:
+	if sprite == null or not _tags.has(_current):
+		return
+	var index: int = _tags[_current].x + _frame
+	if index < _frames.size():
+		sprite.texture = _frames[index]

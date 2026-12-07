@@ -9,9 +9,31 @@ const FOLDER := "res://assets/characters/heroes/"
 ## canvas_items), so every pixel of the 64x64 art still shows.
 const SCALE := 0.5
 
+## Heroes with an animated sprite sheet (Aseprite JSON export). These use
+## the sheet for every animation and keep it after ascending.
+const ANIMATED := {
+	"Witch": "res://assets/characters/heroes/witch_anim/witch_sheet.json",
+}
+## Sheet cells are 42x42; at 2/3 scale each art pixel is exactly 2 screen
+## pixels at 1080p (the 640x360 game is drawn 3x).
+const ANIMATED_SCALE := 2.0 / 3.0
+
+
+## An animator for this class, or null if it has no sprite sheet.
+static func make_animator(hero_name: String) -> HeroAnimator:
+	if not ANIMATED.has(hero_name):
+		return null
+	return HeroAnimator.load_from(ANIMATED[hero_name])
+
 
 ## The sprite for a class ("Witch") or an ascendancy id ("queen_of_death").
 static func get_texture(id: String) -> Texture2D:
+	if ANIMATED.has(id):
+		var animator := make_animator(id)
+		if animator != null:
+			var still := animator.get_still()
+			animator.free()
+			return still
 	var path := FOLDER + id.to_lower() + ".png"
 	if ResourceLoader.exists(path):
 		return load(path)
@@ -30,6 +52,8 @@ static func for_character(character: BaseCharacter) -> Texture2D:
 
 ## Puts the right sprite on the character (call after ascending).
 static func apply(character: BaseCharacter) -> void:
+	if character.animator != null:
+		return  # the sprite sheet stays after ascending
 	if character.sprite != null:
 		character.sprite.texture = for_character(character)
 		character.sprite.modulate = Color.WHITE

@@ -38,7 +38,7 @@ var _pending_chests: Array[Vector2] = []
 func _ready() -> void:
 	if not RunState.is_running():
 		# Launched game.tscn directly from the editor: start a quick test run.
-		RunState.start_run(1)
+		RunState.start_run(0)
 		RunState.enter_node(RunState.map[1][0])
 	var room := RunState.current_node
 	room_type = room.type
@@ -63,6 +63,7 @@ func _ready() -> void:
 	player.position = Vector2.ZERO
 	player.velocity = Vector2.ZERO
 	add_child(player)
+	player.play_dash_animation()  # stepping out of the portal
 	Lighting.attach_player_light(player)
 
 	spawner = EnemySpawner.new()

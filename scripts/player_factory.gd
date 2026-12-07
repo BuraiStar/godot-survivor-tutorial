@@ -18,6 +18,13 @@ static func create(hero_script: Script, tint: Color = Color.WHITE) -> BaseCharac
 	sprite.scale = Vector2.ONE * HeroSprites.SCALE
 	character.add_child(sprite)
 	character.sprite = sprite
+	var animator := HeroSprites.make_animator(character.character_name)
+	if animator != null:
+		animator.name = "Animator"
+		sprite.scale = Vector2.ONE * HeroSprites.ANIMATED_SCALE
+		character.add_child(animator)
+		character.animator = animator
+		animator.attach(sprite)
 
 	var collision := CollisionShape2D.new()
 	var circle := CircleShape2D.new()

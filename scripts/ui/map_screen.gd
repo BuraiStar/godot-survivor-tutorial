@@ -9,7 +9,7 @@ var _ui: GameUI
 
 func _ready() -> void:
 	if not RunState.is_running():
-		RunState.start_run(1)  # launched map.tscn directly from the editor
+		RunState.start_run(0)  # launched map.tscn directly from the editor
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 
 	_board = MapBoard.new()

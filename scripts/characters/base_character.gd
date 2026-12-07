@@ -47,6 +47,9 @@ const ATTRIBUTE_POINTS_PER_LEVEL := 3
 @export var move_speed: float = 100.0
 ## Optional: flipped to face the direction the character moves.
 @export var sprite: Sprite2D
+## Plays sprite-sheet animations (idle, run, attack, summon, death, dash)
+## for heroes that have one; null otherwise.
+var animator: HeroAnimator
 
 @export_group("Movement")
 ## Shift + move: move_speed is multiplied by this while you have stamina.
@@ -801,6 +804,8 @@ func _refresh_skill(index: int) -> void:
 ## delta = seconds since the last frame, so multiply anything time-based by it.
 func _physics_process(delta: float) -> void:
 	if health <= 0.0:
+		if animator != null:
+			animator.update(delta, Vector2.ZERO)  # the death animation
 		return
 	if mana < max_mana and mana_regen > 0.0:
 		restore_mana(mana_regen * delta)
@@ -820,7 +825,9 @@ func _physics_process(delta: float) -> void:
 		move_and_slide()
 	if _knockback_time > 0.0:
 		_update_knockback(delta)
-	if sprite != null and absf(velocity.x) > 0.1:
+	if animator != null:
+		animator.update(delta, velocity)
+	elif sprite != null and absf(velocity.x) > 0.1:
 		sprite.flip_h = velocity.x < 0.0
 	_animate_sprite(delta)
 
@@ -1021,6 +1028,12 @@ func modify_projectile(projectile: Projectile, weapon: Weapon) -> void:
 
 ## After one of this character's skills attacks or casts (spell echoes).
 func on_skill_used(weapon: Weapon, target: BaseCharacter) -> void:
+	if animator != null:
+		var interval := 1.0 / maxf(weapon.get_attacks_per_second(), 0.01)
+		if weapon is SummonSkill or weapon is CorpseExplosion:
+			animator.play_action("summon", interval)
+		else:
+			animator.play_action("attack", interval)
 	if ascendancy != null:
 		ascendancy.on_skill_used(weapon, target)
 
@@ -1081,6 +1094,7 @@ func _update_player_movement(delta: float) -> Vector2:
 		_dash_direction = _facing
 		_dash_time_left = dash_duration
 		dash_cooldown_left = dash_cooldown
+		play_dash_animation()
 		if ascendancy != null:
 			ascendancy.on_dash()
 	if _dash_time_left > 0.0:
@@ -1136,6 +1150,7 @@ func blink(direction: Vector2) -> void:
 	untargetable_time = maxf(untargetable_time, BLINK_INVULNERABLE)
 	_dash_time_left = BLINK_INVULNERABLE  # a moment of not being hit
 	_dash_direction = Vector2.ZERO
+	play_dash_animation()
 	if get_parent() != null:
 		AscFx.flash(get_parent(), start, "implode", Color(0.75, 0.5, 1.0), 14.0, 0.25)
 		AscFx.flash(get_parent(), landing, "ring", Color(0.75, 0.5, 1.0), 16.0, 0.3)
@@ -1190,7 +1205,9 @@ func _animate_sprite(delta: float) -> void:
 		sprite.rotation = lerpf(sprite.rotation, 0.0, follow)
 		sprite.position.y = _sprite_base_position.y - get_leap_offset()
 		return
-	if is_dashing() and not dash_is_blink:
+	if animator != null:
+		pass  # the sprite sheet animates walking and dashing itself
+	elif is_dashing() and not dash_is_blink:
 		var side := signf(_dash_direction.x) if absf(_dash_direction.x) > 0.1 else (-1.0 if sprite.flip_h else 1.0)
 		target_rotation = DASH_TILT * side
 		_anim_time = 0.0
@@ -1364,12 +1381,25 @@ func add_shield(amount: float) -> void:
 
 
 func die() -> void:
+	if animator != null and not is_enemy_type:
+		# Play the death animation; the death screen waits for it.
+		death_animation_time = animator.play_death()
 	died.emit()
 	if is_enemy_type:
 		queue_free()
-	else:
+	elif death_animation_time <= 0.0:
 		# Keep the player node (and its camera) around for the death screen.
 		hide()
+
+
+## How long the death animation runs (0 = none); read by the death screen.
+var death_animation_time := 0.0
+
+
+## Coming out of a portal into a room, or dashing: the dash animation.
+func play_dash_animation() -> void:
+	if animator != null:
+		animator.play_action("dash")
 
 
 func gain_exp(amount: float) -> void:

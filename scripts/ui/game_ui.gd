@@ -134,6 +134,9 @@ func check_ascendancy() -> void:
 
 
 func _on_player_died() -> void:
+	# Let the death animation play out first.
+	if player.death_animation_time > 0.0:
+		await get_tree().create_timer(player.death_animation_time + 0.4).timeout
 	show_end_screen(false)
 
 

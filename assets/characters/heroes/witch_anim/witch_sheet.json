@@ -1,0 +1,122 @@
+{
+ "frames": {
+  "Witch Sprite Generation 1-Sheet-Sheet.aseprite": {
+   "frame": {
+    "x": 0,
+    "y": 0,
+    "w": 420,
+    "h": 420
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 420,
+    "h": 420
+   },
+   "sourceSize": {
+    "w": 420,
+    "h": 420
+   },
+   "duration": 100
+  }
+ },
+ "meta": {
+  "app": "https://www.aseprite.org/",
+  "version": "1.3.18.6-20-g83d394b3e-dev",
+  "image": "witch_sheet.png",
+  "format": "RGBA8888",
+  "size": {
+   "w": 420,
+   "h": 420
+  },
+  "scale": "1",
+  "frameTags": [
+   {
+    "name": "idle",
+    "from": 0,
+    "to": 9,
+    "direction": "forward"
+   },
+   {
+    "name": "attack1",
+    "from": 10,
+    "to": 13,
+    "direction": "forward"
+   },
+   {
+    "name": "attack2",
+    "from": 14,
+    "to": 21,
+    "direction": "forward"
+   },
+   {
+    "name": "summon1",
+    "from": 22,
+    "to": 29,
+    "direction": "forward"
+   },
+   {
+    "name": "attack3",
+    "from": 30,
+    "to": 37,
+    "direction": "forward"
+   },
+   {
+    "name": "attack4",
+    "from": 38,
+    "to": 46,
+    "direction": "forward"
+   },
+   {
+    "name": "death1",
+    "from": 47,
+    "to": 53,
+    "direction": "forward"
+   },
+   {
+    "name": "death2",
+    "from": 54,
+    "to": 61,
+    "direction": "forward"
+   },
+   {
+    "name": "summon2",
+    "from": 62,
+    "to": 69,
+    "direction": "forward"
+   },
+   {
+    "name": "summon3",
+    "from": 70,
+    "to": 77,
+    "direction": "forward"
+   },
+   {
+    "name": "dash",
+    "from": 78,
+    "to": 80,
+    "direction": "forward"
+   },
+   {
+    "name": "run",
+    "from": 81,
+    "to": 98,
+    "direction": "forward"
+   }
+  ],
+  "layers": [
+   {
+    "name": "Layer 1",
+    "opacity": 255,
+    "blendMode": "normal"
+   }
+  ],
+  "slices": [],
+  "cellSize": {
+   "w": 42,
+   "h": 42
+  }
+ }
+}
