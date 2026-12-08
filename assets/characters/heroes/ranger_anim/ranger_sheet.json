@@ -6,7 +6,7 @@
     "x": 0,
     "y": 0,
     "w": 1024,
-    "h": 448
+    "h": 512
    },
    "duration": 100
   }
@@ -15,7 +15,7 @@
   "image": "ranger_sheet.png",
   "size": {
    "w": 1024,
-   "h": 448
+   "h": 512
   },
   "cellSize": {
    "w": 64,
@@ -36,39 +36,9 @@
     "direction": "forward"
    },
    {
-    "name": "attack1",
-    "from": 16,
-    "to": 22,
-    "direction": "forward",
-    "priority": 10,
-    "interruptible": true
-   },
-   {
-    "name": "attack2",
-    "from": 23,
-    "to": 33,
-    "direction": "forward",
-    "priority": 10,
-    "interruptible": true
-   },
-   {
-    "name": "summon1",
-    "from": 34,
-    "to": 42,
-    "direction": "forward",
-    "priority": 20,
-    "interruptible": false
-   },
-   {
-    "name": "death1",
-    "from": 43,
-    "to": 51,
-    "direction": "forward"
-   },
-   {
     "name": "dash",
-    "from": 52,
-    "to": 60,
+    "from": 16,
+    "to": 24,
     "direction": "forward",
     "priority": 30,
     "interruptible": false,
@@ -76,9 +46,48 @@
     "fps": 28
    },
    {
+    "name": "attack1",
+    "from": 25,
+    "to": 33,
+    "direction": "forward",
+    "priority": 10,
+    "interruptible": true
+   },
+   {
+    "name": "attack2",
+    "from": 34,
+    "to": 44,
+    "direction": "forward",
+    "priority": 10,
+    "interruptible": true
+   },
+   {
+    "name": "summon1",
+    "from": 45,
+    "to": 53,
+    "direction": "forward",
+    "priority": 20,
+    "interruptible": false
+   },
+   {
+    "name": "death1",
+    "from": 54,
+    "to": 62,
+    "direction": "forward"
+   },
+   {
+    "name": "hurt",
+    "from": 63,
+    "to": 66,
+    "direction": "forward",
+    "priority": 15,
+    "interruptible": false,
+    "fps": 10
+   },
+   {
     "name": "volley_k1",
-    "from": 61,
-    "to": 85,
+    "from": 67,
+    "to": 91,
     "direction": "forward",
     "priority": 25,
     "interruptible": false,
@@ -100,8 +109,8 @@
    },
    {
     "name": "volley_k4",
-    "from": 86,
-    "to": 110,
+    "from": 92,
+    "to": 116,
     "direction": "forward",
     "priority": 25,
     "interruptible": false,
