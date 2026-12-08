@@ -1,9 +1,10 @@
 extends Weapon
 class_name FrostMines
 ## Skill gem (Ranger): she kneels and fires MINES_PER_CAST mines up; they
-## land at random spots around her and arm. When an enemy steps on one it
-## bursts in a frost nova: cold damage (chills) around it. At most MAX_MINES
-## lie around at once (the oldest goes); each lasts LIFETIME seconds.
+## drop out of the sky onto random spots around her and arm. When an enemy
+## steps on one it bursts in a frost nova: cold damage (chills) around it.
+## At most MAX_MINES lie around at once (the oldest goes); each lasts
+## LIFETIME seconds.
 ## Needs a bow; uses its damage.
 
 const MINES_PER_CAST := 3
@@ -50,8 +51,7 @@ func attack_at(_at: Vector2) -> void:
 		var mine := FrostMineNode.new()
 		mine.skill = self
 		mine.position = spot
-		mine.thrown_from = wielder.global_position + Vector2(0, -20)
-		mine.flight_time = randf_range(0.35, 0.5)
+		mine.flight_time = randf_range(0.45, 0.8)  # they come down one by one
 		wielder.get_parent().add_child(mine)
 		_mines.append(mine)
 

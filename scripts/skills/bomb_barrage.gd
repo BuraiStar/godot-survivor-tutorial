@@ -11,7 +11,7 @@ const FOLLOW_DELAY := 0.25
 const FOLLOW_UPS := 4
 const BASE_RADIUS := 32.0
 ## The follow-up blasts: how far out (x the main radius), how big, how strong.
-const FOLLOW_DISTANCE := 1.3
+const FOLLOW_DISTANCE := 0.85
 const FOLLOW_SIZE := 0.75
 const FOLLOW_DAMAGE := 0.6
 const SHEETS: Array[String] = [
