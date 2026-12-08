@@ -103,9 +103,12 @@ static func get_rosters() -> Array:
 	]
 
 
-## Possible floor bosses: [name, enemy script, court name, [[enemy, weight], ...]].
+## Possible floor bosses: [name, enemy script, court name, [[enemy, weight], ...],
+## and optionally the boss's own room layout]. An empty court = a duel (no
+## other enemies spawn; the boss brings its own).
 static func get_bosses() -> Array:
 	return [
+		["Reaper", Reaper, "The Reaper alone", [], MapNode.Layout.REAPER_CIRCLE],
 		["Zombie Lord", Zombie, "The Zombie Lord's court", [[Zombie, 7], [Skeleton, 3]]],
 		["Bone King", Skeleton, "The Bone King's archers", [[Skeleton, 6], [Zombie, 4]]],
 		["Rotting Matriarch", Zombie, "The Matriarch's brood", [[Zombie, 9], [Skeleton, 1]]],
@@ -125,6 +128,8 @@ static func _pick_enemies(room: MapNode) -> void:
 			room.boss_script = boss[1]
 			room.roster_name = boss[2]
 			room.spawn_table = boss[3]
+			if boss.size() > 4:
+				room.layout = boss[4]
 
 
 static func _pick_type(layer: int) -> MapNode.RoomType:

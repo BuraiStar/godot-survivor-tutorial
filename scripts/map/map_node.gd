@@ -7,12 +7,14 @@ enum RoomType { START, MONSTER, ELITE, EVENT, BOSS, SHOP }
 
 ## The room's shape (see Arena). Monster and elite rooms sometimes get a
 ## special one (MapGenerator.LAYOUT_CHANCE); the rest are open fields with rocks.
-enum Layout { OPEN, VERTICAL, HORIZONTAL, CROSSES }
+## Some bosses have their own room (REAPER_CIRCLE: a round hall with 4 pillars).
+enum Layout { OPEN, VERTICAL, HORIZONTAL, CROSSES, REAPER_CIRCLE }
 const LAYOUT_NAMES := {
 	Layout.OPEN: "Open Field",
 	Layout.VERTICAL: "Narrow Pass (vertical)",
 	Layout.HORIZONTAL: "Narrow Pass (horizontal)",
 	Layout.CROSSES: "Crossroads Maze",
+	Layout.REAPER_CIRCLE: "The Reaping Circle",
 }
 
 ## Seconds to survive in monster / elite rooms.
@@ -56,7 +58,7 @@ func get_layout_name() -> String:
 
 
 func has_enemies() -> bool:
-	return not spawn_table.is_empty()
+	return not spawn_table.is_empty() or boss_script != null
 
 
 ## 1 at the start room, 10 at the boss.

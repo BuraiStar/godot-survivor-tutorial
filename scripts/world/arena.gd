@@ -6,6 +6,9 @@ class_name Arena
 ##       OPEN        - rocks scattered around
 ##       VERTICAL    - a tall corridor; HORIZONTAL - a wide one
 ##       CROSSES     - a grid of pillars: crosses joined to each other
+##       REAPER_CIRCLE - the Reaper's hall: one big round room with a stone
+##                     pillar on each diagonal near the rim (cover from his
+##                     scythes); walls are a smooth circle, not squares
 ##   - one physics body for all blocked squares (stops you and enemies;
 ##     projectiles check is_blocked() themselves; melee isn't affected)
 ##   - a "flow field" so enemies can walk around obstacles to the player:
@@ -28,6 +31,12 @@ const ROCK_COUNT := 45
 const ROCK_COUNT_IN_CORRIDOR := 10
 ## No rocks this close (in squares) to where you start.
 const SAFE_RADIUS := 4
+
+## REAPER_CIRCLE sizes (pixels): the hall's radius, how far out the
+## pillars stand, and a pillar's radius (its round base).
+const CIRCLE_RADIUS := 400.0
+const PILLAR_RING := 300.0
+const PILLAR_RADIUS := 20.0
 
 const WALL_COLOUR := Color(0.32, 0.29, 0.33)
 const ROCK_COLOUR := Color(0.42, 0.39, 0.4)
@@ -89,7 +98,32 @@ func is_cell_blocked(cell: Vector2i) -> bool:
 
 ## Whether a point is inside a wall or rock (projectiles stop there).
 func is_blocked(point: Vector2) -> bool:
+	if layout == MapNode.Layout.REAPER_CIRCLE:
+		# The exact round shapes, not their squares.
+		if point.length() > CIRCLE_RADIUS:
+			return true
+		for pillar in get_pillars():
+			if point.distance_to(pillar) < PILLAR_RADIUS:
+				return true
+		return false
 	return is_cell_blocked(world_to_cell(point))
+
+
+## REAPER_CIRCLE: where the 4 pillars stand (one per diagonal). Empty otherwise.
+func get_pillars() -> Array[Vector2]:
+	var pillars: Array[Vector2] = []
+	if layout == MapNode.Layout.REAPER_CIRCLE:
+		for i in 4:
+			pillars.append(Vector2.RIGHT.rotated(TAU / 8.0 + TAU / 4.0 * i) * PILLAR_RING)
+	return pillars
+
+
+## The room's open area (for things that appear "at the edge of the room").
+## Rooms that aren't round report a circle around the start.
+func get_play_radius() -> float:
+	if layout == MapNode.Layout.REAPER_CIRCLE:
+		return CIRCLE_RADIUS
+	return 600.0
 
 
 ## Whether a circle of this radius fits at point without touching a wall.
@@ -203,6 +237,13 @@ func _build_layout() -> void:
 					blocked = blocked or absi(x - middle) > CORRIDOR_HALF_WIDTH
 				MapNode.Layout.HORIZONTAL:
 					blocked = blocked or absi(y - middle) > CORRIDOR_HALF_HEIGHT
+				MapNode.Layout.REAPER_CIRCLE:
+					# A square is blocked if its middle is outside the hall or on a pillar
+					# (for paths; collision and projectiles use the exact circles).
+					var centre := cell_to_world(cell)
+					blocked = blocked or centre.length() > CIRCLE_RADIUS
+					for pillar in get_pillars():
+						blocked = blocked or centre.distance_to(pillar) < PILLAR_RADIUS + CELL / 2.0
 				MapNode.Layout.CROSSES:
 					# Square position inside its cross tile; the start is a cross's middle.
 					var half := CROSS_PERIOD / 2
@@ -218,7 +259,7 @@ func _build_layout() -> void:
 ## Rocks: 1x1 to 3x2 squares, away from the start, never sealing a path
 ## (each rock needs a free ring around it).
 func _build_rocks() -> void:
-	if layout == MapNode.Layout.CROSSES:
+	if layout == MapNode.Layout.CROSSES or layout == MapNode.Layout.REAPER_CIRCLE:
 		return  # the pillars are obstacles enough
 	var count := ROCK_COUNT if layout == MapNode.Layout.OPEN else ROCK_COUNT_IN_CORRIDOR
 	var middle := SIZE / 2
@@ -256,6 +297,9 @@ func _build_rocks() -> void:
 
 ## One StaticBody2D ("Terrain" layer) with a rectangle per run of blocked squares.
 func _build_body() -> void:
+	if layout == MapNode.Layout.REAPER_CIRCLE:
+		_build_circle_body()
+		return
 	var rock_cells := {}
 	for rect in _rects:
 		for y in range(rect.position.y, rect.end.y):
@@ -304,6 +348,62 @@ func _build_body() -> void:
 	queue_redraw()
 
 
+## The round hall: a ring of wall segments and a circle per pillar. The
+## pillars themselves are drawn by ArenaPillar nodes (so they sort with
+## the characters: you can stand behind one).
+const CIRCLE_SEGMENTS := 96
+
+func _build_circle_body() -> void:
+	var body := StaticBody2D.new()
+	body.collision_layer = 1 << 0
+	body.collision_mask = 0
+	var ring := ConcavePolygonShape2D.new()
+	var points := PackedVector2Array()
+	for i in CIRCLE_SEGMENTS:
+		points.append(Vector2.RIGHT.rotated(TAU * i / CIRCLE_SEGMENTS) * CIRCLE_RADIUS)
+		points.append(Vector2.RIGHT.rotated(TAU * (i + 1) / CIRCLE_SEGMENTS) * CIRCLE_RADIUS)
+	ring.segments = points
+	var ring_shape := CollisionShape2D.new()
+	ring_shape.shape = ring
+	body.add_child(ring_shape)
+	light_mask = Lighting.WALL_LAYER
+	for pillar in get_pillars():
+		var shape := CollisionShape2D.new()
+		var circle := CircleShape2D.new()
+		circle.radius = PILLAR_RADIUS
+		shape.shape = circle
+		shape.position = pillar
+		body.add_child(shape)
+		# Pillars cast shadows (an octagon around the base).
+		var polygon := OccluderPolygon2D.new()
+		polygon.cull_mode = OccluderPolygon2D.CULL_COUNTER_CLOCKWISE
+		var octagon := PackedVector2Array()
+		for k in 8:
+			octagon.append(pillar + Vector2.RIGHT.rotated(TAU * k / 8.0) * PILLAR_RADIUS * 0.9)
+		polygon.polygon = octagon
+		var occluder := LightOccluder2D.new()
+		occluder.occluder = polygon
+		add_child(occluder)
+		var column := ArenaPillar.new()
+		column.position = pillar
+		column.radius = PILLAR_RADIUS
+		_pillar_nodes.append(column)
+	add_child(body)
+	_add_pillars.call_deferred()
+	queue_redraw()
+
+
+var _pillar_nodes: Array[Node2D] = []
+
+
+## Pillars go into the world (the y-sorted parent), not the arena.
+func _add_pillars() -> void:
+	for column in _pillar_nodes:
+		if get_parent() != null:
+			get_parent().add_child(column)
+	_pillar_nodes.clear()
+
+
 ## Walls and rocks block light: each rectangle casts a shadow away from
 ## lights. Only the far sides cast (cull mode), so a lit wall face stays lit.
 func _build_occluders() -> void:
@@ -328,6 +428,21 @@ const BRAZIER_SPACING := 11
 
 func place_torches() -> Array[Torch]:
 	var torches: Array[Torch] = []
+	if layout == MapNode.Layout.REAPER_CIRCLE:
+		# Braziers around the rim, between the pillars, and two by the middle.
+		for i in 8:
+			var brazier := Torch.new()
+			brazier.brazier = true
+			brazier.position = Vector2.RIGHT.rotated(TAU * i / 8.0) * (CIRCLE_RADIUS - 28.0)
+			torches.append(brazier)
+		for x in [-90.0, 90.0]:
+			var brazier := Torch.new()
+			brazier.brazier = true
+			brazier.position = Vector2(x, 40.0)
+			torches.append(brazier)
+		for torch in torches:
+			add_child(torch)
+		return torches
 	var middle := SIZE / 2
 	var rock_cells := {}
 	for i in _rects.size():
@@ -379,7 +494,39 @@ func place_torches() -> Array[Torch]:
 	return torches
 
 
+## The round hall: dark rock all around a circle of floor, a lit stone
+## rim, and a faint green ritual circle carved into the floor.
+const CIRCLE_RIM_COLOUR := Color(0.4, 0.37, 0.42)
+const RITUAL_COLOUR := Color(0.35, 1.0, 0.55, 0.13)
+
+func _draw_circle_hall() -> void:
+	var far := float(EXTENT) * 1.5
+	draw_arc(Vector2.ZERO, (CIRCLE_RADIUS + far) / 2.0, 0.0, TAU, 160, WALL_COLOUR.darkened(0.35), far - CIRCLE_RADIUS)
+	draw_arc(Vector2.ZERO, CIRCLE_RADIUS + 7.0, 0.0, TAU, 160, CIRCLE_RIM_COLOUR, 14.0)
+	draw_arc(Vector2.ZERO, CIRCLE_RADIUS + 1.5, 0.0, TAU, 160, CIRCLE_RIM_COLOUR.lightened(0.25), 3.0)
+	draw_arc(Vector2.ZERO, CIRCLE_RADIUS + 14.0, 0.0, TAU, 160, CIRCLE_RIM_COLOUR.darkened(0.5), 2.0)
+	# Flagstone rings and spokes on the floor.
+	for ring in [120.0, 230.0, 345.0]:
+		draw_arc(Vector2.ZERO, ring, 0.0, TAU, 128, Color(0, 0, 0, 0.18), 2.0)
+	for i in 16:
+		var direction := Vector2.RIGHT.rotated(TAU * i / 16.0 + TAU / 32.0)
+		draw_line(direction * 120.0, direction * (CIRCLE_RADIUS - 2.0), Color(0, 0, 0, 0.12), 2.0)
+	# The ritual circle: two rings, a five-pointed star and rune ticks.
+	draw_arc(Vector2.ZERO, 105.0, 0.0, TAU, 96, RITUAL_COLOUR, 2.0)
+	draw_arc(Vector2.ZERO, 92.0, 0.0, TAU, 96, RITUAL_COLOUR, 1.0)
+	var star := PackedVector2Array()
+	for k in 6:
+		star.append(Vector2.UP.rotated(TAU * (k * 2 % 5) / 5.0) * 92.0)
+	draw_polyline(star, RITUAL_COLOUR, 1.5)
+	for k in 24:
+		var direction := Vector2.RIGHT.rotated(TAU * k / 24.0)
+		draw_line(direction * 94.0, direction * 103.0, RITUAL_COLOUR, 1.0)
+
+
 func _draw() -> void:
+	if layout == MapNode.Layout.REAPER_CIRCLE:
+		_draw_circle_hall()
+		return
 	for i in _rects.size():
 		var rect := Rect2(Vector2(_rects[i].position * CELL) - Vector2.ONE * EXTENT, Vector2(_rects[i].size * CELL))
 		var colour := ROCK_COLOUR if _is_rock[i] else WALL_COLOUR

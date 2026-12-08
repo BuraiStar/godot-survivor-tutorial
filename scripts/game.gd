@@ -78,8 +78,10 @@ func _ready() -> void:
 	spawner.health_multiplier = room.get_floor_health_multiplier()
 	spawner.magic_chance = room.get_magic_chance(RunState.difficulty)
 	spawner.rare_chance = room.get_rare_chance(RunState.difficulty)
-	if room.has_enemies():
+	if not room.spawn_table.is_empty():
 		spawner.spawn_table = room.spawn_table
+	elif room_type == MapNode.RoomType.BOSS:
+		spawner.max_enemies = 0  # a duel: only what the boss summons
 	add_child(spawner)
 
 	# Items that didn't fit in the inventory on the map land next to you.

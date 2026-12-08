@@ -45,6 +45,10 @@ var _tag_fps := {}  # tag name -> frames per second from the JSON
 var _blocks := {}  # tag names with "blocksAttacks": true
 var _priority := {}  # tag name -> priority from the JSON, if given
 var _reversed := {}  # names of tags played backwards (direction "reverse")
+var _holds := {}  # tags with "hold": true stay on their last frame (see stop_action)
+## When set, this tag loops instead of idle/walk (e.g. the Reaper without
+## his scythe floats with "idle_empty").
+var base_override := ""
 var _current := ""
 var _frame := 0
 var _time := 0.0
@@ -120,6 +124,8 @@ static func load_from(json_path: String) -> HeroAnimator:
 			animator._blocks[tag["name"]] = true
 		if tag.has("priority"):
 			animator._priority[tag["name"]] = int(tag["priority"])
+		if tag.get("hold", false):
+			animator._holds[tag["name"]] = true
 		if tag.get("direction", "forward") == "reverse":
 			animator._reversed[tag["name"]] = true
 	return animator
@@ -133,6 +139,8 @@ func attach(sprite_: Sprite2D) -> void:
 
 ## The looping animation for standing (false) or moving (true).
 func _base_tag(moving: bool) -> String:
+	if base_override != "" and _tags.has(base_override):
+		return base_override
 	var order := ["run", "walk", "move", "idle"] if moving else ["idle", "run", "walk", "move"]
 	for tag in order:
 		if _tags.has(tag):
@@ -223,6 +231,18 @@ func play_death() -> float:
 	return _length(chosen) / fps
 
 
+## Ends the action playing (e.g. a held pose) and goes back to idle/walk.
+func stop_action() -> void:
+	if _one_shot and not _dead:
+		_switch(_base_tag(false), false)
+		_apply()
+
+
+## The action playing (one-shot), or "" while looping idle/walk.
+func get_action() -> String:
+	return _current if _one_shot else ""
+
+
 func is_dead() -> bool:
 	return _dead
 
@@ -253,6 +273,8 @@ func update(delta: float, velocity: Vector2, facing_x: float = NAN) -> void:
 		if _frame >= _length(_current):
 			if _dead:
 				_frame = _length(_current) - 1
+			elif _one_shot and _holds.has(_current):
+				_frame = _length(_current) - 1  # hold the pose until told otherwise
 			elif _one_shot:
 				_one_shot = false
 				_switch(_base_tag(moving), false)
