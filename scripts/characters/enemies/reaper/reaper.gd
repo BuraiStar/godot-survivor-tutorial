@@ -557,7 +557,7 @@ func die() -> void:
 	leaves_corpse = false  # the death animation is the body
 	var world := get_parent()
 	if world != null:
-		ReaperDeath.spawn(world, global_position + Vector2(0, -14), SPRITE_SCALE, sprite != null and sprite.flip_h)
+		ReaperDeath.spawn(world, global_position + Vector2(0, -14), SPRITE_SCALE, sprite != null and sprite.flip_h, _shadow)
 	if is_instance_valid(_scythe):
 		_scythe.queue_free()
 	for skeleton in get_tree().get_nodes_in_group("death_skeleton"):
