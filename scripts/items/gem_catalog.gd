@@ -11,6 +11,7 @@ const SKILLS := [
 	["Corpse Explosion", "res://scripts/ascendancy/corpse_explosion.gd", "Blows up to 4 corpses near you, hurting\nenemies around them (more for bigger corpses).", "Witch"],
 	["Spark", "res://scripts/skills/spark.gd", "Fires 4 slow sparks that crackle along a\nwandering path, hitting each enemy once.\nThey bounce off walls.", "Witch"],
 	["Summon Skeletons", "res://scripts/skills/summon_skeletons.gd", "Raises skeleton warriors from corpses\nnear you (2, +1 every 5 gem levels).\nWeaker than Ethereal Summonings.\nOnly Minion supports fit.", "Witch"],
+	["Zap", "res://scripts/skills/zap.gd", "A thunder strike hits an enemy, then\nlightning jumps to the next closest\nenemy, up to 3 times. Can shock.", "Witch"],
 	["Comet", "res://scripts/skills/comet.gd", "Calls down a comet on an enemy:\nbig cold damage in an area.", "Witch"],
 	["Power Shot", "res://scripts/skills/power_shot.gd", "Fires a powerful arrow.", "Ranger"],
 	["Split Shot", "res://scripts/skills/split_shot.gd", "Fires 3 arrows in a fan.", "Ranger"],
@@ -77,6 +78,7 @@ static func all_supports() -> Array[Item]:
 	gems.append(_support("Searing Heat", [T.FIRE], {"damage_multiplier": 1.35}))
 	gems.append(_support("Wide Aura", [T.AURA], {"attack_size_multiplier": 1.4}))
 	gems.append(_support("Minion Life", [T.MINION], {"minion_life_multiplier": 1.6}))
+	gems.append(_support("Chain Lightning", [T.SPELL, T.ATTACK], {"chain_bounces": 3, "mana_cost_multiplier": 1.2}))
 	gems.append(_support("Minion Damage", [T.MINION], {"minion_damage_multiplier": 1.5, "mana_cost_multiplier": 1.2}))
 	return gems
 

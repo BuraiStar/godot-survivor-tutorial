@@ -1,0 +1,85 @@
+extends Node
+class_name ChainLightning
+## Lightning that jumps from an enemy that was just hit to the next closest
+## enemy (within RANGE, never the same one twice), `bounces` times, one jump
+## every JUMP_DELAY seconds. Each jump draws a bolt, plays a zap effect and
+## deals lightning damage (which can shock). Used by the Zap skill and the
+## Chain Lightning support gem.
+
+const RANGE := 110.0
+const JUMP_DELAY := 0.08
+const ZAP_SHEETS: Array[String] = [
+	"res://assets/vfx/zap_a.json",
+	"res://assets/vfx/zap_b.json",
+	"res://assets/vfx/zap_c.json",
+]
+const ZAP_SCALE := 0.6
+const BOLT_COLOUR := Color(0.7, 0.85, 1.0)
+
+var source: BaseCharacter
+var damage := 0.0
+var crit := false
+var bounces_left := 0
+var target_groups: Array = []
+var _from := Vector2.ZERO
+var _hit: Array[BaseCharacter] = []
+var _wait := 0.0
+
+
+## Starts a chain from `first` (already hit, so it is skipped).
+static func start(world: Node, source_: BaseCharacter, first: BaseCharacter, damage_: float,
+		bounces: int, crit_: bool = false) -> void:
+	if world == null or bounces <= 0 or not is_instance_valid(first):
+		return
+	var chain := ChainLightning.new()
+	chain.source = source_
+	chain.damage = damage_
+	chain.crit = crit_
+	chain.bounces_left = bounces
+	chain.target_groups = source_.get_target_groups() if is_instance_valid(source_) else ["enemy"]
+	chain._from = first.global_position
+	chain._hit.append(first)
+	chain._wait = JUMP_DELAY
+	world.add_child.call_deferred(chain)
+
+
+## A zap effect (one of the three, at random) at a spot.
+static func zap_effect(world: Node, at: Vector2, scale_: float = ZAP_SCALE) -> void:
+	var look := HeroAnimator.sheet_frames(ZAP_SHEETS.pick_random())
+	VfxBurst.spawn(world, at, look["frames"], look["fps"], scale_)
+
+
+func _physics_process(delta: float) -> void:
+	_wait -= delta
+	if _wait > 0.0:
+		return
+	_wait = JUMP_DELAY
+	var next := _closest()
+	if next == null:
+		queue_free()
+		return
+	var world := get_parent()
+	AscFx.bolt(world, _from, next.global_position, BOLT_COLOUR)
+	zap_effect(world, next.global_position)
+	next.take_damage(damage, SkillTags.Tag.LIGHTNING, crit)
+	Weapon.apply_ailments(next, damage, [SkillTags.Tag.LIGHTNING], crit)
+	if is_instance_valid(source) and source.health > 0.0:
+		source.on_hit(next, damage)
+	_hit.append(next)
+	_from = next.global_position
+	bounces_left -= 1
+	if bounces_left <= 0:
+		queue_free()
+
+
+func _closest() -> BaseCharacter:
+	var best: BaseCharacter = null
+	var best_distance := RANGE * RANGE
+	for other in BaseCharacter.find_living(get_tree(), target_groups):
+		if _hit.has(other):
+			continue
+		var distance := _from.distance_squared_to(other.global_position)
+		if distance <= best_distance:
+			best = other
+			best_distance = distance
+	return best

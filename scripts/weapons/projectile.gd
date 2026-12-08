@@ -50,6 +50,9 @@ var _anim_time := 0.0
 ## Effect played where it hits an enemy or a wall (one picked at random).
 var hit_effect_sheets: Array[String] = []
 var hit_effect_scale := 0.5
+## Chain Lightning support: jumps from each enemy hit (0 = none).
+var chain_bounces := 0
+var chain_damage_share := 0.5
 
 
 func _ready() -> void:
@@ -83,6 +86,8 @@ func _physics_process(delta: float) -> void:
 		if global_position.distance_squared_to(target.global_position) <= hit_radius * hit_radius:
 			target.take_damage(damage, damage_type, crit)
 			_play_hit_effect(target.global_position)
+			if chain_bounces > 0 and is_instance_valid(source):
+				ChainLightning.start(get_parent(), source, target, damage * chain_damage_share, chain_bounces, crit)
 			Weapon.apply_ailments(target, damage, elements, crit, ignite_chance, ignite_dps)
 			if is_instance_valid(source) and source.health > 0.0:
 				source.on_hit(target, damage)

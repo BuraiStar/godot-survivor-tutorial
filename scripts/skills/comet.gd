@@ -32,5 +32,7 @@ func attack(target: BaseCharacter) -> void:
 	impact.target_groups = get_wielder().get_target_groups()
 	impact.colour = Color(0.55, 0.8, 1.0)
 	impact.falling_comet = true
+	impact.chain_bounces = get_chain_bounces()
+	impact.chain_damage_share = CHAIN_DAMAGE_SHARE
 	impact.position = target.global_position
 	get_wielder().get_parent().add_child(impact)

@@ -6,6 +6,11 @@ class_name Spark
 ## bounce off walls and fizzle out after a while. Needs a wand or staff.
 
 const BASE_SPARKS := 4
+const SPARK_SHEETS: Array[String] = [
+	"res://assets/vfx/spark_a.json",
+	"res://assets/vfx/spark_b.json",
+	"res://assets/vfx/spark_c.json",
+]
 
 
 func _init() -> void:
@@ -34,6 +39,7 @@ func attack(target: BaseCharacter) -> void:
 		return
 	var base_direction := wielder.global_position.direction_to(target.global_position)
 	var count := get_spark_count()
+	var look := HeroAnimator.sheet_frames(SPARK_SHEETS.pick_random())
 	for i in count:
 		var spark := SparkBolt.new()
 		var offset := (i - (count - 1) / 2.0) * spread_degrees
@@ -47,5 +53,9 @@ func attack(target: BaseCharacter) -> void:
 		spark.hit_radius = 7.0 * get_attack_size()
 		spark.colour = projectile_color
 		spark.source = wielder
+		spark.chain_bounces = get_chain_bounces()
+		spark.frames.assign(look["frames"])
+		spark.frames_per_second = look["fps"]
+		spark.chain_damage_share = CHAIN_DAMAGE_SHARE
 		spark.position = wielder.position  # set before adding: the trail starts here
 		wielder.get_parent().add_child(spark)

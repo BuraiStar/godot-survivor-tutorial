@@ -9,6 +9,8 @@ class_name SupportGem
 @export var attack_size_multiplier: float = 1.0
 @export var mana_cost_multiplier: float = 1.0
 @export var added_projectiles: int = 0
+## Chain Lightning: on hit, lightning jumps to this many more enemies.
+@export var chain_bounces: int = 0
 ## Minion supports: life and damage of minions (Mirror Arrow's clone).
 @export var minion_life_multiplier: float = 1.0
 @export var minion_damage_multiplier: float = 1.0
@@ -47,6 +49,8 @@ func get_info_text(character: BaseCharacter = null) -> String:
 		lines.append("%+d%% more minion life" % roundi((minion_life_multiplier - 1.0) * 100))
 	if minion_damage_multiplier != 1.0:
 		lines.append("%+d%% more minion damage" % roundi((minion_damage_multiplier - 1.0) * 100))
+	if chain_bounces != 0:
+		lines.append("On hit, lightning jumps to %d more\nenemies for %d%% of the hit's damage" % [chain_bounces, roundi(Weapon.CHAIN_DAMAGE_SHARE * 100)])
 	if added_projectiles != 0:
 		lines.append("%+d projectiles" % added_projectiles)
 	if mana_cost_multiplier != 1.0:

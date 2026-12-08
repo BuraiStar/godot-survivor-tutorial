@@ -266,6 +266,26 @@ func get_projectile_count() -> int:
 	return count
 
 
+## Chain Lightning support: how many jumps each hit's lightning makes
+## (0 = none), and the share of the hit's damage each jump deals.
+const CHAIN_DAMAGE_SHARE := 0.5
+
+
+func get_chain_bounces() -> int:
+	var count := 0
+	for gem in support_gems:
+		count += gem.chain_bounces
+	return count
+
+
+## After a hit of this skill: starts the support's chain lightning, if any.
+func chain_from(target: BaseCharacter, damage: float, crit: bool = false) -> void:
+	var bounces := get_chain_bounces()
+	var wielder := get_wielder()
+	if bounces > 0 and wielder != null and is_instance_valid(target):
+		ChainLightning.start(wielder.get_parent(), wielder, target, damage * CHAIN_DAMAGE_SHARE, bounces, crit)
+
+
 func _support_product(property: StringName) -> float:
 	var result := 1.0
 	for gem in support_gems:
@@ -307,6 +327,7 @@ func hit(target: BaseCharacter, damage: float) -> void:
 	var wielder := get_wielder()
 	if wielder != null:
 		wielder.on_hit(target, damage)
+	chain_from(target, damage, crit)
 
 
 ## Burns / chills / shocks the target depending on the hit's elements.
