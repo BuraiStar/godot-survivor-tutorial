@@ -919,6 +919,46 @@
     "h": 128
    },
    "duration": 125
+  },
+  {
+   "filename": "reaper 92",
+   "frame": {
+    "x": 1024,
+    "y": 896,
+    "w": 128,
+    "h": 128
+   },
+   "duration": 125
+  },
+  {
+   "filename": "reaper 93",
+   "frame": {
+    "x": 1152,
+    "y": 896,
+    "w": 128,
+    "h": 128
+   },
+   "duration": 125
+  },
+  {
+   "filename": "reaper 94",
+   "frame": {
+    "x": 1280,
+    "y": 896,
+    "w": 128,
+    "h": 128
+   },
+   "duration": 125
+  },
+  {
+   "filename": "reaper 95",
+   "frame": {
+    "x": 1408,
+    "y": 896,
+    "w": 128,
+    "h": 128
+   },
+   "duration": 125
   }
  ],
  "meta": {
@@ -986,9 +1026,28 @@
     "interruptible": true
    },
    {
-    "name": "cast",
+    "name": "dash_slash",
     "from": 40,
-    "to": 47,
+    "to": 41,
+    "direction": "forward",
+    "fps": 14,
+    "priority": 10,
+    "interruptible": true,
+    "hold": true
+   },
+   {
+    "name": "dash_slash_end",
+    "from": 42,
+    "to": 43,
+    "direction": "forward",
+    "fps": 12,
+    "priority": 10,
+    "interruptible": true
+   },
+   {
+    "name": "cast",
+    "from": 44,
+    "to": 51,
     "direction": "forward",
     "fps": 12,
     "priority": 10,
@@ -997,8 +1056,8 @@
    },
    {
     "name": "cast_end",
-    "from": 48,
-    "to": 52,
+    "from": 52,
+    "to": 56,
     "direction": "forward",
     "fps": 12,
     "priority": 10,
@@ -1006,8 +1065,8 @@
    },
    {
     "name": "throw",
-    "from": 53,
-    "to": 59,
+    "from": 57,
+    "to": 63,
     "direction": "forward",
     "fps": 14,
     "priority": 10,
@@ -1015,8 +1074,8 @@
    },
    {
     "name": "idle_empty",
-    "from": 60,
-    "to": 67,
+    "from": 64,
+    "to": 71,
     "direction": "forward",
     "fps": 8,
     "priority": 10,
@@ -1024,8 +1083,8 @@
    },
    {
     "name": "recall",
-    "from": 68,
-    "to": 76,
+    "from": 72,
+    "to": 80,
     "direction": "forward",
     "fps": 12,
     "priority": 10,
@@ -1034,8 +1093,8 @@
    },
    {
     "name": "death",
-    "from": 77,
-    "to": 91,
+    "from": 81,
+    "to": 95,
     "direction": "forward",
     "fps": 10,
     "priority": 10,

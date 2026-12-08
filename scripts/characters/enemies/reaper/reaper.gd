@@ -3,9 +3,11 @@ class_name Reaper
 ## Boss: the Reaper. Floats around you, then stops to pick an attack (and
 ## pauses again after each one). Everything he does is shown first with a
 ## red warning on the floor (see Telegraph):
-##   Dash Swing   - a line shows his path; he raises his scythe (the heavy
-##                  swing's wind-up), dashes at you holding it up, and
-##                  brings it down in an arc in front of him as he arrives.
+##   Dash Swing   - a wide line shows his path while he raises his scythe;
+##                  he slashes and dashes along it with the scythe out:
+##                  everyone he passes through on the way is cut (once).
+##                  He goes past you to the end of the line, then follows
+##                  through.
 ##   Heavy Swing  - (when you get close) he raises the scythe and holds it
 ##                  for HEAVY_HOLD seconds while the arc it will cut shows
 ##                  on the floor, then slashes. Or instead he retreats.
@@ -48,11 +50,15 @@ const CLOSE_COOLDOWN := 3.0
 
 const DASH_WINDUP := 0.5
 const DASH_SPEED := 340.0
-const DASH_MAX_LENGTH := 230.0
-const DASH_ARC_RADIUS := 62.0
-const DASH_ARC_HALF_ANGLE := PI * 0.42
-## The swing's arc flashes this long before it cuts.
-const SWING_WARNING := 0.15
+const DASH_MAX_LENGTH := 260.0
+## He dashes this far past where you stood.
+const DASH_OVERSHOOT := 50.0
+## The scythe's reach while dashing: a circle this big around him, a little
+## ahead of him. The warning line is this wide.
+const DASH_HIT_RADIUS := 22.0
+const DASH_HIT_AHEAD := 8.0
+## The follow-through after the dash (end of the animation).
+const DASH_RECOVERY := 0.3
 
 const HEAVY_HOLD := 1.0
 const HEAVY_ARC_RADIUS := 85.0
@@ -99,6 +105,8 @@ var _skeleton_cooldown := 6.0
 var _scythes_cooldown := 4.0
 var _dash_from := Vector2.ZERO
 var _dash_length := 0.0
+## Who this dash already cut (each only once per dash).
+var _dash_hit: Array = []
 var _flame_wave := 0.0
 var _scythe: ThrownScythe
 var _released := false
@@ -141,6 +149,14 @@ func get_hand_position() -> Vector2:
 
 func get_move_direction() -> Vector2:
 	return _move
+
+
+## Dashing (and backing off) he goes straight through you and his
+## skeletons instead of keeping his space.
+func apply_separation(walk: Vector2) -> Vector2:
+	if state == State.DASH or state == State.RETREAT:
+		return walk
+	return super(walk)
 
 
 func get_facing_x() -> float:
@@ -213,21 +229,20 @@ func _think(delta: float) -> void:
 		State.DASH_WINDUP:
 			if _timer <= 0.0:
 				_dash_from = global_position
-				_enter(State.DASH, _dash_length / DASH_SPEED + 0.1)
+				_dash_hit.clear()
+				_enter(State.DASH, _dash_length / DASH_SPEED + 0.15)
+				# The heavy swing's slash, held while he dashes.
+				_play("dash_slash")
 		State.DASH:
 			_move = _aim * DASH_SPEED / move_speed
 			_leave_ghosts(delta)
+			_dash_cut()
 			var travelled := global_position.distance_to(_dash_from)
-			var in_reach := distance < DASH_ARC_RADIUS * 0.6 and _aim.dot(to_player) > 0.0
-			if _timer <= 0.0 or travelled >= _dash_length or in_reach:
-				_enter(State.SWING, SWING_WARNING)
-				_released = false
-				Telegraph.arc(get_parent(), global_position, _aim, DASH_ARC_RADIUS, DASH_ARC_HALF_ANGLE, SWING_WARNING)
-				_play("heavy_strike")  # the end of the heavy swing as he arrives
+			if _timer <= 0.0 or travelled >= _dash_length:
+				_play("dash_slash_end")
+				_enter(State.SWING, DASH_RECOVERY)
 		State.SWING:
-			if not _released and _timer <= 0.0:
-				_released = true
-				_cut_arc(DASH_ARC_RADIUS, DASH_ARC_HALF_ANGLE, DASH_DAMAGE, 1.0)
+			if _timer <= 0.0:
 				_enter(State.PAUSE, PAUSE_AFTER)
 		State.HEAVY_WINDUP:
 			if _timer <= 0.0:
@@ -322,11 +337,12 @@ func start_attack(attack: String) -> void:
 	match attack:
 		"dash":
 			_aim = to_player.normalized()
-			_dash_length = clampf(to_player.length() - 20.0, 40.0, DASH_MAX_LENGTH)
+			_dash_length = clampf(to_player.length() + DASH_OVERSHOOT, 60.0, DASH_MAX_LENGTH)
 			_enter(State.DASH_WINDUP, DASH_WINDUP)
-			Telegraph.line(get_parent(), global_position, _aim, _dash_length + DASH_ARC_RADIUS * 0.7, 18.0, DASH_WINDUP)
-			# Raises the scythe like the heavy swing (fully up as the dash starts)
-			# and holds it while dashing.
+			# The path, as wide as the scythe's reach, to where the reach ends.
+			Telegraph.line(get_parent(), global_position, _aim,
+				_dash_length + DASH_HIT_AHEAD + DASH_HIT_RADIUS, DASH_HIT_RADIUS * 2.0, DASH_WINDUP)
+			# Raises the scythe like the heavy swing (fully up as the dash starts).
 			_play("heavy_raise", DASH_WINDUP)
 		"heavy":
 			_start_heavy(to_player)
@@ -373,6 +389,18 @@ func _leave_ghosts(delta: float) -> void:
 
 
 # --- Attacks -------------------------------------------------------------------
+
+## Dashing: the scythe cuts everyone it passes (each once per dash).
+func _dash_cut() -> void:
+	var reach_centre := global_position + _aim * DASH_HIT_AHEAD
+	for target in BaseCharacter.find_living(get_tree(), BaseCharacter.ENEMY_TARGET_GROUPS):
+		if _dash_hit.has(target):
+			continue
+		if reach_centre.distance_to(target.global_position) <= DASH_HIT_RADIUS:
+			_dash_hit.append(target)
+			target.take_damage(DASH_DAMAGE * damage_multiplier, SkillTags.Tag.PHYSICAL)
+			Lighting.flash(get_parent(), target.global_position, DeathFlame.COLOUR, 50.0, 0.2)
+
 
 ## The scythe cuts everyone inside the arc in front of him.
 func _cut_arc(radius: float, half_angle: float, damage: float, effect_scale: float) -> void:

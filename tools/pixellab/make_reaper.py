@@ -175,6 +175,7 @@ A={k:frames(k) for k in ["idle","move","dash_swing_c","heavy_swing","cast","thro
 TAGS=[["idle","idle",1,8,8,{}],["move","move",1,8,10,{}],
  ["dash","dash_swing_c",0,4,12,{"hold":True}],["swing","dash_swing_c",5,12,20,{}],
  ["heavy_raise","heavy_swing",4,10,10,{"hold":True}],["heavy_strike","heavy_swing",11,14,14,{}],
+ ["dash_slash","heavy_swing",11,12,14,{"hold":True}],["dash_slash_end","heavy_swing",13,14,12,{}],
  ["cast","cast",0,7,12,{"hold":True}],["cast_end","cast",8,12,12,{}],
  ["throw","throw",0,6,14,{}],
  ["idle_empty","idle_empty",1,8,8,{}],["recall","recall",0,8,12,{"hold":True}],
