@@ -40,6 +40,22 @@ const CODES := {
 }
 
 
+## Cheat words (any case, combine with the rest, e.g. "boss mana") -> what
+## they do (shown on the code screen). RunState applies them to the hero.
+const CHEAT_CODES := {
+	"mana": "Infinite mana",
+}
+
+
+## The cheat words in a code (lower case).
+static func cheats_from_code(code: String) -> Array:
+	var found := []
+	for word in code.strip_edges().to_lower().split(" ", false):
+		if CHEAT_CODES.has(word) and not found.has(word):
+			found.append(word)
+	return found
+
+
 ## The room type a code forces, or -1 if it has none. A code is words:
 ## room words (CODES) and anything else, which is the seed (see seed_from_code).
 static func code_room_type(code: String) -> int:
@@ -49,12 +65,12 @@ static func code_room_type(code: String) -> int:
 	return -1
 
 
-## The seed part of a code: every word that isn't a room word ("" = none).
+## The seed part of a code: every word that isn't a room or cheat word ("" = none).
 ## e.g. "shops banana" -> "banana", "12345" -> "12345", "boss" -> "".
 static func seed_from_code(code: String) -> String:
 	var words := []
 	for word in code.strip_edges().split(" ", false):
-		if not CODES.has(word.to_lower()):
+		if not CODES.has(word.to_lower()) and not CHEAT_CODES.has(word.to_lower()):
 			words.append(word)
 	return " ".join(words)
 

@@ -809,8 +809,11 @@ func _physics_process(delta: float) -> void:
 		if animator != null:
 			animator.update(delta, Vector2.ZERO)  # the death animation
 		return
-	if mana < max_mana and mana_regen > 0.0:
+	if infinite_mana and mana < max_mana:
+		restore_mana(max_mana - mana)  # keeps the orb full for anything that checks it
+	elif mana < max_mana and mana_regen > 0.0:
 		restore_mana(mana_regen * delta)
+	_show_taken_dot(delta)
 	_update_energy_shield(delta)
 
 	_update_status_effects(delta)
@@ -1348,9 +1351,36 @@ func get_opponents() -> Array[BaseCharacter]:
 	return find_living(get_tree(), get_target_groups())
 
 
-## Called with every hit's final amount (enemies show damage numbers).
-func _on_damage_taken(_amount: float, _damage_type: int, _crit: bool) -> void:
-	pass
+## Called with every hit's final amount. The player sees the damage they
+## take too: a red number with a minus (bigger for crits). Burning etc. is added up and shown every
+## TAKEN_DOT_INTERVAL seconds instead of every frame. Enemies override this.
+const TAKEN_COLOUR := Color(1.0, 0.3, 0.3)
+const TAKEN_DOT_INTERVAL := 0.5
+var _taken_dot := 0.0
+var _taken_dot_timer := 0.0
+
+func _on_damage_taken(amount: float, _damage_type: int, crit: bool) -> void:
+	if not is_in_group("player") or get_parent() == null:
+		return
+	if is_damage_over_time:
+		_taken_dot += amount
+		return
+	DamageNumber.spawn_text(get_parent(), global_position + Vector2(0, -10),
+		"-%d%s" % [maxi(roundi(amount), 1), "!" if crit else ""], TAKEN_COLOUR, 13 if crit else 11)
+
+
+func _show_taken_dot(delta: float) -> void:
+	if _taken_dot <= 0.0:
+		return
+	_taken_dot_timer += delta
+	if _taken_dot_timer < TAKEN_DOT_INTERVAL:
+		return
+	_taken_dot_timer = 0.0
+	if _taken_dot >= 0.5 and get_parent() != null:
+		DamageNumber.spawn_text(get_parent(), global_position + Vector2(0, -10),
+			"-%d" % roundi(_taken_dot), TAKEN_COLOUR.darkened(0.15), 10)
+	_taken_dot = 0.0
+
 
 
 ## Energy shield recharges once you haven't been hit for a while.
@@ -1391,6 +1421,8 @@ func restore_mana(amount: float) -> void:
 
 ## Returns false (and spends nothing) if there is not enough mana.
 func spend_mana(amount: float) -> bool:
+	if infinite_mana:
+		return true  # the "mana" code: skills cost nothing
 	if mana < amount:
 		return false
 	mana -= amount
@@ -1418,6 +1450,10 @@ func die() -> void:
 	elif death_animation_time <= 0.0:
 		# Keep the player node (and its camera) around for the death screen.
 		hide()
+
+
+## The "mana" code (see MapGenerator.CHEAT_CODES): mana never runs out.
+var infinite_mana := false
 
 
 ## How long the death animation runs (0 = none); read by the death screen.

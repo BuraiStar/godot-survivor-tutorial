@@ -120,13 +120,15 @@ func _close_code_menu() -> void:
 		_code_popup = null
 
 
-## Room words (Boss, Elites, Shops, Events) change floors 2-9; any other
-## text is a seed: the same seed gives the same map, shops and loot rolls.
+## Room words (Boss, Elites, Shops, Events) change floors 2-9; cheat words
+## (MapGenerator.CHEAT_CODES, e.g. Mana) change the hero; any other text is a seed: the same seed gives the same map, shops and loot rolls.
 static func _describe_code(code: String) -> String:
 	var lines := []
 	var type: int = MapGenerator.code_room_type(code)
 	if type != -1:
 		lines.append("Floors 2-9 are all %s rooms." % MapNode.RoomType.keys()[type].capitalize())
+	for cheat in MapGenerator.cheats_from_code(code):
+		lines.append(MapGenerator.CHEAT_CODES[cheat] + ".")
 	var seed_text := MapGenerator.seed_from_code(code)
 	if seed_text != "":
 		lines.append("Seed: %s\n(same seed = same map, shops, bosses)" % seed_text)

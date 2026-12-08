@@ -48,6 +48,7 @@ func start_run(hero_index: int, difficulty_: Difficulty.Level = difficulty) -> v
 	reseed(["start"])
 	player = PlayerFactory.create(heroes[hero_index])
 	Ascension.apply(player)
+	player.infinite_mana = MapGenerator.cheats_from_code(map_code).has("mana")
 	# Test items until there is loot.
 	for item in StarterItems.create_test_items(player.character_name):
 		player.inventory.add_item(item)
