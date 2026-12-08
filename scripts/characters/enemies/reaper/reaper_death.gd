@@ -24,7 +24,6 @@ const POP_EVERY_AFTER := 0.12
 const ASCEND_FRAME := 11
 const HOLD_TIME := 0.5
 const RISE_HEIGHT := 40.0
-const BURST_COLOURS := [Color(1, 1, 1), Color(0.75, 1.0, 0.6), Color(0.3, 0.95, 0.35), Color(0.05, 0.45, 0.15, 0.0)]
 ## Turns the drawn frame towards white by `whiten` (0 to 1).
 const WHITEN_SHADER := """
 shader_type canvas_item;
@@ -46,6 +45,8 @@ var _pop_timer := 0.0
 var _shake := Vector2.ZERO
 var _shake_timer := 0.0
 var _shadow: CharacterShadow
+## Moves with his body (shake and rise): the fireballs burn on it.
+var _body := Node2D.new()
 
 
 ## `shadow` is the Reaper's own shadow: one like it is kept on the same spot.
@@ -64,6 +65,7 @@ static func spawn(world: Node, at: Vector2, scale_: float, flip_: bool, shadow: 
 
 
 func _ready() -> void:
+	add_child(_body)
 	var shader := Shader.new()
 	shader.code = WHITEN_SHADER
 	material = ShaderMaterial.new()
@@ -124,6 +126,7 @@ func _process(delta: float) -> void:
 			_pop_timer = POP_EVERY if not after else POP_EVERY_AFTER
 			if _time < _intro_time() + SHAKE_TIME + _play_on_time():
 				_pop()
+	_body.position = _shake + _rise()
 	if _shadow != null:
 		var ascent := _ascent()
 		_shadow.scale = Vector2.ONE * (1.0 - 0.5 * ascent)
@@ -145,41 +148,6 @@ func _rise() -> Vector2:
 	return Vector2(0, -RISE_HEIGHT * _ascent())
 
 
-## Green particles bursting out of him, plus fast bright sparks.
-func _burst() -> void:
-	var world := get_parent()
-	if world == null:
-		return
-	var at := global_position + _rise() + Vector2(0, -4)
-	var colours := Gradient.new()
-	colours.offsets = PackedFloat32Array([0.0, 0.15, 0.55, 1.0])
-	colours.colors = PackedColorArray(BURST_COLOURS)
-	# [amount, lifetime, speed min, speed max, size min, size max, damping]
-	for spec in [[70, 0.9, 40.0, 150.0, 2.0, 4.5, 110.0], [40, 0.6, 120.0, 260.0, 1.0, 2.0, 200.0]]:
-		var burst := CPUParticles2D.new()
-		burst.one_shot = true
-		burst.explosiveness = 1.0
-		burst.amount = spec[0]
-		burst.lifetime = spec[1]
-		burst.direction = Vector2.UP
-		burst.spread = 180.0
-		burst.initial_velocity_min = spec[2]
-		burst.initial_velocity_max = spec[3]
-		burst.damping_min = spec[6]
-		burst.damping_max = spec[6]
-		burst.gravity = Vector2(0, -30)  # drifts upward like the soul it is
-		burst.scale_amount_min = spec[4]
-		burst.scale_amount_max = spec[5]
-		burst.emission_shape = CPUParticles2D.EMISSION_SHAPE_SPHERE
-		burst.emission_sphere_radius = 14.0 * sprite_scale
-		burst.color_ramp = colours
-		burst.position = at
-		burst.z_index = 6
-		burst.finished.connect(burst.queue_free)
-		world.add_child(burst)
-		burst.emitting = true
-
-
 func _pop() -> void:
 	if _body_points.is_empty() or _pop_frames.is_empty():
 		return
@@ -187,11 +155,21 @@ func _pop() -> void:
 	if flip:
 		point.x = -point.x
 	var size := randf_range(0.35, 0.65)
-	# The flame's base sits on the point, so lift it by half its height.
-	var at := global_position + point * sprite_scale + Vector2(0, -10.0 * size)
-	var fx := VfxBurst.spawn(get_parent(), at, _pop_frames, randf_range(13.0, 17.0), size)
+	# The flame's base sits on the point, so lift it by half its height. It
+	# burns on his body, so it moves with him.
+	var at := point * sprite_scale + Vector2(0, -10.0 * size)
+	var fx := VfxBurst.spawn(_body, at, _pop_frames, randf_range(13.0, 17.0), size)
 	if fx != null:
 		fx.z_index = 6
+
+
+## Green soul particles burst out of him and rain down onto the floor.
+func _burst() -> void:
+	var world := get_parent()
+	if world == null:
+		return
+	var feet_y := _shadow.global_position.y if _shadow != null else global_position.y + 14.0
+	SoulBurst.spawn(world, global_position + _rise() + Vector2(0, -4), feet_y)
 
 
 func _draw() -> void:
