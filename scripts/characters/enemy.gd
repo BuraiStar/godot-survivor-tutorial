@@ -209,6 +209,108 @@ var _sight_timer := 0.0
 var _can_see_target := true
 
 
+## Enemies keep their own space: each has a round "body" of
+## SPACE_RADIUS x its size, and two enemies that overlap are moved apart
+## a bit every frame (like solid bodies, but without the jams of real
+## physics collisions), so a crowd stays a crowd of separate monsters
+## instead of piling into one spot. Neighbours come from a grid of all
+## enemies built once per physics frame and shared.
+const SPACE_RADIUS := 8.0
+## The one it's chasing (you, a clone, a minion) counts as a body this big
+## too, so you never vanish under a crowd. (Claws reach 16, so 8 + 7 still
+## lets melee enemies hit you.) You still walk through them: they shuffle aside.
+const TARGET_SPACE_RADIUS := 7.0
+## Share of an overlap undone each frame (gentle, so a packed crowd settles
+## instead of shimmering), and how much overlap is fine.
+const CORRECTION := 0.2
+const SLACK := 1.0
+## Fastest an enemy is shoved aside, in move speeds.
+const MAX_SEPARATION_SPEED := 4.0
+const GRID_CELL := 16.0
+static var _grid := {}
+static var _grid_frame := -1
+## Sum of directions away from the enemies it touches (this frame).
+var _crowd_normal := Vector2.ZERO
+
+
+func get_space_radius() -> float:
+	return SPACE_RADIUS * _size
+
+
+static func _build_grid(tree: SceneTree) -> void:
+	_grid.clear()
+	for node in tree.get_nodes_in_group("enemy"):
+		var enemy := node as Enemy
+		if enemy == null or enemy.health <= 0.0:
+			continue
+		var cell := Vector2i((enemy.global_position / GRID_CELL).floor())
+		if _grid.has(cell):
+			_grid[cell].append(enemy)
+		else:
+			_grid[cell] = [enemy]
+
+
+## Walking into the crowd: the part of the walk that pushes into the
+## enemies it overlaps is dropped (it only slides along them), then it's
+## shoved out of the overlap. Without the first step, a crowd pressing
+## towards the player would step in and get pushed out every frame (jitter).
+func apply_separation(walk: Vector2) -> Vector2:
+	var push := _separation_velocity()
+	if _crowd_normal != Vector2.ZERO:
+		var out := _crowd_normal.normalized()
+		var into := walk.dot(out)
+		if into < 0.0:
+			walk -= out * into
+	return walk + push
+
+
+func _separation_velocity() -> Vector2:
+	var frame := Engine.get_physics_frames()
+	if frame != _grid_frame:
+		_grid_frame = frame
+		_build_grid(get_tree())
+	var radius := get_space_radius()
+	var position_now := global_position
+	var cell := Vector2i((position_now / GRID_CELL).floor())
+	# Bigger enemies (bosses) can overlap cells further away.
+	var reach := ceili(radius * 2.0 / GRID_CELL)
+	var push := Vector2.ZERO
+	_crowd_normal = Vector2.ZERO
+	for x in range(cell.x - reach, cell.x + reach + 1):
+		for y in range(cell.y - reach, cell.y + reach + 1):
+			var others = _grid.get(Vector2i(x, y))
+			if others == null:
+				continue
+			for other in others:
+				if other == self or not is_instance_valid(other):
+					continue
+				var apart: Vector2 = position_now - other.global_position
+				var needed: float = radius + other.get_space_radius()
+				var distance_sq := apart.length_squared()
+				if distance_sq >= needed * needed:
+					continue
+				var distance := sqrt(distance_sq)
+				# Exactly on top of each other: split in a random direction.
+				var away := apart / distance if distance > 0.01 else Vector2.RIGHT.rotated(randf() * TAU)
+				_crowd_normal += away  # touching: don't walk into it
+				# Overlaps under SLACK pixels are left alone (no endless nudging).
+				if distance >= needed - SLACK:
+					continue
+				push += away * (needed - SLACK - distance) * CORRECTION  # pixels to move this frame
+	var target := get_chase_target()
+	if target != null:
+		var apart := position_now - target.global_position
+		var needed := radius + TARGET_SPACE_RADIUS
+		var distance := apart.length()
+		if distance < needed:
+			var away := apart / distance if distance > 0.01 else Vector2.RIGHT.rotated(randf() * TAU)
+			_crowd_normal += away
+			if distance < needed - SLACK:
+				push += away * (needed - SLACK - distance) * CORRECTION * 2.0
+	var delta := get_physics_process_delta_time()
+	return (push / delta).limit_length(move_speed * MAX_SEPARATION_SPEED)
+
+
 func get_move_direction() -> Vector2:
 	var player := get_chase_target()
 	if player == null:

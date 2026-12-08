@@ -35,6 +35,11 @@ var _room_done := false
 var _pending_chests: Array[Vector2] = []
 
 
+## Y Sort is on for this node (game.tscn): everything added straight to the
+## game world (characters, minions, pillars, projectiles...) is drawn by its
+## y position, so whoever stands lower on the screen is drawn in front.
+## Things that set their own z_index (floor -5, corpses/traps -1, effects 5+)
+## stay on their layer.
 func _ready() -> void:
 	if not RunState.is_running():
 		# Launched game.tscn directly from the editor: start a quick test run.

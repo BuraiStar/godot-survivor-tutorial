@@ -822,7 +822,7 @@ func _physics_process(delta: float) -> void:
 	elif is_player_controlled:
 		velocity = _update_player_movement(delta)
 	else:
-		velocity = get_move_direction() * move_speed * (1.0 - chill_amount)
+		velocity = apply_separation(get_move_direction() * move_speed * (1.0 - chill_amount))
 	if not is_leaping():
 		move_and_slide()
 	if _knockback_time > 0.0:
@@ -852,6 +852,12 @@ func _physics_process(delta: float) -> void:
 			if attacks_held and not child.tags.has(SkillTags.Tag.AURA):
 				continue
 			child.tick(delta)
+
+
+## Adjusts a walking velocity so characters don't stand inside each other
+## (Enemy uses it; everyone else walks as asked).
+func apply_separation(walk: Vector2) -> Vector2:
+	return walk
 
 
 ## Slows movement by amount (0.35 = 35% slower) for duration seconds.
