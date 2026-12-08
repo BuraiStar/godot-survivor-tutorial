@@ -60,6 +60,8 @@ var modifiers: Array[MonsterModifier] = []
 var rare_name := ""
 ## Kept inside this circle (Breach monsters can't leave the breach).
 ## leash_radius 0 = free to roam.
+## false: no corpse is left (bosses play their own death animation instead).
+var leaves_corpse := true
 var leash_centre := Vector2.ZERO
 var leash_radius := 0.0
 
@@ -433,7 +435,8 @@ func die() -> void:
 	else:
 		_drop_gold()
 		_drop_loot()
-	Corpse.spawn_from(self)  # lies there for 20s (skeletons, Corpse Explosion)
+	if leaves_corpse:
+		Corpse.spawn_from(self)  # lies there for 20s (skeletons, Corpse Explosion)
 	super()
 
 

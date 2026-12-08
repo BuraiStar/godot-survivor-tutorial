@@ -6,6 +6,9 @@ class_name VfxBurst
 var frames: Array[Texture2D] = []
 var frames_per_second := 12.0
 var sprite_scale := 0.5
+## Seconds the last frame stays after playing (fading out over its last
+## second), e.g. a boss's body after its death animation. 0 = gone at once.
+var hold_time := 0.0
 var _time := 0.0
 
 ## Effects budget: "optional" effects (the many small hit sparks and zaps)
@@ -38,16 +41,19 @@ func _process(delta: float) -> void:
 	var before := int(_time * frames_per_second)
 	_time += delta
 	var now := int(_time * frames_per_second)
-	if now >= frames.size():
+	var length := frames.size() / frames_per_second
+	if _time >= length + hold_time:
 		queue_free()
-	elif now != before:
+	elif now != before or _time >= length:
 		queue_redraw()
 
 
 func _draw() -> void:
-	var index := int(_time * frames_per_second)
-	if index >= frames.size():
+	var index := mini(int(_time * frames_per_second), frames.size() - 1)
+	if index < 0:
 		return
 	var frame := frames[index]
 	var size := frame.get_size() * sprite_scale
-	draw_texture_rect(frame, Rect2(-size / 2.0, size), false)
+	var left := frames.size() / frames_per_second + hold_time - _time  # seconds until it's gone
+	var alpha := clampf(left, 0.0, 1.0) if hold_time > 0.0 else 1.0
+	draw_texture_rect(frame, Rect2(-size / 2.0, size), false, Color(1, 1, 1, alpha), false)

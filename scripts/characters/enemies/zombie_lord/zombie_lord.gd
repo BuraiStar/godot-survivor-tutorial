@@ -490,11 +490,13 @@ func _flash() -> void:
 
 
 func die() -> void:
+	leaves_corpse = false  # the death animation is the body
 	var world := get_parent()
 	if world != null and sprite != null:
 		var death := HeroAnimator.sheet_frames(SHEET, "death")
 		var fx := VfxBurst.spawn(world, global_position + sprite.position, death["frames"], 10.0, SPRITE_SCALE)
 		if fx != null:
 			fx.z_index = 0
+			fx.hold_time = 6.0  # the body lingers, then fades
 			fx.scale.x = -1.0 if sprite.flip_h else 1.0
 	super()
