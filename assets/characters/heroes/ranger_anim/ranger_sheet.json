@@ -1,0 +1,126 @@
+{
+ "frames": [
+  {
+   "filename": "ranger_sheet",
+   "frame": {
+    "x": 0,
+    "y": 0,
+    "w": 1024,
+    "h": 448
+   },
+   "duration": 100
+  }
+ ],
+ "meta": {
+  "image": "ranger_sheet.png",
+  "size": {
+   "w": 1024,
+   "h": 448
+  },
+  "cellSize": {
+   "w": 64,
+   "h": 64
+  },
+  "facesLeft": false,
+  "frameTags": [
+   {
+    "name": "idle",
+    "from": 0,
+    "to": 7,
+    "direction": "forward"
+   },
+   {
+    "name": "run",
+    "from": 8,
+    "to": 15,
+    "direction": "forward"
+   },
+   {
+    "name": "attack1",
+    "from": 16,
+    "to": 22,
+    "direction": "forward",
+    "priority": 10,
+    "interruptible": true
+   },
+   {
+    "name": "attack2",
+    "from": 23,
+    "to": 33,
+    "direction": "forward",
+    "priority": 10,
+    "interruptible": true
+   },
+   {
+    "name": "summon1",
+    "from": 34,
+    "to": 42,
+    "direction": "forward",
+    "priority": 20,
+    "interruptible": false
+   },
+   {
+    "name": "death1",
+    "from": 43,
+    "to": 51,
+    "direction": "forward"
+   },
+   {
+    "name": "dash",
+    "from": 52,
+    "to": 60,
+    "direction": "forward",
+    "priority": 30,
+    "interruptible": false,
+    "blocksAttacks": true,
+    "fps": 28
+   },
+   {
+    "name": "volley_k1",
+    "from": 61,
+    "to": 85,
+    "direction": "forward",
+    "priority": 25,
+    "interruptible": false,
+    "blocksAttacks": true,
+    "fps": 11,
+    "release": 11,
+    "fx": {
+     "nock": [
+      33,
+      26
+     ],
+     "tip": [
+      35,
+      8
+     ],
+     "cx": 32,
+     "ground": 48
+    }
+   },
+   {
+    "name": "volley_k4",
+    "from": 86,
+    "to": 110,
+    "direction": "forward",
+    "priority": 25,
+    "interruptible": false,
+    "blocksAttacks": true,
+    "fps": 11,
+    "release": 11,
+    "fx": {
+     "nock": [
+      34,
+      23
+     ],
+     "tip": [
+      40,
+      7
+     ],
+     "cx": 33,
+     "ground": 48
+    }
+   }
+  ]
+ }
+}

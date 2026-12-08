@@ -19,6 +19,9 @@ class_name HeroAnimator
 ## Per-tag options in the JSON:
 ##   "fps": N            play this animation at N frames a second
 ##   "blocksAttacks": true  no attacks or casts until it has finished
+##   "release": N        cast animations: the frame (within the tag) the
+##                       skill goes off on (see BaseCharacter.begin_cast)
+##   "fx": {...}         any extra data for the game (get_tag_data)
 ##
 ## Priority: an animation that is playing can only be cut off by one with a
 ## HIGHER priority; anything equal or lower is skipped until it finishes.
@@ -33,6 +36,12 @@ class_name HeroAnimator
 const DEFAULT_PRIORITY := {"attack": 10, "hurt": 15, "summon": 20, "dash": 30}
 const ACTION_FPS := 14.0  ## attacks, summons and dashes play a bit faster
 
+## A one-shot animation reached a new frame (0 = its first).
+signal action_frame(tag: String, frame: int)
+## A one-shot animation stopped: it played to the end (completed) or was
+## cut off by another animation / death (not completed).
+signal action_ended(tag: String, completed: bool)
+
 var sprite: Sprite2D
 ## The art faces left, so the sprite flips when moving right.
 var faces_left := true
@@ -46,6 +55,7 @@ var _blocks := {}  # tag names with "blocksAttacks": true
 var _priority := {}  # tag name -> priority from the JSON, if given
 var _reversed := {}  # names of tags played backwards (direction "reverse")
 var _holds := {}  # tags with "hold": true stay on their last frame (see stop_action)
+var _tag_data := {}  # tag name -> the tag's whole JSON entry (release, fx, ...)
 ## When set, this tag loops instead of idle/walk (e.g. the Reaper without
 ## his scythe floats with "idle_empty").
 var base_override := ""
@@ -116,6 +126,7 @@ static func load_from(json_path: String) -> HeroAnimator:
 	animator.faces_left = bool(meta.get("facesLeft", true))
 	for tag in meta.get("frameTags", []):
 		animator._tags[tag["name"]] = Vector2i(int(tag["from"]), int(tag["to"]))
+		animator._tag_data[tag["name"]] = tag
 		if tag.get("interruptible", false):
 			animator._interruptible[tag["name"]] = true
 		if tag.has("fps"):
@@ -163,6 +174,11 @@ func get_frames(tag: String) -> Array[Texture2D]:
 func get_still() -> Texture2D:
 	var tag: Vector2i = _tags.get(_base_tag(false), Vector2i.ZERO)
 	return _frames[tag.x] if tag.x < _frames.size() else null
+
+
+## A tag's JSON entry (e.g. its "release" frame and "fx" data); {} if none.
+func get_tag_data(tag: String) -> Dictionary:
+	return _tag_data.get(tag, {})
 
 
 func has_animation(name_: String) -> bool:
@@ -276,10 +292,14 @@ func update(delta: float, velocity: Vector2, facing_x: float = NAN) -> void:
 			elif _one_shot and _holds.has(_current):
 				_frame = _length(_current) - 1  # hold the pose until told otherwise
 			elif _one_shot:
+				var finished := _current
 				_one_shot = false
 				_switch(_base_tag(moving), false)
+				action_ended.emit(finished, true)
 			else:
 				_frame = 0
+		elif _one_shot:
+			action_frame.emit(_current, _frame)
 	_apply()
 
 
@@ -297,10 +317,16 @@ func _length(tag: String) -> int:
 
 
 func _switch(tag: String, one_shot: bool) -> void:
+	var cut := _one_shot and _current != ""
+	var old := _current
 	_current = tag
 	_frame = 0
 	_time = 0.0
 	_one_shot = one_shot
+	if cut:
+		action_ended.emit(old, false)
+	if one_shot:
+		action_frame.emit(tag, 0)
 
 
 func _apply() -> void:

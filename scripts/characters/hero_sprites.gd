@@ -13,8 +13,10 @@ const SCALE := 0.5
 ## the sheet for every animation and keep it after ascending.
 const ANIMATED := {
 	"Witch": "res://assets/characters/heroes/witch_anim/witch_sheet.json",
+	"Ranger": "res://assets/characters/heroes/ranger_anim/ranger_sheet.json",
 }
-## Sheet cells are 42x42; at 2/3 scale each art pixel is exactly 2 screen
+## The witch's cells are 42x42 and the ranger's 64x64 (the same size of
+## character, with room for her bow overhead); at 2/3 scale each art pixel is exactly 2 screen
 ## pixels at 1080p (the 640x360 game is drawn 3x).
 const ANIMATED_SCALE := 2.0 / 3.0
 

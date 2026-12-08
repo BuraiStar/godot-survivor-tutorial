@@ -87,6 +87,12 @@ var inner_skill_filter := "mana"
 ## Only Minion supports fit (summoning skills).
 var minion_supports_only := false
 
+## Cast animation (a tag of the wielder's sprite sheet, e.g. "volley_k4"):
+## the wielder plays it, standing still, and the skill only goes off on the
+## tag's "release" frame (BaseCharacter.begin_cast). Characters without that
+## animation use the skill at once. "" = no cast animation.
+var cast_animation := ""
+
 ## Support gems linked to this weapon (only for skills from skill gems).
 var support_gems: Array[SupportGem] = []
 
@@ -137,13 +143,22 @@ func tick(delta: float) -> void:
 		_cooldown_left = 0.0
 		return
 
+	var wielder := get_wielder()
+	var casts := cast_animation != "" and wielder.can_cast(cast_animation)
+	if cast_animation != "" and not casts and wielder.has_cast_animation(cast_animation):
+		_cooldown_left = 0.0  # busy (already casting, dashing...): try again next frame
+		return
+
 	var cost := get_mana_cost()
-	if cost > 0.0 and not get_wielder().spend_mana(cost):
+	if cost > 0.0 and not wielder.spend_mana(cost):
 		_cooldown_left = 0.0
 		return
 
-	attack(target)
-	get_wielder().on_skill_used(self, target)
+	if casts:
+		wielder.begin_cast(self, target)  # goes off later, in release_cast()
+	else:
+		attack(target)
+		wielder.on_skill_used(self, target)
 	# += (not =) keeps leftover time, so the attack rate stays accurate.
 	_cooldown_left = maxf(_cooldown_left + 1.0 / get_attacks_per_second(), 0.0)
 
@@ -328,6 +343,22 @@ func find_target() -> BaseCharacter:
 			closest = other
 			closest_distance_sq = distance_sq
 	return closest
+
+
+## Cast animations: the wielder reached the release frame. target may have
+## died meanwhile (then it's null; at is where it was, or the last aim).
+func release_cast(target: BaseCharacter, at: Vector2) -> void:
+	if target != null:
+		attack(target)
+	else:
+		attack_at(at)
+	get_wielder().on_skill_used(self, target, true)
+
+
+## Like attack(), for a spot instead of a target (the target died during
+## the cast). Default: nothing.
+func attack_at(_at: Vector2) -> void:
+	pass
 
 
 ## Default: instant hit on the target. Override for projectiles, AoE, etc.

@@ -826,6 +826,8 @@ func _physics_process(delta: float) -> void:
 		velocity = _update_player_movement(delta)
 	else:
 		velocity = apply_separation(get_move_direction() * move_speed * (1.0 - chill_amount))
+	if is_casting() and _knockback_time <= 0.0:
+		velocity = Vector2.ZERO  # rooted while the cast animation plays
 	if not is_leaping():
 		move_and_slide()
 	if _knockback_time > 0.0:
@@ -1051,8 +1053,10 @@ func modify_projectile(projectile: Projectile, weapon: Weapon) -> void:
 
 
 ## After one of this character's skills attacks or casts (spell echoes).
-func on_skill_used(weapon: Weapon, target: BaseCharacter) -> void:
-	if animator != null:
+## from_cast: it went off at the end of its own cast animation, so no
+## attack animation is played on top.
+func on_skill_used(weapon: Weapon, target: BaseCharacter, from_cast: bool = false) -> void:
+	if animator != null and not from_cast:
 		var interval := 1.0 / maxf(weapon.get_attacks_per_second(), 0.01)
 		if weapon is SummonSkill or weapon is CorpseExplosion:
 			animator.play_action("summon", interval)
@@ -1060,6 +1064,72 @@ func on_skill_used(weapon: Weapon, target: BaseCharacter) -> void:
 			animator.play_action("attack", interval)
 	if ascendancy != null:
 		ascendancy.on_skill_used(weapon, target)
+
+
+## --- Cast animations -------------------------------------------------------
+## A skill with a cast_animation (Arrow Barrage...) plays it first: the
+## character stands still (can't move or dash) and its other attacks wait.
+## The skill goes off on the tag's "release" frame; if the animation is cut
+## off before that (e.g. death), it never goes off.
+
+var _cast_weapon: Weapon
+var _cast_target: WeakRef
+var _cast_tag := ""
+var _cast_aim := Vector2.ZERO  # where the target was last seen
+var _cast_released := false
+
+
+func has_cast_animation(tag: String) -> bool:
+	return animator != null and animator.has_animation(tag)
+
+
+## Whether a cast could start now (has the animation and isn't busy).
+func can_cast(tag: String) -> bool:
+	return has_cast_animation(tag) and not is_casting() and not is_dashing() \
+		and _slide_time_left <= 0.0 and not is_leaping() and health > 0.0 \
+		and (animator.get_action() == "" or animator.get_priority(animator.get_action()) < animator.get_priority(tag))
+
+
+func is_casting() -> bool:
+	return _cast_weapon != null
+
+
+func begin_cast(weapon: Weapon, target: BaseCharacter) -> void:
+	if not animator.action_frame.is_connected(_on_cast_frame):
+		animator.action_frame.connect(_on_cast_frame)
+		animator.action_ended.connect(_on_cast_ended)
+	_cast_weapon = weapon
+	_cast_target = weakref(target)
+	_cast_aim = target.global_position
+	_cast_tag = weapon.cast_animation
+	_cast_released = false
+	animator.play_action(_cast_tag)
+	if animator.get_action() != _cast_tag:
+		_cast_weapon = null  # couldn't start after all
+
+
+func _on_cast_frame(tag: String, frame: int) -> void:
+	if tag != _cast_tag or _cast_weapon == null or _cast_released:
+		return
+	var target := _cast_target.get_ref() as BaseCharacter
+	if target != null and (not is_instance_valid(target) or target.health <= 0.0):
+		target = null
+	if target != null:
+		_cast_aim = target.global_position
+	if frame < int(animator.get_tag_data(tag).get("release", 0)):
+		return
+	_cast_released = true
+	var fx: Dictionary = animator.get_tag_data(tag).get("fx", {})
+	if not fx.is_empty() and sprite != null:
+		VolleyShockwave.spawn(get_parent(), sprite, fx)
+	if is_instance_valid(_cast_weapon):
+		_cast_weapon.release_cast(target, _cast_aim)
+
+
+func _on_cast_ended(tag: String, _completed: bool) -> void:
+	if tag == _cast_tag:
+		_cast_weapon = null
+		_cast_tag = ""
 
 
 ## Multipliers that change from moment to moment (low life, buffs...).
@@ -1113,6 +1183,8 @@ func _update_player_movement(delta: float) -> Vector2:
 		_slide_time_left -= delta
 		_dash_time_left = maxf(_dash_time_left - delta, 0.0)
 		return get_slide_velocity()
+	if is_casting():
+		return Vector2.ZERO  # rooted while the cast animation plays
 	var direction := get_move_direction()
 	if direction != Vector2.ZERO:
 		_facing = direction.normalized()
@@ -1491,6 +1563,8 @@ var death_animation_time := 0.0
 ## Which way an animated sprite should face (sign of x); 0 keeps it.
 ## Default: the way it moves. Enemies face their target when standing.
 func get_facing_x() -> float:
+	if is_casting():
+		return _cast_aim.x - global_position.x  # faces what she's shooting at
 	return velocity.x
 
 

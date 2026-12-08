@@ -4,9 +4,9 @@ extends Node
 ## rooms, so level, items, gems and health carry over.
 
 ## Hero classes, in the order shown on the hero select screen.
-## Ranger and Barbarian are switched off for now (only the Witch has her
-## animated sprite sheet). Add them back here to make them playable again.
-var heroes: Array[Script] = [Witch]
+## The Barbarian is switched off for now (no animated sprite sheet yet).
+## Add him back here to make him playable again.
+var heroes: Array[Script] = [Witch, Ranger]
 ## Placeholder portraits share one sprite, tinted per hero.
 const HERO_TINTS: Array[Color] = [Color(0.85, 0.6, 1.0), Color(0.6, 1.0, 0.6), Color(1.0, 0.6, 0.5)]
 
