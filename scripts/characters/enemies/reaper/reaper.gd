@@ -3,8 +3,9 @@ class_name Reaper
 ## Boss: the Reaper. Floats around you, then stops to pick an attack (and
 ## pauses again after each one). Everything he does is shown first with a
 ## red warning on the floor (see Telegraph):
-##   Dash Swing   - a line shows his path; he dashes at you and swings his
-##                  scythe in an arc in front of him.
+##   Dash Swing   - a line shows his path; he raises his scythe (the heavy
+##                  swing's wind-up), dashes at you holding it up, and
+##                  brings it down in an arc in front of him as he arrives.
 ##   Heavy Swing  - (when you get close) he raises the scythe and holds it
 ##                  for HEAVY_HOLD seconds while the arc it will cut shows
 ##                  on the floor, then slashes. Or instead he retreats.
@@ -222,7 +223,7 @@ func _think(delta: float) -> void:
 				_enter(State.SWING, SWING_WARNING)
 				_released = false
 				Telegraph.arc(get_parent(), global_position, _aim, DASH_ARC_RADIUS, DASH_ARC_HALF_ANGLE, SWING_WARNING)
-				_play("swing")
+				_play("heavy_strike")  # the end of the heavy swing as he arrives
 		State.SWING:
 			if not _released and _timer <= 0.0:
 				_released = true
@@ -324,7 +325,9 @@ func start_attack(attack: String) -> void:
 			_dash_length = clampf(to_player.length() - 20.0, 40.0, DASH_MAX_LENGTH)
 			_enter(State.DASH_WINDUP, DASH_WINDUP)
 			Telegraph.line(get_parent(), global_position, _aim, _dash_length + DASH_ARC_RADIUS * 0.7, 18.0, DASH_WINDUP)
-			_play("dash")
+			# Raises the scythe like the heavy swing (fully up as the dash starts)
+			# and holds it while dashing.
+			_play("heavy_raise", DASH_WINDUP)
 		"heavy":
 			_start_heavy(to_player)
 		"flames":
@@ -356,9 +359,10 @@ func _start_heavy(to_player: Vector2) -> void:
 	_play("heavy_raise")
 
 
-func _play(tag: String) -> void:
+## fit_time > 0: sped up to finish within that many seconds.
+func _play(tag: String, fit_time: float = 0.0) -> void:
 	if animator != null:
-		animator.play_action(tag)
+		animator.play_action(tag, fit_time)
 
 
 func _leave_ghosts(delta: float) -> void:
