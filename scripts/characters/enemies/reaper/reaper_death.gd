@@ -23,6 +23,8 @@ const POP_EVERY_AFTER := 0.12
 ## he bursts. He has risen RISE_HEIGHT pixels by then.
 const ASCEND_FRAME := 11
 const HOLD_TIME := 0.5
+## The fireballs whiten along with him, but only up to this much.
+const FLAME_WHITEN_MAX := 0.95
 const RISE_HEIGHT := 40.0
 ## Turns the drawn frame towards white by `whiten` (0 to 1).
 const WHITEN_SHADER := """
@@ -47,6 +49,7 @@ var _shake_timer := 0.0
 var _shadow: CharacterShadow
 ## Moves with his body (shake and rise): the fireballs burn on it.
 var _body := Node2D.new()
+var _flame_material := ShaderMaterial.new()
 
 
 ## `shadow` is the Reaper's own shadow: one like it is kept on the same spot.
@@ -70,6 +73,7 @@ func _ready() -> void:
 	shader.code = WHITEN_SHADER
 	material = ShaderMaterial.new()
 	(material as ShaderMaterial).shader = shader
+	_flame_material.shader = shader
 	_frames.assign(HeroAnimator.sheet_frames(SHEET, "death")["frames"])
 	_pop_frames = HeroAnimator.sheet_frames(POP_SHEET)["frames"]
 	if _frames.size() > LOOP_B:
@@ -161,6 +165,7 @@ func _pop() -> void:
 	var fx := VfxBurst.spawn(_body, at, _pop_frames, randf_range(13.0, 17.0), size)
 	if fx != null:
 		fx.z_index = 6
+		fx.material = _flame_material
 
 
 ## Green soul particles burst out of him and rain down onto the floor.
@@ -177,6 +182,7 @@ func _draw() -> void:
 	var size := frame.get_size() * sprite_scale
 	var ascent := _ascent()
 	(material as ShaderMaterial).set_shader_parameter("whiten", ascent)
+	_flame_material.set_shader_parameter("whiten", ascent * FLAME_WHITEN_MAX)
 	draw_set_transform(_shake + _rise(), 0.0, Vector2(-1.0 if flip else 1.0, 1.0))
 	draw_texture_rect(frame, Rect2(-size / 2.0, size), false)
 
