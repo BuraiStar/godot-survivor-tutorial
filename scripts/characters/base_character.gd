@@ -1367,6 +1367,10 @@ const TAKEN_DOT_INTERVAL := 0.5
 var _taken_dot := 0.0
 var _taken_dot_timer := 0.0
 
+const HURT_COOLDOWN := 0.8
+var _last_hurt := -10.0
+
+
 func _on_damage_taken(amount: float, _damage_type: int, crit: bool) -> void:
 	if not is_in_group("player") or get_parent() == null:
 		return
@@ -1375,6 +1379,19 @@ func _on_damage_taken(amount: float, _damage_type: int, crit: bool) -> void:
 		return
 	DamageNumber.spawn_text(get_parent(), global_position + Vector2(0, -10),
 		"-%d%s" % [maxi(roundi(amount), 1), "!" if crit else ""], TAKEN_COLOUR, 13 if crit else 11)
+	_play_hurt()
+
+
+## The hit reaction (a sheet's "hurt" animation), at most every
+## HURT_COOLDOWN seconds so a swarm doesn't keep her doubled over.
+func _play_hurt() -> void:
+	if animator == null or not animator.has_animation("hurt"):
+		return
+	var now := Time.get_ticks_msec() / 1000.0
+	if now - _last_hurt < HURT_COOLDOWN:
+		return
+	_last_hurt = now
+	animator.play_action("hurt")
 
 
 func _show_taken_dot(delta: float) -> void:

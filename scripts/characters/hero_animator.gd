@@ -30,7 +30,7 @@ class_name HeroAnimator
 ## play twice, the second restarting it. Lower priorities still can't.
 
 ## Default priorities by name (a tag "summon2" uses "summon"'s).
-const DEFAULT_PRIORITY := {"attack": 10, "summon": 20, "dash": 30}
+const DEFAULT_PRIORITY := {"attack": 10, "hurt": 15, "summon": 20, "dash": 30}
 const ACTION_FPS := 14.0  ## attacks, summons and dashes play a bit faster
 
 var sprite: Sprite2D
