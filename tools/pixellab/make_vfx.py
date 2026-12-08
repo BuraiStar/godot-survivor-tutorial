@@ -1,4 +1,4 @@
-"""Makes the fireball and explosion effects with PixelLab /vfx (lite artist,
+"""Makes the fireball (and first fire_burst) and explosion effects with PixelLab /vfx (lite artist,
 1 generation each). Writes job_<name>.json with download links; the
 sheets were saved to assets/vfx/ with a frameTags entry added.
 The API key is added by the cloud network proxy (see pixellab_api.py)."""
@@ -32,3 +32,10 @@ def run(name):
     except Exception as e:
         print(name,"ERROR",e,flush=True)
 ts=[threading.Thread(target=run,args=(k,)) for k in jobs]; [t.start() for t in ts]; [t.join() for t in ts]
+
+# The current explosion_a/b/c were made the same way with artist "pro"
+# (8 generations each) and these descriptions, after this STYLE prefix:
+# "A classic cartoon EXPLOSION seen from above, centred, about 48x48, 8 frames, plays once."
+#  a: white-hot flash, round fireball swells, breaks into orange-grey puffs, smoke fades
+#  b: yellow star flash with rays, chunky orange cloud with debris, black-grey smoke
+#  c: white flash, mushrooming orange-red fireball, pale shockwave ring, embers, smoke

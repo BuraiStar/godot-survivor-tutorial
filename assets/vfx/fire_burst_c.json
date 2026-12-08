@@ -1,0 +1,236 @@
+{
+ "frames": [
+  {
+   "filename": "explosion-c 0.png",
+   "frame": {
+    "x": 0,
+    "y": 0,
+    "w": 32,
+    "h": 40
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 32,
+    "h": 40
+   },
+   "sourceSize": {
+    "w": 32,
+    "h": 40
+   },
+   "pivot": {
+    "x": 0.5,
+    "y": 0.9
+   },
+   "duration": 83
+  },
+  {
+   "filename": "explosion-c 1.png",
+   "frame": {
+    "x": 32,
+    "y": 0,
+    "w": 32,
+    "h": 40
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 32,
+    "h": 40
+   },
+   "sourceSize": {
+    "w": 32,
+    "h": 40
+   },
+   "pivot": {
+    "x": 0.5,
+    "y": 0.9
+   },
+   "duration": 83
+  },
+  {
+   "filename": "explosion-c 2.png",
+   "frame": {
+    "x": 64,
+    "y": 0,
+    "w": 32,
+    "h": 40
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 32,
+    "h": 40
+   },
+   "sourceSize": {
+    "w": 32,
+    "h": 40
+   },
+   "pivot": {
+    "x": 0.5,
+    "y": 0.9
+   },
+   "duration": 83
+  },
+  {
+   "filename": "explosion-c 3.png",
+   "frame": {
+    "x": 0,
+    "y": 40,
+    "w": 32,
+    "h": 40
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 32,
+    "h": 40
+   },
+   "sourceSize": {
+    "w": 32,
+    "h": 40
+   },
+   "pivot": {
+    "x": 0.5,
+    "y": 0.9
+   },
+   "duration": 83
+  },
+  {
+   "filename": "explosion-c 4.png",
+   "frame": {
+    "x": 32,
+    "y": 40,
+    "w": 32,
+    "h": 40
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 32,
+    "h": 40
+   },
+   "sourceSize": {
+    "w": 32,
+    "h": 40
+   },
+   "pivot": {
+    "x": 0.5,
+    "y": 0.9
+   },
+   "duration": 83
+  },
+  {
+   "filename": "explosion-c 5.png",
+   "frame": {
+    "x": 64,
+    "y": 40,
+    "w": 32,
+    "h": 40
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 32,
+    "h": 40
+   },
+   "sourceSize": {
+    "w": 32,
+    "h": 40
+   },
+   "pivot": {
+    "x": 0.5,
+    "y": 0.9
+   },
+   "duration": 83
+  },
+  {
+   "filename": "explosion-c 6.png",
+   "frame": {
+    "x": 0,
+    "y": 80,
+    "w": 32,
+    "h": 40
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 32,
+    "h": 40
+   },
+   "sourceSize": {
+    "w": 32,
+    "h": 40
+   },
+   "pivot": {
+    "x": 0.5,
+    "y": 0.9
+   },
+   "duration": 83
+  },
+  {
+   "filename": "explosion-c 7.png",
+   "frame": {
+    "x": 32,
+    "y": 80,
+    "w": 32,
+    "h": 40
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 32,
+    "h": 40
+   },
+   "sourceSize": {
+    "w": 32,
+    "h": 40
+   },
+   "pivot": {
+    "x": 0.5,
+    "y": 0.9
+   },
+   "duration": 83
+  }
+ ],
+ "meta": {
+  "app": "PixelLab VFX Creator",
+  "image": "fire_burst_c.png",
+  "format": "RGBA8888",
+  "size": {
+   "w": 96,
+   "h": 120
+  },
+  "scale": "1",
+  "anchor": {
+   "kind": "origin",
+   "x": 16,
+   "y": 36
+  },
+  "frameTags": [
+   {
+    "name": "burst",
+    "from": 0,
+    "to": 7,
+    "direction": "forward"
+   }
+  ],
+  "facesLeft": false
+ }
+}

@@ -1,24 +1,24 @@
 {
  "frames": [
   {
-   "filename": "explosion-b 0.png",
+   "filename": "explosion2-b 0.png",
    "frame": {
     "x": 0,
     "y": 0,
-    "w": 40,
-    "h": 40
+    "w": 48,
+    "h": 48
    },
    "rotated": false,
    "trimmed": false,
    "spriteSourceSize": {
     "x": 0,
     "y": 0,
-    "w": 40,
-    "h": 40
+    "w": 48,
+    "h": 48
    },
    "sourceSize": {
-    "w": 40,
-    "h": 40
+    "w": 48,
+    "h": 48
    },
    "pivot": {
     "x": 0.5,
@@ -27,24 +27,24 @@
    "duration": 83
   },
   {
-   "filename": "explosion-b 1.png",
+   "filename": "explosion2-b 1.png",
    "frame": {
-    "x": 40,
+    "x": 48,
     "y": 0,
-    "w": 40,
-    "h": 40
+    "w": 48,
+    "h": 48
    },
    "rotated": false,
    "trimmed": false,
    "spriteSourceSize": {
     "x": 0,
     "y": 0,
-    "w": 40,
-    "h": 40
+    "w": 48,
+    "h": 48
    },
    "sourceSize": {
-    "w": 40,
-    "h": 40
+    "w": 48,
+    "h": 48
    },
    "pivot": {
     "x": 0.5,
@@ -53,24 +53,24 @@
    "duration": 83
   },
   {
-   "filename": "explosion-b 2.png",
+   "filename": "explosion2-b 2.png",
    "frame": {
-    "x": 80,
+    "x": 96,
     "y": 0,
-    "w": 40,
-    "h": 40
+    "w": 48,
+    "h": 48
    },
    "rotated": false,
    "trimmed": false,
    "spriteSourceSize": {
     "x": 0,
     "y": 0,
-    "w": 40,
-    "h": 40
+    "w": 48,
+    "h": 48
    },
    "sourceSize": {
-    "w": 40,
-    "h": 40
+    "w": 48,
+    "h": 48
    },
    "pivot": {
     "x": 0.5,
@@ -79,24 +79,24 @@
    "duration": 83
   },
   {
-   "filename": "explosion-b 3.png",
+   "filename": "explosion2-b 3.png",
    "frame": {
     "x": 0,
-    "y": 40,
-    "w": 40,
-    "h": 40
+    "y": 48,
+    "w": 48,
+    "h": 48
    },
    "rotated": false,
    "trimmed": false,
    "spriteSourceSize": {
     "x": 0,
     "y": 0,
-    "w": 40,
-    "h": 40
+    "w": 48,
+    "h": 48
    },
    "sourceSize": {
-    "w": 40,
-    "h": 40
+    "w": 48,
+    "h": 48
    },
    "pivot": {
     "x": 0.5,
@@ -105,24 +105,24 @@
    "duration": 83
   },
   {
-   "filename": "explosion-b 4.png",
+   "filename": "explosion2-b 4.png",
    "frame": {
-    "x": 40,
-    "y": 40,
-    "w": 40,
-    "h": 40
+    "x": 48,
+    "y": 48,
+    "w": 48,
+    "h": 48
    },
    "rotated": false,
    "trimmed": false,
    "spriteSourceSize": {
     "x": 0,
     "y": 0,
-    "w": 40,
-    "h": 40
+    "w": 48,
+    "h": 48
    },
    "sourceSize": {
-    "w": 40,
-    "h": 40
+    "w": 48,
+    "h": 48
    },
    "pivot": {
     "x": 0.5,
@@ -131,24 +131,24 @@
    "duration": 83
   },
   {
-   "filename": "explosion-b 5.png",
+   "filename": "explosion2-b 5.png",
    "frame": {
-    "x": 80,
-    "y": 40,
-    "w": 40,
-    "h": 40
+    "x": 96,
+    "y": 48,
+    "w": 48,
+    "h": 48
    },
    "rotated": false,
    "trimmed": false,
    "spriteSourceSize": {
     "x": 0,
     "y": 0,
-    "w": 40,
-    "h": 40
+    "w": 48,
+    "h": 48
    },
    "sourceSize": {
-    "w": 40,
-    "h": 40
+    "w": 48,
+    "h": 48
    },
    "pivot": {
     "x": 0.5,
@@ -157,24 +157,24 @@
    "duration": 83
   },
   {
-   "filename": "explosion-b 6.png",
+   "filename": "explosion2-b 6.png",
    "frame": {
     "x": 0,
-    "y": 80,
-    "w": 40,
-    "h": 40
+    "y": 96,
+    "w": 48,
+    "h": 48
    },
    "rotated": false,
    "trimmed": false,
    "spriteSourceSize": {
     "x": 0,
     "y": 0,
-    "w": 40,
-    "h": 40
+    "w": 48,
+    "h": 48
    },
    "sourceSize": {
-    "w": 40,
-    "h": 40
+    "w": 48,
+    "h": 48
    },
    "pivot": {
     "x": 0.5,
@@ -183,24 +183,24 @@
    "duration": 83
   },
   {
-   "filename": "explosion-b 7.png",
+   "filename": "explosion2-b 7.png",
    "frame": {
-    "x": 40,
-    "y": 80,
-    "w": 40,
-    "h": 40
+    "x": 48,
+    "y": 96,
+    "w": 48,
+    "h": 48
    },
    "rotated": false,
    "trimmed": false,
    "spriteSourceSize": {
     "x": 0,
     "y": 0,
-    "w": 40,
-    "h": 40
+    "w": 48,
+    "h": 48
    },
    "sourceSize": {
-    "w": 40,
-    "h": 40
+    "w": 48,
+    "h": 48
    },
    "pivot": {
     "x": 0.5,
@@ -214,14 +214,14 @@
   "image": "explosion_b.png",
   "format": "RGBA8888",
   "size": {
-   "w": 120,
-   "h": 120
+   "w": 144,
+   "h": 144
   },
   "scale": "1",
   "anchor": {
    "kind": "origin",
-   "x": 20,
-   "y": 20
+   "x": 24,
+   "y": 24
   },
   "frameTags": [
    {
