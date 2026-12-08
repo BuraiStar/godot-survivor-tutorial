@@ -165,7 +165,51 @@ func on_hit(target: BaseCharacter, damage: float) -> void:
 		modifier.on_hit(self, target, damage)
 
 
+## Enraged (the Zombie Lord's roar): faster moving and attacking for a
+## while, tinted red with a pulsing red glow at its feet. Enraging again
+## while enraged only refreshes the time. duration INF = for good.
+const ENRAGE_TINT := Color(1.5, 0.55, 0.45)
+var _enrage_left := 0.0
+var _enrage_speed := 1.0
+var _enrage_attack := 1.0
+var _enrage_mark: Node2D
+
+
+func enrage(duration: float, speed_multiplier: float = 1.5, attack_multiplier: float = 1.5) -> void:
+	if health <= 0.0:
+		return
+	if _enrage_left <= 0.0:
+		_enrage_speed = speed_multiplier
+		_enrage_attack = attack_multiplier
+		move_speed *= _enrage_speed
+		attack_speed_multiplier *= _enrage_attack
+		if sprite != null:
+			sprite.self_modulate = ENRAGE_TINT
+		_enrage_mark = EnrageMark.new()
+		_enrage_mark.radius = get_space_radius() * 1.2
+		add_child(_enrage_mark)
+	_enrage_left = maxf(_enrage_left, duration)
+
+
+func is_enraged() -> bool:
+	return _enrage_left > 0.0
+
+
+func _update_enrage(delta: float) -> void:
+	if _enrage_left <= 0.0:
+		return
+	_enrage_left -= delta
+	if _enrage_left <= 0.0:
+		move_speed /= _enrage_speed
+		attack_speed_multiplier /= _enrage_attack
+		if sprite != null:
+			sprite.self_modulate = Color.WHITE
+		if is_instance_valid(_enrage_mark):
+			_enrage_mark.queue_free()
+
+
 func character_update(delta: float) -> void:
+	_update_enrage(delta)
 	# Runs after moving, so a leashed enemy never ends a frame outside.
 	if leash_radius > 0.0:
 		var offset := global_position - leash_centre

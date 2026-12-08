@@ -893,11 +893,15 @@ func apply_dot(kind: String, dps: float, duration: float) -> void:
 const KNOCKBACK_TIME := 0.18
 const CHAIN_KNOCKBACK := 20.0
 
-func apply_knockback(direction: Vector2, distance: float, wall_damage: float = 0.0, chain: bool = false) -> void:
+## duration: how long the push takes (a long push over a short time
+## would look like a teleport).
+func apply_knockback(direction: Vector2, distance: float, wall_damage: float = 0.0, chain: bool = false,
+		duration: float = KNOCKBACK_TIME) -> void:
 	if distance <= 0.0 or health <= 0.0 or direction == Vector2.ZERO:
 		return
-	_knockback_velocity = direction.normalized() * distance / KNOCKBACK_TIME
-	_knockback_time = KNOCKBACK_TIME
+	duration = maxf(duration, 0.01)
+	_knockback_velocity = direction.normalized() * distance / duration
+	_knockback_time = duration
 	_knockback_wall_damage = wall_damage
 	_knockback_chain = chain
 	_knocked_by_this = [self]
@@ -1325,6 +1329,10 @@ func take_damage(amount: float, damage_type: int = SkillTags.Tag.PHYSICAL, crit:
 
 	if amount > 0.0:
 		health = maxf(health - amount, 0.0)
+		if health <= 0.0 and infinite_life:
+			health = max_health
+			if get_parent() != null:
+				DamageNumber.spawn_text(get_parent(), global_position + Vector2(0, -22), "Undying!", Color(1.0, 0.85, 0.3), 10)
 		health_changed.emit(health, max_health)
 		if health <= 0.0:
 			die()
@@ -1454,6 +1462,9 @@ func die() -> void:
 
 ## The "mana" code (see MapGenerator.CHEAT_CODES): mana never runs out.
 var infinite_mana := false
+## The "life" code: hits still land, but at 0 health you're back to full
+## instead of dying (for testing bosses).
+var infinite_life := false
 
 
 ## How long the death animation runs (0 = none); read by the death screen.

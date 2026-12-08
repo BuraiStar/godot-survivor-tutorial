@@ -44,6 +44,7 @@ const CODES := {
 ## they do (shown on the code screen). RunState applies them to the hero.
 const CHEAT_CODES := {
 	"mana": "Infinite mana",
+	"life": "Infinite life (you can't die)",
 }
 
 
@@ -125,7 +126,7 @@ static func get_rosters() -> Array:
 static func get_bosses() -> Array:
 	return [
 		["Reaper", Reaper, "The Reaper alone", [], MapNode.Layout.REAPER_CIRCLE],
-		["Zombie Lord", Zombie, "The Zombie Lord's court", [[Zombie, 7], [Skeleton, 3]]],
+		["Zombie Lord", ZombieLord, "The Zombie Lord and the zombies he raises", []],
 		["Bone King", Skeleton, "The Bone King's archers", [[Skeleton, 6], [Zombie, 4]]],
 		["Rotting Matriarch", Zombie, "The Matriarch's brood", [[Zombie, 9], [Skeleton, 1]]],
 	]
