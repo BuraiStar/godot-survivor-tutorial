@@ -795,6 +795,7 @@ func _refresh_skill(index: int) -> void:
 	if usable and slot.weapon_node == null:
 		slot.weapon_node = _spawn_weapon(slot.skill_gem)
 		slot.weapon_node.set_meta("gem", slot.skill_gem)
+		slot.weapon_node.update_palette()
 	if slot.weapon_node != null:
 		slot.weapon_node.support_gems = _compatible_supports(slot, get_skill_tags(index))
 	gear_changed.emit()

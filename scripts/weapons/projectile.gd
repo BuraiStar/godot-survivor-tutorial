@@ -52,6 +52,8 @@ var hit_effect_sheets: Array[String] = []
 var hit_effect_scale := 0.5
 ## Chain Lightning support: jumps from each enemy hit (0 = none).
 var chain_bounces := 0
+## Alt colour (SkillPalette) for its hit effects and chains; null = original.
+var palette: SkillPalette
 var chain_damage_share := 0.5
 
 
@@ -87,7 +89,7 @@ func _physics_process(delta: float) -> void:
 			target.take_damage(damage, damage_type, crit)
 			_play_hit_effect(target.global_position)
 			if chain_bounces > 0 and is_instance_valid(source):
-				ChainLightning.start(get_parent(), source, target, damage * chain_damage_share, chain_bounces, crit)
+				ChainLightning.start(get_parent(), source, target, damage * chain_damage_share, chain_bounces, crit, palette)
 			Weapon.apply_ailments(target, damage, elements, crit, ignite_chance, ignite_dps)
 			if is_instance_valid(source) and source.health > 0.0:
 				source.on_hit(target, damage)
@@ -111,7 +113,8 @@ func _play_hit_effect(at = null) -> void:
 	if hit_effect_sheets.is_empty() or get_parent() == null:
 		return
 	var look := HeroAnimator.sheet_frames(hit_effect_sheets.pick_random())
-	VfxBurst.spawn(get_parent(), global_position if at == null else at, look["frames"], look["fps"], hit_effect_scale)
+	var burst := VfxBurst.spawn(get_parent(), global_position if at == null else at, look["frames"], look["fps"], hit_effect_scale)
+	SkillPalette.apply(burst, palette)
 
 
 func _explode() -> void:

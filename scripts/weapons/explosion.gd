@@ -22,6 +22,8 @@ var source: BaseCharacter
 ## Chain Lightning support: jumps from each enemy hit (0 = none).
 var chain_bounces := 0
 var chain_damage_share := 0.5
+## Alt colour (SkillPalette) for its chains; null = original.
+var palette: SkillPalette
 ## Comet: also draw a comet falling onto the spot during the warning.
 var falling_comet := false
 
@@ -43,7 +45,7 @@ func _physics_process(delta: float) -> void:
 				if is_instance_valid(source) and source.health > 0.0:
 					source.on_hit(target, damage)
 					if chain_bounces > 0:
-						ChainLightning.start(get_parent(), source, target, damage * chain_damage_share, chain_bounces, crit)
+						ChainLightning.start(get_parent(), source, target, damage * chain_damage_share, chain_bounces, crit, palette)
 	if _time >= delay + FLASH_TIME:
 		queue_free()
 	queue_redraw()

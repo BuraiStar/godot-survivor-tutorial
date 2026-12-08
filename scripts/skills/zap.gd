@@ -32,9 +32,10 @@ func attack(target: BaseCharacter) -> void:
 	var look := HeroAnimator.sheet_frames(THUNDER_SHEETS.pick_random())
 	if not look["frames"].is_empty():
 		var height: float = look["frames"][0].get_size().y * THUNDER_SCALE
-		VfxBurst.spawn(world, target.global_position - Vector2(0, height / 2.0 - 4.0),
+		var strike := VfxBurst.spawn(world, target.global_position - Vector2(0, height / 2.0 - 4.0),
 			look["frames"], look["fps"], THUNDER_SCALE)
-	ChainLightning.zap_effect(world, target.global_position)
+		SkillPalette.apply(strike, get_palette())
+	ChainLightning.zap_effect(world, target.global_position, get_palette())
 	var damage := get_damage()
 	# Weapon.hit() would also add the support's chain; Zap's own chain is
 	# full damage and simply gets the support's extra bounces.
@@ -42,4 +43,4 @@ func attack(target: BaseCharacter) -> void:
 	target.take_damage(damage, get_main_damage_type(), crit)
 	apply_ailments(target, damage, get_elements(), crit)
 	get_wielder().on_hit(target, damage)
-	ChainLightning.start(world, get_wielder(), target, damage, BOUNCES + get_chain_bounces(), crit)
+	ChainLightning.start(world, get_wielder(), target, damage, BOUNCES + get_chain_bounces(), crit, get_palette())

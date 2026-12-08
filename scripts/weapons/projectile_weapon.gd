@@ -63,6 +63,11 @@ func attack(target: BaseCharacter) -> void:
 			projectile.sprite_scale = projectile_sprite_scale
 		projectile.hit_effect_sheets = hit_effect_sheets
 		projectile.chain_bounces = get_chain_bounces()
+		var palette := get_palette()
+		if palette != null:
+			projectile.palette = palette
+			projectile.material = palette.get_material()
+			projectile.color = palette.get_colour()  # its glow light
 		projectile.chain_damage_share = CHAIN_DAMAGE_SHARE
 		projectile.hit_effect_scale = hit_effect_scale * get_attack_size()
 		projectile.source = wielder

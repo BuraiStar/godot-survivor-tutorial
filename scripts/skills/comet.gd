@@ -34,5 +34,7 @@ func attack(target: BaseCharacter) -> void:
 	impact.falling_comet = true
 	impact.chain_bounces = get_chain_bounces()
 	impact.chain_damage_share = CHAIN_DAMAGE_SHARE
+	impact.palette = get_palette()
+	SkillPalette.apply(impact, impact.palette)
 	impact.position = target.global_position
 	get_wielder().get_parent().add_child(impact)

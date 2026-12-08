@@ -54,6 +54,10 @@ func attack(target: BaseCharacter) -> void:
 		spark.colour = projectile_color
 		spark.source = wielder
 		spark.chain_bounces = get_chain_bounces()
+		spark.palette = get_palette()
+		if spark.palette != null:
+			spark.material = spark.palette.get_material()
+			spark.colour = spark.palette.get_colour()
 		spark.frames.assign(look["frames"])
 		spark.frames_per_second = look["fps"]
 		spark.chain_damage_share = CHAIN_DAMAGE_SHARE

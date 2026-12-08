@@ -19,6 +19,8 @@ const EXP_GROWTH := 1.25
 const MANA_COST_PER_LEVEL := 0.06
 
 var gem_level := 1
+## Alt colour of the skill's effects (SkillPalette index, 0 = Default).
+var palette_index := 0
 ## Experience towards the next level (stops when full: level it up).
 var gem_exp := 0.0
 ## The attribute the gem needs ("strength", "dexterity", "intelligence"

@@ -266,6 +266,21 @@ func get_projectile_count() -> int:
 	return count
 
 
+## Alt colour from the skill gem (SkillPalette); null = original colours.
+## Skills without their own gem (weapons, totems...) use their source's.
+func get_palette() -> SkillPalette:
+	var gem = get_meta("gem", null)
+	if gem is SkillGem:
+		return SkillPalette.by_index(gem.palette_index)
+	return null
+
+
+## Recolours what this skill node draws itself (call after the palette changes).
+func update_palette() -> void:
+	var palette := get_palette()
+	material = palette.get_material() if palette != null else null
+
+
 ## Chain Lightning support: how many jumps each hit's lightning makes
 ## (0 = none), and the share of the hit's damage each jump deals.
 const CHAIN_DAMAGE_SHARE := 0.5
@@ -283,7 +298,7 @@ func chain_from(target: BaseCharacter, damage: float, crit: bool = false) -> voi
 	var bounces := get_chain_bounces()
 	var wielder := get_wielder()
 	if bounces > 0 and wielder != null and is_instance_valid(target):
-		ChainLightning.start(wielder.get_parent(), wielder, target, damage * CHAIN_DAMAGE_SHARE, bounces, crit)
+		ChainLightning.start(wielder.get_parent(), wielder, target, damage * CHAIN_DAMAGE_SHARE, bounces, crit, get_palette())
 
 
 func _support_product(property: StringName) -> float:

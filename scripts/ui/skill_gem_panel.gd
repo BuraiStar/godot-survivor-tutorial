@@ -111,6 +111,7 @@ func _update_level_buttons() -> void:
 		for child in box.get_children():
 			box.remove_child(child)
 			child.queue_free()
+	_add_palette_buttons()
 	for entry in character.get_gems_ready_to_level():
 		var location: ItemLocation = entry[0]
 		var gem: SkillGem = entry[1]
@@ -130,6 +131,33 @@ func _update_level_buttons() -> void:
 			character.level_up_gem(location)
 			get_tree().call_group("item_info", "hide_box"))
 		_level_boxes[location.index].add_child(button)
+
+
+## "Colour: Void" button per skill with a gem: click for the next alt
+## colour (right click: previous). Tinted with the colour itself.
+func _add_palette_buttons() -> void:
+	for index in _level_boxes:
+		var slot: SkillSlot = character.skill_slots[index]
+		if slot.skill_gem == null or slot.skill_gem.locked:
+			continue
+		var gem := slot.skill_gem
+		var button := Button.new()
+		button.focus_mode = Control.FOCUS_NONE
+		button.add_theme_font_size_override("font_size", 8)
+		button.text = "Colour: " + SkillPalette.display_name(gem.palette_index)
+		var palette := SkillPalette.by_index(gem.palette_index)
+		if palette != null:
+			button.modulate = palette.get_colour(0.75).lerp(Color.WHITE, 0.35)
+		button.tooltip_text = "Alt colour for this skill's effects\n(left click: next, right click: previous)"
+		button.button_mask = MOUSE_BUTTON_MASK_LEFT | MOUSE_BUTTON_MASK_RIGHT
+		button.gui_input.connect(func(event: InputEvent):
+			if event is InputEventMouseButton and event.pressed:
+				var step := -1 if event.button_index == MOUSE_BUTTON_RIGHT else 1
+				gem.palette_index = posmod(gem.palette_index + step, SkillPalette.count())
+				if slot.weapon_node != null:
+					slot.weapon_node.update_palette()
+				_update_level_buttons.call_deferred())
+		_level_boxes[index].add_child(button)
 
 
 func refresh() -> void:

@@ -20,6 +20,8 @@ var source: BaseCharacter
 var damage := 0.0
 var crit := false
 var bounces_left := 0
+## Alt colour of the skill that started it (null = normal blue).
+var palette: SkillPalette
 var target_groups: Array = []
 var _from := Vector2.ZERO
 var _hit: Array[BaseCharacter] = []
@@ -28,7 +30,7 @@ var _wait := 0.0
 
 ## Starts a chain from `first` (already hit, so it is skipped).
 static func start(world: Node, source_: BaseCharacter, first: BaseCharacter, damage_: float,
-		bounces: int, crit_: bool = false) -> void:
+		bounces: int, crit_: bool = false, palette_: SkillPalette = null) -> void:
 	if world == null or bounces <= 0 or not is_instance_valid(first):
 		return
 	var chain := ChainLightning.new()
@@ -36,6 +38,7 @@ static func start(world: Node, source_: BaseCharacter, first: BaseCharacter, dam
 	chain.damage = damage_
 	chain.crit = crit_
 	chain.bounces_left = bounces
+	chain.palette = palette_
 	chain.target_groups = source_.get_target_groups() if is_instance_valid(source_) else ["enemy"]
 	chain._from = first.global_position
 	chain._hit.append(first)
@@ -44,9 +47,9 @@ static func start(world: Node, source_: BaseCharacter, first: BaseCharacter, dam
 
 
 ## A zap effect (one of the three, at random) at a spot.
-static func zap_effect(world: Node, at: Vector2, scale_: float = ZAP_SCALE) -> void:
+static func zap_effect(world: Node, at: Vector2, palette_: SkillPalette = null, scale_: float = ZAP_SCALE) -> void:
 	var look := HeroAnimator.sheet_frames(ZAP_SHEETS.pick_random())
-	VfxBurst.spawn(world, at, look["frames"], look["fps"], scale_)
+	SkillPalette.apply(VfxBurst.spawn(world, at, look["frames"], look["fps"], scale_), palette_)
 
 
 func _physics_process(delta: float) -> void:
@@ -59,8 +62,8 @@ func _physics_process(delta: float) -> void:
 		queue_free()
 		return
 	var world := get_parent()
-	AscFx.bolt(world, _from, next.global_position, BOLT_COLOUR)
-	zap_effect(world, next.global_position)
+	AscFx.bolt(world, _from, next.global_position, palette.get_colour() if palette != null else BOLT_COLOUR)
+	zap_effect(world, next.global_position, palette)
 	next.take_damage(damage, SkillTags.Tag.LIGHTNING, crit)
 	Weapon.apply_ailments(next, damage, [SkillTags.Tag.LIGHTNING], crit)
 	if is_instance_valid(source) and source.health > 0.0:
