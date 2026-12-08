@@ -2,8 +2,9 @@ extends Node2D
 class_name ReaperDeath
 ## The Reaper's death, old-school style: he screams and starts to crack
 ## with green light, then shakes in place for SHAKE_TIME seconds while green
-## fireballs pop one after another all over his body, then the rest of the
-## animation plays as he fades away.
+## fireballs pop one after another all over his body. Then the animation
+## plays on to its brightest frame, where he turns white and drifts upward
+## as he fades away.
 
 const SHEET := "res://assets/characters/enemies/reaper.json"
 const POP_SHEET := "res://assets/vfx/green_flame_pop.json"
@@ -12,10 +13,24 @@ const FPS := 10.0
 const LOOP_A := 6
 const LOOP_B := 7
 const LOOP_FPS := 9.0
-const SHAKE_TIME := 3.0
+const SHAKE_TIME := 1.5
 ## Seconds between fireball pops while he shakes (and afterwards, sparser).
 const POP_EVERY := 0.045
 const POP_EVERY_AFTER := 0.12
+## The frame he ascends on (index within the "death" tag), and how long he
+## takes to whiten, rise RISE_HEIGHT pixels and fade out.
+const ASCEND_FRAME := 11
+const ASCEND_TIME := 1.4
+const RISE_HEIGHT := 34.0
+## Turns the drawn frame towards white by `whiten` (0 to 1).
+const WHITEN_SHADER := """
+shader_type canvas_item;
+uniform float whiten = 0.0;
+void fragment() {
+	vec4 c = COLOR;  // already the texture times the modulate
+	COLOR = vec4(mix(c.rgb, vec3(1.0), whiten), c.a);
+}
+"""
 
 var sprite_scale := 0.8
 var flip := false
@@ -39,6 +54,10 @@ static func spawn(world: Node, at: Vector2, scale_: float, flip_: bool) -> Reape
 
 
 func _ready() -> void:
+	var shader := Shader.new()
+	shader.code = WHITEN_SHADER
+	material = ShaderMaterial.new()
+	(material as ShaderMaterial).shader = shader
 	_frames.assign(HeroAnimator.sheet_frames(SHEET, "death")["frames"])
 	_pop_frames = HeroAnimator.sheet_frames(POP_SHEET)["frames"]
 	if _frames.size() > LOOP_B:
@@ -51,7 +70,22 @@ func _intro_time() -> float:
 
 
 func _outro_time() -> float:
-	return maxf(_frames.size() - LOOP_B - 1, 1) / FPS + 0.6
+	return _play_on_time() + ASCEND_TIME
+
+
+## The frames between the convulsion and the ascent.
+func _play_on_time() -> float:
+	return maxf(_ascend_frame() - LOOP_B, 0) / FPS
+
+
+func _ascend_frame() -> int:
+	return mini(ASCEND_FRAME, _frames.size() - 1)
+
+
+## 0 until he starts to ascend, then up to 1 when he's gone.
+func _ascent() -> float:
+	var t := _time - _intro_time() - SHAKE_TIME - _play_on_time()
+	return clampf(t / ASCEND_TIME, 0.0, 1.0) if t > 0.0 else 0.0
 
 
 func _process(delta: float) -> void:
@@ -68,14 +102,14 @@ func _process(delta: float) -> void:
 	_shake_timer -= delta
 	if _shake_timer <= 0.0:
 		_shake_timer = 0.04
-		var strength := 2.5 if shaking else (1.0 if not after else 0.6)
+		var strength := 2.5 if shaking else (1.0 if not after else (0.6 if _ascent() <= 0.0 else 0.0))
 		_shake = Vector2(randf_range(-strength, strength), randf_range(-strength * 0.5, strength * 0.5)).round()
 	# Fireballs popping all over him.
 	if _time >= _intro_time() - 0.3:
 		_pop_timer -= delta
 		if _pop_timer <= 0.0:
 			_pop_timer = POP_EVERY if not after else POP_EVERY_AFTER
-			if not after or _alpha() > 0.25:
+			if _ascent() <= 0.0:
 				_pop()
 	queue_redraw()
 
@@ -86,15 +120,12 @@ func _frame_index() -> int:
 	var shaking_for := _time - _intro_time()
 	if shaking_for < SHAKE_TIME:
 		return LOOP_A if int(shaking_for * LOOP_FPS) % 2 == 0 else LOOP_B
-	return mini(LOOP_B + 1 + int((shaking_for - SHAKE_TIME) * FPS), _frames.size() - 1)
+	return mini(LOOP_B + 1 + int((shaking_for - SHAKE_TIME) * FPS), _ascend_frame())
 
 
-## Fully there until the shaking ends, then fades out with the last frames.
+## Fully there until he ascends, then fades out over the second half of it.
 func _alpha() -> float:
-	var fading_for := _time - _intro_time() - SHAKE_TIME
-	if fading_for <= 0.0:
-		return 1.0
-	return clampf(1.0 - fading_for / _outro_time(), 0.0, 1.0)
+	return clampf(1.0 - (_ascent() - 0.4) / 0.6, 0.0, 1.0)
 
 
 func _pop() -> void:
@@ -114,7 +145,10 @@ func _pop() -> void:
 func _draw() -> void:
 	var frame := _frames[_frame_index()]
 	var size := frame.get_size() * sprite_scale
-	draw_set_transform(_shake, 0.0, Vector2(-1.0 if flip else 1.0, 1.0))
+	var ascent := _ascent()
+	(material as ShaderMaterial).set_shader_parameter("whiten", clampf(ascent / 0.6, 0.0, 1.0) * 0.9)
+	var rise := Vector2(0, -RISE_HEIGHT * ascent * ascent)  # speeds up as he goes
+	draw_set_transform(_shake + rise, 0.0, Vector2(-1.0 if flip else 1.0, 1.0))
 	draw_texture_rect(frame, Rect2(-size / 2.0, size), false, Color(1, 1, 1, _alpha()))
 
 
