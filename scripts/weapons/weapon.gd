@@ -269,7 +269,9 @@ func get_projectile_count() -> int:
 ## Alt colour from the skill gem (SkillPalette); null = original colours.
 ## Skills without their own gem (weapons, totems...) use their source's.
 func get_palette() -> SkillPalette:
-	var gem = get_meta("gem", null)
+	if not has_meta("gem"):
+		return null
+	var gem = get_meta("gem")
 	if gem is SkillGem:
 		return SkillPalette.by_index(gem.palette_index)
 	return null

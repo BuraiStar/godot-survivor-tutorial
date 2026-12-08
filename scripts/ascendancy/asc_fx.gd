@@ -73,6 +73,7 @@ static func bolt(world: Node, from: Vector2, to: Vector2, colour: Color = Color(
 	var fx := FxFlash.new()
 	fx.kind = "bolt"
 	fx.max_branches = max_branches
+	fx.count_bolt()
 	fx.colour = colour
 	fx.lifetime = 0.25
 	fx.position = from

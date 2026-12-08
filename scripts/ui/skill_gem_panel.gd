@@ -95,6 +95,14 @@ func _make_unlocked_row(index: int) -> Control:
 	info.modulate = Color(1, 1, 1, 0.7)
 	row.add_child(info)
 	_info_labels[index] = info
+	if is_attack:
+		var toggle := CheckButton.new()
+		toggle.focus_mode = Control.FOCUS_NONE
+		toggle.add_theme_font_size_override("font_size", 8)
+		toggle.text = "Weapon attacks (off: only skills attack)"
+		toggle.button_pressed = GameSettings.weapon_attacks
+		toggle.toggled.connect(func(on: bool): GameSettings.set_value("weapon_attacks", on))
+		row.add_child(toggle)
 	if not is_attack:
 		var level_box := HBoxContainer.new()
 		level_box.add_theme_constant_override("separation", 4)

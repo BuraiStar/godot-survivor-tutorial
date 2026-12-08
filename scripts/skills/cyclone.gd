@@ -17,6 +17,13 @@ func _init() -> void:
 
 
 var _spin_left := 0.0
+## The whirlwind drawn around you while spinning (loops; fades in and out).
+const SPIN_SHEET := "res://assets/vfx/cyclone.json"
+const FADE_TIME := 0.15
+var _frames: Array = []
+var _fps := 12.0
+var _anim_time := 0.0
+var _visible_amount := 0.0
 
 
 ## Spin radius grows with attack size.
@@ -34,17 +41,23 @@ func attack(_target: BaseCharacter) -> void:
 
 func tick(delta: float) -> void:
 	super(delta)
-	if _spin_left > 0.0:
-		_spin_left -= delta
-		rotation += 18.0 * delta
+	if _frames.is_empty():
+		var look := HeroAnimator.sheet_frames(SPIN_SHEET)
+		_frames = look["frames"]
+		_fps = look["fps"]
+		z_index = 1  # over the character, see-through
+	_spin_left = maxf(_spin_left - delta, 0.0)
+	var target_amount := 1.0 if _spin_left > 0.0 else 0.0
+	_visible_amount = move_toward(_visible_amount, target_amount, delta / FADE_TIME)
+	if _visible_amount > 0.0:
+		_anim_time += delta
 	queue_redraw()
 
 
 func _draw() -> void:
-	if _spin_left <= 0.0:
+	if _visible_amount <= 0.0 or _frames.is_empty():
 		return
-	var radius := get_attack_range()
-	var colour := Color(0.95, 0.9, 0.8, 0.6)
-	draw_arc(Vector2.ZERO, radius, 0.0, PI * 0.6, 12, colour, 2.0)
-	draw_arc(Vector2.ZERO, radius, PI, PI * 1.6, 12, colour, 2.0)
-	draw_arc(Vector2.ZERO, radius * 0.6, PI * 0.5, PI * 1.1, 10, Color(colour, 0.35), 1.0)
+	# The whirlwind fills the spin's hit area (64 px canvas = its diameter).
+	var frame: Texture2D = _frames[int(_anim_time * _fps) % _frames.size()]
+	var size := Vector2.ONE * get_attack_range() * 2.0 * (0.85 + 0.15 * _visible_amount)
+	draw_texture_rect(frame, Rect2(-size / 2.0, size), false, Color(1, 1, 1, 0.75 * _visible_amount))

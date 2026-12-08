@@ -9,6 +9,9 @@ const PATH := "user://settings.cfg"
 
 ## Walk over items to pick them up (on by default). Off: use the pickup list / F key.
 static var auto_pickup := true
+## Your equipped weapons attack on their own (on by default). Off: only
+## your skills attack (Skill Gems panel, "Weapon attacks" button).
+static var weapon_attacks := true
 ## 0 to 1.
 static var music_volume := 1.0
 static var sfx_volume := 1.0
@@ -24,6 +27,7 @@ static func load_from_disk() -> void:
 	var config := ConfigFile.new()
 	if config.load(PATH) == OK:
 		auto_pickup = config.get_value("gameplay", "auto_pickup", auto_pickup)
+		weapon_attacks = config.get_value("gameplay", "weapon_attacks", weapon_attacks)
 		music_volume = config.get_value("audio", "music", music_volume)
 		sfx_volume = config.get_value("audio", "sfx", sfx_volume)
 		if config.has_section_key("display", "fullscreen"):
@@ -31,11 +35,13 @@ static func load_from_disk() -> void:
 	apply()
 
 
-## setting: "auto_pickup", "music_volume", "sfx_volume" or "fullscreen".
+## setting: "auto_pickup", "weapon_attacks", "music_volume", "sfx_volume" or "fullscreen".
 static func set_value(setting: String, value: Variant) -> void:
 	match setting:
 		"auto_pickup":
 			auto_pickup = value
+		"weapon_attacks":
+			weapon_attacks = value
 		"music_volume":
 			music_volume = value
 		"sfx_volume":
@@ -50,6 +56,8 @@ static func get_value(setting: String) -> Variant:
 	match setting:
 		"auto_pickup":
 			return auto_pickup
+		"weapon_attacks":
+			return weapon_attacks
 		"music_volume":
 			return music_volume
 		"sfx_volume":
@@ -60,6 +68,7 @@ static func get_value(setting: String) -> Variant:
 static func save() -> void:
 	var config := ConfigFile.new()
 	config.set_value("gameplay", "auto_pickup", auto_pickup)
+	config.set_value("gameplay", "weapon_attacks", weapon_attacks)
 	config.set_value("audio", "music", music_volume)
 	config.set_value("audio", "sfx", sfx_volume)
 	if fullscreen != null:

@@ -30,7 +30,8 @@ const MANA_REGEN_PER_INTELLIGENCE := 0.1
 ## Who attacks whom. Enemies go for you and your clones (group "ally");
 ## you and your clones go for enemies.
 const ENEMY_TARGET_GROUPS := ["player", "ally"]
-const PLAYER_TARGET_GROUPS := ["enemy"]
+## "breakable": things you can hit that aren't monsters (Ice Pillars).
+const PLAYER_TARGET_GROUPS := ["enemy", "breakable"]
 
 ## true: changing a weapon takes out every skill gem. false: only the ones
 ## the new weapons can't use (e.g. Cyclone when you swap your axe for a bow).
@@ -842,8 +843,12 @@ func _physics_process(delta: float) -> void:
 	# An animation like the dash can hold attacks until it finishes
 	# (auras keep working).
 	var attacks_held := animator != null and animator.is_blocking_attacks()
+	# The player can switch their weapons' own attacks off (skills only).
+	var weapons_off := not GameSettings.weapon_attacks and is_in_group("player")
 	for child in get_children():
 		if child is Weapon and child.auto_attack:
+			if weapons_off and _weapon_nodes.values().has(child):
+				continue
 			if attacks_held and not child.tags.has(SkillTags.Tag.AURA):
 				continue
 			child.tick(delta)

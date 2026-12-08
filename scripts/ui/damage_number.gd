@@ -16,12 +16,19 @@ const COLOURS := {
 	SkillTags.Tag.CHAOS: Color(0.45, 1.0, 0.35),  # poison
 }
 
+## Budget: past this many numbers on screen, only crits (and text like
+## "Blocked!") still pop up, so huge fights stay readable and fast.
+const MAX_ON_SCREEN := 60
+static var on_screen := 0
+
 var _velocity := Vector2.ZERO
 var _age := 0.0
 
 
 ## Creates a number at a world position, added to parent.
 static func spawn(parent: Node, at: Vector2, amount: float, damage_type: int, crit: bool) -> void:
+	if not crit and on_screen >= MAX_ON_SCREEN:
+		return
 	spawn_text(parent, at, str(maxi(roundi(amount), 1)) + ("!" if crit else ""),
 		COLOURS.get(damage_type, COLOURS[SkillTags.Tag.PHYSICAL]), 14 if crit else 10)
 
@@ -29,6 +36,7 @@ static func spawn(parent: Node, at: Vector2, amount: float, damage_type: int, cr
 ## Any short text that pops up the same way, e.g. "Blocked!".
 static func spawn_text(parent: Node, at: Vector2, text: String, colour: Color, font_size: int = 10) -> void:
 	var number := DamageNumber.new()
+	on_screen += 1
 	var label := Label.new()
 	label.text = text
 	label.modulate = colour
@@ -44,6 +52,10 @@ static func spawn_text(parent: Node, at: Vector2, text: String, colour: Color, f
 	# Jump up and to a random side.
 	number._velocity = Vector2(randf_range(-45, 45), randf_range(-110, -80))
 	parent.add_child(number)
+
+
+func _exit_tree() -> void:
+	on_screen -= 1
 
 
 func _process(delta: float) -> void:

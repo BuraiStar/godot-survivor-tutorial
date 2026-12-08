@@ -13,6 +13,9 @@ const LEAP_TIME := 0.38
 const LEAP_HEIGHT := 26.0
 const KNOCKBACK_CHANCE := 0.8
 const KNOCKBACK_DISTANCE := 48.0
+## Landing effect: its dust ring reaches the 96 px wide canvas edge, so it's
+## sized to the slam's hit area (shown by the ring outline too).
+const IMPACT_SHEET := "res://assets/vfx/slam_impact.json"
 
 
 func _init() -> void:
@@ -75,5 +78,6 @@ func slam(at: Vector2) -> void:
 				away = Vector2.RIGHT.rotated(randf() * TAU)
 			other.try_knockback(KNOCKBACK_CHANCE, away, KNOCKBACK_DISTANCE)
 	var world := wielder.get_parent()
-	AscFx.flash(world, at, "ring", Color(0.85, 0.65, 0.4), radius, 0.35)
-	AscFx.flash(world, at, "circle", Color(0.55, 0.4, 0.25, 0.5), radius * 0.8, 0.3)
+	# The hit area: an outline at the exact radius, and the impact effect.
+	AscFx.flash(world, at, "ring", Color(0.95, 0.8, 0.55), radius, 0.4)
+	IceFx.burst(world, IMPACT_SHEET, at, radius * 2.0 / 96.0, get_palette())

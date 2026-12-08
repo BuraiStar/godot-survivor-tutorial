@@ -24,6 +24,13 @@ var chain_bounces := 0
 var chain_damage_share := 0.5
 ## Alt colour (SkillPalette) for its chains; null = original.
 var palette: SkillPalette
+## Animated effect played when it goes off (one of these sheets, at
+## random, sized burst_scale), and whether to also throw frost particles.
+var burst_sheets: Array[String] = []
+var burst_scale := 0.5
+var frost_particles := false
+## false: no warning circle or flash drawn (the animated effect is enough).
+var draw_shapes := true
 ## Comet: also draw a comet falling onto the spot during the warning.
 var falling_comet := false
 
@@ -36,6 +43,10 @@ func _physics_process(delta: float) -> void:
 	if not _exploded and _time >= delay:
 		_exploded = true
 		Lighting.flash(get_parent(), global_position, colour, radius * 2.2, 0.35)
+		if not burst_sheets.is_empty():
+			IceFx.burst(get_parent(), burst_sheets.pick_random(), global_position, burst_scale, palette)
+		if frost_particles:
+			IceFx.frost_particles(get_parent(), global_position, radius, palette)
 		for target in BaseCharacter.find_living(get_tree(), target_groups):
 			if global_position.distance_to(target.global_position) <= radius:
 				target.is_ground_damage = true  # "when hit" effects ignore it
@@ -52,6 +63,8 @@ func _physics_process(delta: float) -> void:
 
 
 func _draw() -> void:
+	if not draw_shapes:
+		return
 	if not _exploded:
 		var progress := clampf(_time / delay, 0.0, 1.0)
 		draw_circle(Vector2.ZERO, radius, Color(colour, 0.08))  # faint danger zone

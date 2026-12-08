@@ -113,7 +113,7 @@ func _play_hit_effect(at = null) -> void:
 	if hit_effect_sheets.is_empty() or get_parent() == null:
 		return
 	var look := HeroAnimator.sheet_frames(hit_effect_sheets.pick_random())
-	var burst := VfxBurst.spawn(get_parent(), global_position if at == null else at, look["frames"], look["fps"], hit_effect_scale)
+	var burst := VfxBurst.spawn(get_parent(), global_position if at == null else at, look["frames"], look["fps"], hit_effect_scale, true)
 	SkillPalette.apply(burst, palette)
 
 

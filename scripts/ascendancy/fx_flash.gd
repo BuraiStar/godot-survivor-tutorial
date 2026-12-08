@@ -19,6 +19,23 @@ var _age := 0.0
 var max_branches := 4
 var _points := PackedVector2Array()
 var _branches: Array[PackedVector2Array] = []
+## Lightning bolts on screen right now (chains skip drawing past a budget).
+static var bolts_playing := 0
+
+
+var _counted := false
+
+
+## Counts a bolt from the moment it's made (it joins the world a frame later).
+func count_bolt() -> void:
+	_counted = true
+	bolts_playing += 1
+
+
+func _exit_tree() -> void:
+	if _counted:
+		bolts_playing -= 1
+		_counted = false
 
 
 func _ready() -> void:

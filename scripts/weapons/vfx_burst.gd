@@ -8,11 +8,19 @@ var frames_per_second := 12.0
 var sprite_scale := 0.5
 var _time := 0.0
 
+## Effects budget: "optional" effects (the many small hit sparks and zaps)
+## are skipped while this many effects are already playing, so huge fights
+## don't drown in them. Big effects (explosions, novas) always play.
+const MAX_OPTIONAL := 50
+static var playing := 0
 
-static func spawn(world: Node, at: Vector2, frames_: Array, fps: float, scale_: float) -> VfxBurst:
-	if frames_.is_empty():
+
+static func spawn(world: Node, at: Vector2, frames_: Array, fps: float, scale_: float,
+		optional: bool = false) -> VfxBurst:
+	if frames_.is_empty() or (optional and playing >= MAX_OPTIONAL):
 		return null
 	var fx := VfxBurst.new()
+	playing += 1  # counted now: it's added to the world at the end of the frame
 	fx.frames.assign(frames_)
 	fx.frames_per_second = fps
 	fx.sprite_scale = scale_
@@ -20,6 +28,10 @@ static func spawn(world: Node, at: Vector2, frames_: Array, fps: float, scale_: 
 	fx.z_index = 5  # over characters
 	world.add_child.call_deferred(fx)
 	return fx
+
+
+func _exit_tree() -> void:
+	playing -= 1
 
 
 func _process(delta: float) -> void:

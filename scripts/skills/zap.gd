@@ -35,7 +35,7 @@ func attack(target: BaseCharacter) -> void:
 		var strike := VfxBurst.spawn(world, target.global_position - Vector2(0, height / 2.0 - 4.0),
 			look["frames"], look["fps"], THUNDER_SCALE)
 		SkillPalette.apply(strike, get_palette())
-	ChainLightning.zap_effect(world, target.global_position, get_palette())
+	ChainLightning.zap_effect(world, target.global_position, get_palette(), ChainLightning.ZAP_SCALE, false)
 	var damage := get_damage()
 	# Weapon.hit() would also add the support's chain; Zap's own chain is
 	# full damage and simply gets the support's extra bounces.
