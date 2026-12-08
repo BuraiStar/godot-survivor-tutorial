@@ -5,7 +5,7 @@
     "x": 0,
     "y": 0,
     "w": 420,
-    "h": 420
+    "h": 462
    },
    "rotated": false,
    "trimmed": false,
@@ -13,11 +13,11 @@
     "x": 0,
     "y": 0,
     "w": 420,
-    "h": 420
+    "h": 462
    },
    "sourceSize": {
     "w": 420,
-    "h": 420
+    "h": 462
    },
    "duration": 100
   }
@@ -29,7 +29,7 @@
   "format": "RGBA8888",
   "size": {
    "w": 420,
-   "h": 420
+   "h": 462
   },
   "scale": "1",
   "frameTags": [
@@ -106,6 +106,15 @@
     "interruptible": false,
     "blocksAttacks": true,
     "fps": 28
+   },
+   {
+    "name": "hurt",
+    "from": 100,
+    "to": 103,
+    "direction": "forward",
+    "priority": 15,
+    "interruptible": false,
+    "fps": 10
    }
   ],
   "layers": [
