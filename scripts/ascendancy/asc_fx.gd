@@ -68,9 +68,11 @@ static func flash(world: Node, at: Vector2, kind: String, colour: Color, radius:
 
 
 ## A jagged lightning bolt between two points (world positions).
-static func bolt(world: Node, from: Vector2, to: Vector2, colour: Color = Color(0.7, 0.85, 1.0)) -> void:
+static func bolt(world: Node, from: Vector2, to: Vector2, colour: Color = Color(0.7, 0.85, 1.0),
+		max_branches: int = 4) -> void:
 	var fx := FxFlash.new()
 	fx.kind = "bolt"
+	fx.max_branches = max_branches
 	fx.colour = colour
 	fx.lifetime = 0.25
 	fx.position = from
