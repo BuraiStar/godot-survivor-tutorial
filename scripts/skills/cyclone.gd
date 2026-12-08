@@ -1,7 +1,12 @@
 extends Weapon
 class_name Cyclone
-## Skill gem (Barbarian): spin with your weapon, quickly hitting every enemy
-## around you. Needs an axe, sword or mace; uses its damage.
+## Skill gem (Barbarian): spin with your weapon, hitting every enemy around
+## you once every HIT_INTERVAL seconds (a fixed rate, whatever the weapon's
+## or your attack speed), paying the mana cost for each hit. It keeps
+## spinning as long as an enemy is in range. Needs an axe, sword or mace;
+## uses its damage.
+
+const HIT_INTERVAL := 0.25
 
 
 func _init() -> void:
@@ -10,7 +15,7 @@ func _init() -> void:
 	required_weapon_types = [Item.WeaponType.AXE, Item.WeaponType.SWORD, Item.WeaponType.MACE]
 	uses_weapon_damage = true
 	damage_effectiveness = 0.5
-	weapon_speed_multiplier = 2.0  # many weak hits
+	attacks_per_second = 1.0 / HIT_INTERVAL
 	attack_type = AttackType.MELEE
 	attack_range = 34.0
 	mana_cost = 1.0
@@ -24,6 +29,11 @@ var _frames: Array = []
 var _fps := 12.0
 var _anim_time := 0.0
 var _visible_amount := 0.0
+
+
+## Always one hit every HIT_INTERVAL seconds.
+func get_attacks_per_second() -> float:
+	return 1.0 / HIT_INTERVAL
 
 
 ## Spin radius grows with attack size.

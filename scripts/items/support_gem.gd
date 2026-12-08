@@ -50,7 +50,7 @@ func get_info_text(character: BaseCharacter = null) -> String:
 	if minion_damage_multiplier != 1.0:
 		lines.append("%+d%% more minion damage" % roundi((minion_damage_multiplier - 1.0) * 100))
 	if chain_bounces != 0:
-		lines.append("On hit, lightning jumps to %d more\nenemies for %d%% of the hit's damage" % [chain_bounces, roundi(Weapon.CHAIN_DAMAGE_SHARE * 100)])
+		lines.append("On hit, lightning jumps to %d more\nenemies for %d%% of the hit's damage\n(at most %d chains a second)" % [chain_bounces, roundi(Weapon.CHAIN_DAMAGE_SHARE * 100), roundi(ChainLightning.SUPPORT_CHAINS_PER_SECOND)])
 	if added_projectiles != 0:
 		lines.append("%+d projectiles" % added_projectiles)
 	if mana_cost_multiplier != 1.0:

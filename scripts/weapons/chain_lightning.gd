@@ -19,11 +19,21 @@ const BOLT_COLOUR := Color(0.7, 0.85, 1.0)
 ## jumps still happen and still hit).
 const MAX_BOLTS := 50
 
+## Chain Lightning support limit: each character can start at most this many
+## support chains a second (it saves up to that many; Zap's own jumps don't
+## count). Keeps skills that hit a whole crowd many times a second (Cyclone
+## in 100 enemies = 400 hits/s) from making thousands of jumps a second.
+const SUPPORT_CHAINS_PER_SECOND := 20.0
+static var _chain_tokens := {}  # character instance id -> [tokens, time]
+
 ## Living enemies, looked up once per physics frame and shared by every
 ## chain (hundreds of jumps a second in a big fight).
 static var _targets_frame := -1
 static var _targets: Array[BaseCharacter] = []
 static var _targets_groups: Array = []
+
+## Total jumps made this run (a debug/performance statistic).
+static var jumps_made := 0
 
 var source: BaseCharacter
 var damage := 0.0
@@ -38,9 +48,13 @@ var _wait := 0.0
 
 
 ## Starts a chain from `first` (already hit, so it is skipped).
+## limited: a support's chain, counted against SUPPORT_CHAINS_PER_SECOND
+## (false for Zap's own jumps).
 static func start(world: Node, source_: BaseCharacter, first: BaseCharacter, damage_: float,
-		bounces: int, crit_: bool = false, palette_: SkillPalette = null) -> void:
+		bounces: int, crit_: bool = false, palette_: SkillPalette = null, limited: bool = true) -> void:
 	if world == null or bounces <= 0 or not is_instance_valid(first):
+		return
+	if limited and is_instance_valid(source_) and not _take_token(source_):
 		return
 	var chain := ChainLightning.new()
 	chain.source = source_
@@ -53,6 +67,20 @@ static func start(world: Node, source_: BaseCharacter, first: BaseCharacter, dam
 	chain._hit.append(first)
 	chain._wait = JUMP_DELAY
 	world.add_child.call_deferred(chain)
+
+
+## Token bucket per character: refills at SUPPORT_CHAINS_PER_SECOND, holds
+## at most that many.
+static func _take_token(character: BaseCharacter) -> bool:
+	var id := character.get_instance_id()
+	var now := Time.get_ticks_msec() / 1000.0
+	var bucket: Array = _chain_tokens.get(id, [SUPPORT_CHAINS_PER_SECOND, now])
+	var tokens := minf(bucket[0] + (now - bucket[1]) * SUPPORT_CHAINS_PER_SECOND, SUPPORT_CHAINS_PER_SECOND)
+	if tokens < 1.0:
+		_chain_tokens[id] = [tokens, now]
+		return false
+	_chain_tokens[id] = [tokens - 1.0, now]
+	return true
 
 
 ## A zap effect (one of the three, at random) at a spot.
@@ -79,6 +107,7 @@ func _physics_process(delta: float) -> void:
 	Weapon.apply_ailments(next, damage, [SkillTags.Tag.LIGHTNING], crit)
 	if is_instance_valid(source) and source.health > 0.0:
 		source.on_hit(next, damage)
+	jumps_made += 1
 	_hit.append(next)
 	_from = next.global_position
 	bounces_left -= 1

@@ -43,4 +43,4 @@ func attack(target: BaseCharacter) -> void:
 	target.take_damage(damage, get_main_damage_type(), crit)
 	apply_ailments(target, damage, get_elements(), crit)
 	get_wielder().on_hit(target, damage)
-	ChainLightning.start(world, get_wielder(), target, damage, BOUNCES + get_chain_bounces(), crit, get_palette())
+	ChainLightning.start(world, get_wielder(), target, damage, BOUNCES + get_chain_bounces(), crit, get_palette(), false)
