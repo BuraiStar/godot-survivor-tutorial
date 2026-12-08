@@ -16,3 +16,17 @@ func _init() -> void:
 	mana_cost = 6.0
 	projectile_speed = 240.0
 	projectile_color = Color(1.0, 0.5, 0.15)
+	# PixelLab VFX: each cast is one of 3 fireballs, each hit one of 3
+	# explosions (assets/vfx/).
+	projectile_sheets = [
+		"res://assets/vfx/fireball_a.json",
+		"res://assets/vfx/fireball_b.json",
+		"res://assets/vfx/fireball_c.json",
+	]
+	projectile_sprite_scale = 2.0 / 3.0
+	hit_effect_sheets = [
+		"res://assets/vfx/explosion_a.json",
+		"res://assets/vfx/explosion_b.json",
+		"res://assets/vfx/explosion_c.json",
+	]
+	hit_effect_scale = 2.0 / 3.0

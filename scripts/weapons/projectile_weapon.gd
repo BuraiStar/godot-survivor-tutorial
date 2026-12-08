@@ -11,22 +11,29 @@ class_name ProjectileWeapon
 ## (e.g. the skeleton's spinning bone). Empty = the plain line.
 @export var projectile_sheet: String = ""
 @export var projectile_animation: String = ""
+## Or several looks: each cast picks one at random (Fireball's 3 fireballs).
+@export var projectile_sheets: Array[String] = []
 ## Projectile art is drawn at this size (bone art is 24x24).
 @export var projectile_sprite_scale: float = 0.5
-var _projectile_frames: Array[Texture2D] = []
-var _projectile_fps := 10.0
+## Animated effect where a projectile hits an enemy or a wall; each hit
+## picks one at random (Fireball's 3 explosions). Empty = none.
+@export var hit_effect_sheets: Array[String] = []
+@export var hit_effect_scale: float = 0.5
 ## Times each projectile bounces to another enemy after hitting (Mirror Shot).
 @export var ricochets: int = 0
 
 
+## The look for one cast: {"frames", "fps"} (frames empty = plain line).
+func _pick_projectile_look() -> Dictionary:
+	if not projectile_sheets.is_empty():
+		return HeroAnimator.sheet_frames(projectile_sheets.pick_random())
+	if projectile_sheet != "":
+		return HeroAnimator.sheet_frames(projectile_sheet, projectile_animation)
+	return {"frames": [], "fps": 10.0}
+
+
 func _get_projectile_frames() -> Array[Texture2D]:
-	if _projectile_frames.is_empty() and projectile_sheet != "":
-		var sheet := HeroAnimator.load_from(projectile_sheet)
-		if sheet != null:
-			_projectile_frames = sheet.get_frames(projectile_animation)
-			_projectile_fps = sheet.fps
-			sheet.free()
-	return _projectile_frames
+	return _pick_projectile_look()["frames"]
 
 
 func attack(target: BaseCharacter) -> void:
@@ -49,11 +56,13 @@ func attack(target: BaseCharacter) -> void:
 		projectile.scale = Vector2.ONE * get_attack_size()
 		projectile.max_distance = get_attack_range() * 1.5
 		projectile.color = projectile_color
-		var frames := _get_projectile_frames()
-		if not frames.is_empty():
-			projectile.frames = frames
-			projectile.frames_per_second = _projectile_fps
+		var look := _pick_projectile_look()
+		if not look["frames"].is_empty():
+			projectile.frames = look["frames"]
+			projectile.frames_per_second = look["fps"]
 			projectile.sprite_scale = projectile_sprite_scale
+		projectile.hit_effect_sheets = hit_effect_sheets
+		projectile.hit_effect_scale = hit_effect_scale * get_attack_size()
 		projectile.source = wielder
 		projectile.ricochets = ricochets
 		projectile.ignite_chance = ignite_chance

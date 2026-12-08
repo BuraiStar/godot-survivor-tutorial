@@ -53,6 +53,27 @@ var _action_fps := 10.0
 var _dead := false
 
 
+static var _frame_cache := {}  # "path|tag" -> {"frames": [...], "fps": float}
+
+
+## The frames of one tag of a sheet (empty tag = its first tag) and their
+## speed, loaded once and cached. For effects and projectiles.
+static func sheet_frames(json_path: String, tag: String = "") -> Dictionary:
+	var key := json_path + "|" + tag
+	if not _frame_cache.has(key):
+		var result := {"frames": [] as Array[Texture2D], "fps": 10.0}
+		var sheet := load_from(json_path)
+		if sheet != null:
+			var name_ := tag
+			if name_ == "" and not sheet._tags.is_empty():
+				name_ = sheet._tags.keys()[0]
+			result["frames"] = sheet.get_frames(name_) if name_ != "" else sheet._frames
+			result["fps"] = sheet.fps
+			sheet.free()
+		_frame_cache[key] = result
+	return _frame_cache[key]
+
+
 ## Loads the animations from an Aseprite JSON (with the sheet next to it).
 static func load_from(json_path: String) -> HeroAnimator:
 	var file := FileAccess.open(json_path, FileAccess.READ)

@@ -47,6 +47,9 @@ var frames: Array[Texture2D] = []
 var frames_per_second := 10.0
 var sprite_scale := 0.5
 var _anim_time := 0.0
+## Effect played where it hits an enemy or a wall (one picked at random).
+var hit_effect_sheets: Array[String] = []
+var hit_effect_scale := 0.5
 
 
 func _ready() -> void:
@@ -69,6 +72,7 @@ func _physics_process(delta: float) -> void:
 	_distance_travelled += step
 	# Walls and rocks stop projectiles.
 	if Arena.current != null and Arena.current.is_blocked(global_position):
+		_play_hit_effect()
 		_explode()
 		queue_free()
 		return
@@ -78,6 +82,7 @@ func _physics_process(delta: float) -> void:
 			continue
 		if global_position.distance_squared_to(target.global_position) <= hit_radius * hit_radius:
 			target.take_damage(damage, damage_type, crit)
+			_play_hit_effect(target.global_position)
 			Weapon.apply_ailments(target, damage, elements, crit, ignite_chance, ignite_dps)
 			if is_instance_valid(source) and source.health > 0.0:
 				source.on_hit(target, damage)
@@ -95,6 +100,13 @@ func _physics_process(delta: float) -> void:
 	if _distance_travelled >= max_distance:
 		_explode()
 		queue_free()
+
+
+func _play_hit_effect(at = null) -> void:
+	if hit_effect_sheets.is_empty() or get_parent() == null:
+		return
+	var look := HeroAnimator.sheet_frames(hit_effect_sheets.pick_random())
+	VfxBurst.spawn(get_parent(), global_position if at == null else at, look["frames"], look["fps"], hit_effect_scale)
 
 
 func _explode() -> void:
