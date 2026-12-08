@@ -557,12 +557,7 @@ func die() -> void:
 	leaves_corpse = false  # the death animation is the body
 	var world := get_parent()
 	if world != null:
-		var death := HeroAnimator.sheet_frames(SHEET, "death")
-		var fx := VfxBurst.spawn(world, global_position + Vector2(0, -14), death["frames"], 10.0, SPRITE_SCALE)
-		if fx != null:
-			fx.z_index = 0
-			fx.hold_time = 3.5  # the body lingers, then fades
-			fx.scale.x = -1.0 if sprite != null and sprite.flip_h else 1.0
+		ReaperDeath.spawn(world, global_position + Vector2(0, -14), SPRITE_SCALE, sprite != null and sprite.flip_h)
 	if is_instance_valid(_scythe):
 		_scythe.queue_free()
 	for skeleton in get_tree().get_nodes_in_group("death_skeleton"):
