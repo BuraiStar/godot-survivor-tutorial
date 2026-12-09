@@ -3,7 +3,9 @@ extends Control
 ## Esc goes back to the main menu.
 
 const CARD_SIZE := Vector2(180, 250)
-const PORTRAIT_SIZE := Vector2(48, 48)
+## The 64x52 portrait canvas (HeroSprites.get_portrait) at 4 screen px per
+## art px (the game is drawn 3x).
+const PORTRAIT_SIZE := Vector2(64, 52) * 4.0 / 3.0
 
 var _selected := -1
 var _play_button: Button
@@ -190,7 +192,7 @@ func _make_card(index: int, group: ButtonGroup) -> Button:
 	box.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT, Control.PRESET_MODE_MINSIZE, 8)
 
 	var portrait := TextureRect.new()
-	portrait.texture = HeroSprites.get_texture(hero.character_name)
+	portrait.texture = HeroSprites.get_portrait(hero.character_name)
 	portrait.custom_minimum_size = PORTRAIT_SIZE
 	portrait.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	portrait.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED

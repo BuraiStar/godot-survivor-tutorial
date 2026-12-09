@@ -187,7 +187,9 @@ func has_animation(name_: String) -> bool:
 
 ## Plays name (or a random nameN variant) once, then returns to idle/run.
 ## fit_time > 0 speeds it up so it finishes within that many seconds.
-func play_action(name_: String, fit_time: float = 0.0) -> void:
+## speed multiplies how fast it plays (2 = twice as fast; see
+## Weapon.get_animation_speed).
+func play_action(name_: String, fit_time: float = 0.0, speed: float = 1.0) -> void:
 	if _dead:
 		return
 	var options := _variants(name_)
@@ -205,9 +207,9 @@ func play_action(name_: String, fit_time: float = 0.0) -> void:
 			return
 	_switch(chosen, true)
 	var length := _length(chosen)
-	_action_fps = _tag_fps.get(chosen, ACTION_FPS)
+	_action_fps = _tag_fps.get(chosen, ACTION_FPS) * speed
 	if fit_time > 0.0:
-		_action_fps = maxf(ACTION_FPS, length / fit_time)
+		_action_fps = maxf(ACTION_FPS * speed, length / fit_time)
 	_apply()
 
 

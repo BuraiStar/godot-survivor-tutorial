@@ -1065,12 +1065,13 @@ func modify_projectile(projectile: Projectile, weapon: Weapon) -> void:
 func on_skill_used(weapon: Weapon, target: BaseCharacter, from_cast: bool = false) -> void:
 	if animator != null and not from_cast:
 		var interval := 1.0 / maxf(weapon.get_attacks_per_second(), 0.01)
+		var speed := weapon.get_animation_speed()
 		if weapon is SummonSkill or weapon is CorpseExplosion:
-			animator.play_action("summon", interval)
+			animator.play_action("summon", interval, speed)
 		elif weapon is Cyclone and animator.has_animation("spin"):
-			animator.play_action("spin", interval)  # one full turn per hit
+			animator.play_action("spin", interval, speed)  # one full turn per hit
 		else:
-			animator.play_action("attack", interval)
+			animator.play_action("attack", interval, speed)
 	if weapon.plays_out_in_full:
 		_playing_out = weapon
 		var animation_left := animator.get_action_time_left() if animator != null else 0.0
@@ -1127,7 +1128,7 @@ func begin_cast(weapon: Weapon, target: BaseCharacter) -> void:
 	_cast_aim = target.global_position
 	_cast_tag = weapon.cast_animation
 	_cast_released = false
-	animator.play_action(_cast_tag)
+	animator.play_action(_cast_tag, 0.0, weapon.get_animation_speed())
 	if animator.get_action() != _cast_tag:
 		_cast_weapon = null  # couldn't start after all
 

@@ -44,6 +44,33 @@ static func get_texture(id: String) -> Texture2D:
 	return PlayerFactory.PLAYER_TEXTURE
 
 
+## Portraits (hero select, ascendancy choice): every animated hero's
+## standing frame cut out at the same pixel size, whatever its sheet's cell
+## size, on a PORTRAIT_CANVAS canvas with the feet PORTRAIT_FEET rows from the
+## top (it grows if a hero doesn't fit).
+const PORTRAIT_CANVAS := Vector2i(64, 52)
+const PORTRAIT_FEET := 50
+static var _portraits := {}
+
+
+static func get_portrait(id: String) -> Texture2D:
+	if not ANIMATED.has(id):
+		return get_texture(id)
+	if not _portraits.has(id):
+		var still := get_texture(id)
+		var image := still.get_image() if still != null else null
+		if image == null:
+			return still
+		image.convert(Image.FORMAT_RGBA8)
+		var used := image.get_used_rect()
+		var below := PORTRAIT_CANVAS.y - PORTRAIT_FEET
+		var size := Vector2i(maxi(PORTRAIT_CANVAS.x, used.size.x), maxi(PORTRAIT_CANVAS.y, used.size.y + below))
+		var canvas := Image.create(size.x, size.y, false, Image.FORMAT_RGBA8)
+		canvas.blit_rect(image, used, Vector2i((size.x - used.size.x) / 2, size.y - below - used.size.y))
+		_portraits[id] = ImageTexture.create_from_image(canvas)
+	return _portraits[id]
+
+
 ## The sprite this character should have now (class, or latest ascendancy).
 static func for_character(character: BaseCharacter) -> Texture2D:
 	if character.ascendancy != null:

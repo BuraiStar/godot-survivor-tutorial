@@ -26,7 +26,7 @@ func _ready() -> void:
 		title.modulate = Color(1.0, 0.85, 0.45)
 		column.add_child(title)
 		var portrait := TextureRect.new()
-		portrait.texture = HeroSprites.get_texture(id)
+		portrait.texture = HeroSprites.get_portrait(id)
 		portrait.custom_minimum_size = Vector2(32, 32)
 		portrait.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 		portrait.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED

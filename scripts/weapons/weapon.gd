@@ -102,6 +102,20 @@ var plays_out_in_full := false
 var skill_priority := 0
 
 
+## How fast this skill's animation plays (cast animations like Quake's
+## uppercut, and the attack animation). 1.5 = 50% faster. Attack speed
+## bonuses (from you, your ascendancy and supports) speed it up on top.
+var animation_speed := 1.0
+
+
+func get_animation_speed() -> float:
+	var speed := animation_speed * _support_product("attack_speed_multiplier")
+	var wielder := get_wielder()
+	if wielder != null:
+		speed *= wielder.attack_speed_multiplier * wielder.get_conditional_attack_speed_multiplier()
+	return maxf(speed, 0.05)
+
+
 ## Seconds the skill keeps going after it is used, besides its animation
 ## (for plays_out_in_full). Default: none.
 func get_play_out_time() -> float:
