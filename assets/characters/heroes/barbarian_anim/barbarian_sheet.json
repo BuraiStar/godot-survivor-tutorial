@@ -1,0 +1,116 @@
+{
+ "frames": [
+  {
+   "filename": "barbarian_sheet",
+   "frame": {
+    "x": 0,
+    "y": 0,
+    "w": 2048,
+    "h": 1232
+   },
+   "duration": 100
+  }
+ ],
+ "meta": {
+  "image": "barbarian_sheet.png",
+  "size": {
+   "w": 2048,
+   "h": 1232
+  },
+  "cellSize": {
+   "w": 128,
+   "h": 176
+  },
+  "facesLeft": false,
+  "frameTags": [
+   {
+    "name": "idle",
+    "from": 0,
+    "to": 8,
+    "direction": "forward"
+   },
+   {
+    "name": "run",
+    "from": 9,
+    "to": 17,
+    "direction": "forward"
+   },
+   {
+    "name": "dash",
+    "from": 18,
+    "to": 26,
+    "direction": "forward",
+    "priority": 30,
+    "interruptible": false,
+    "blocksAttacks": true,
+    "fps": 24
+   },
+   {
+    "name": "attack1",
+    "from": 27,
+    "to": 35,
+    "direction": "forward",
+    "priority": 10,
+    "interruptible": true
+   },
+   {
+    "name": "attack2",
+    "from": 36,
+    "to": 46,
+    "direction": "forward",
+    "priority": 10,
+    "interruptible": true
+   },
+   {
+    "name": "summon1",
+    "from": 47,
+    "to": 55,
+    "direction": "forward",
+    "priority": 20,
+    "interruptible": false
+   },
+   {
+    "name": "summon2",
+    "from": 56,
+    "to": 64,
+    "direction": "forward",
+    "priority": 20,
+    "interruptible": false
+   },
+   {
+    "name": "hurt",
+    "from": 65,
+    "to": 68,
+    "direction": "forward",
+    "priority": 15,
+    "interruptible": false,
+    "fps": 10
+   },
+   {
+    "name": "death1",
+    "from": 69,
+    "to": 77,
+    "direction": "forward"
+   },
+   {
+    "name": "spin",
+    "from": 78,
+    "to": 85,
+    "direction": "forward",
+    "priority": 12,
+    "interruptible": true
+   },
+   {
+    "name": "quake",
+    "from": 86,
+    "to": 101,
+    "direction": "forward",
+    "priority": 25,
+    "interruptible": false,
+    "blocksAttacks": true,
+    "fps": 12,
+    "release": 7
+   }
+  ]
+ }
+}

@@ -1060,6 +1060,8 @@ func on_skill_used(weapon: Weapon, target: BaseCharacter, from_cast: bool = fals
 		var interval := 1.0 / maxf(weapon.get_attacks_per_second(), 0.01)
 		if weapon is SummonSkill or weapon is CorpseExplosion:
 			animator.play_action("summon", interval)
+		elif weapon is Cyclone and animator.has_animation("spin"):
+			animator.play_action("spin", interval)  # one full turn per hit
 		else:
 			animator.play_action("attack", interval)
 	if ascendancy != null:

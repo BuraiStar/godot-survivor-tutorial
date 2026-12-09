@@ -14,9 +14,11 @@ const SCALE := 0.5
 const ANIMATED := {
 	"Witch": "res://assets/characters/heroes/witch_anim/witch_sheet.json",
 	"Ranger": "res://assets/characters/heroes/ranger_anim/ranger_sheet.json",
+	"Barbarian": "res://assets/characters/heroes/barbarian_anim/barbarian_sheet.json",
 }
-## The witch's cells are 42x42 and the ranger's 64x64 (the same size of
-## character, with room for her bow overhead); at 2/3 scale each art pixel is exactly 2 screen
+## The witch's cells are 42x42, the ranger's 64x64 and the barbarian's
+## 128x176 (the same pixel size, with room for his axe swings; his feet sit
+## 18 px under the cell centre, like the ranger's); at 2/3 scale each art pixel is exactly 2 screen
 ## pixels at 1080p (the 640x360 game is drawn 3x).
 const ANIMATED_SCALE := 2.0 / 3.0
 
