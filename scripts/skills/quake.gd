@@ -18,6 +18,10 @@ const WAVE_STEP := 20.0
 const CLUSTER_SPACING := 18.0
 ## An enemy this close to a cluster is hit by its wave.
 const CLUSTER_RADIUS := 15.0
+## The spikes are drawn this far below the wave's spots (game px), on the
+## ground level of the axe blade's bottom when Quake goes off (the spots
+## themselves stay level with the characters' centres, which hits use).
+const GROUND_DROP := 16.0
 ## The hit lands as the spikes break the surface.
 const HIT_DELAY := 0.05
 
@@ -80,7 +84,7 @@ func _wave(spots: Array[Vector2], aim: Vector2, size: float, world: Node) -> voi
 		return
 	for spot in spots:
 		var pick := randi() % SHEETS.size()
-		QuakeCluster.spawn(world, spot, aim, pick, size)
+		QuakeCluster.spawn(world, spot + Vector2(0, GROUND_DROP), aim, pick, size)
 	get_tree().create_timer(HIT_DELAY, false, true).timeout.connect(_hit_wave.bind(spots, size))
 
 

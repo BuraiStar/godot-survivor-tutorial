@@ -67,11 +67,6 @@ func tick(delta: float) -> void:
 func _draw() -> void:
 	if _visible_amount <= 0.0 or _frames.is_empty():
 		return
-	# Heroes with their own spin animation (the barbarian) draw the slash
-	# ring themselves.
-	var wielder := get_wielder()
-	if wielder != null and wielder.has_cast_animation("spin"):
-		return
 	# The whirlwind fills the spin's hit area (64 px canvas = its diameter).
 	var frame: Texture2D = _frames[int(_anim_time * _fps) % _frames.size()]
 	var size := Vector2.ONE * get_attack_range() * 2.0 * (0.85 + 0.15 * _visible_amount)
