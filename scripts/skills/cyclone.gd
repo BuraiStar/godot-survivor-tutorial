@@ -7,6 +7,11 @@ class_name Cyclone
 ## uses its damage.
 
 const HIT_INTERVAL := 0.25
+## Knockback (away from you): each hit knocks back with this chance x the
+## enemy's own knockback chance (bosses never). Low, as it hits 4 times a
+## second; short, so enemies stay close enough to keep spinning into.
+const KNOCKBACK_CHANCE := 0.1
+const KNOCKBACK_DISTANCE := 14.0
 
 
 func _init() -> void:
@@ -46,6 +51,11 @@ func attack(_target: BaseCharacter) -> void:
 	for other in get_wielder().get_opponents():
 		if other.global_position.distance_to(global_position) <= radius:
 			hit(other, get_damage())
+			if other.health > 0.0:
+				var away := global_position.direction_to(other.global_position)
+				if away == Vector2.ZERO:
+					away = Vector2.RIGHT.rotated(randf() * TAU)
+				other.try_knockback(KNOCKBACK_CHANCE, away, KNOCKBACK_DISTANCE)
 	_spin_left = 0.3
 
 

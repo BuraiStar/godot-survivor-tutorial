@@ -22,6 +22,11 @@ const CLUSTER_RADIUS := 15.0
 ## ground level of the axe blade's bottom when Quake goes off (the spots
 ## themselves stay level with the characters' centres, which hits use).
 const GROUND_DROP := 16.0
+## Knockback (away from the hero): a wave knocks back with this chance x
+## the enemy's own knockback chance (bosses never). Low, as an enemy can be
+## hit by several waves.
+const KNOCKBACK_CHANCE := 0.25
+const KNOCKBACK_DISTANCE := 24.0
 ## The hit lands as the spikes break the surface.
 const HIT_DELAY := 0.05
 
@@ -98,7 +103,17 @@ func _hit_wave(spots: Array[Vector2], size: float) -> void:
 		for spot in spots:
 			if other.global_position.distance_to(spot) <= radius:
 				hit(other, get_damage())
+				_knock(other)
 				break  # once per wave
+
+
+func _knock(other: BaseCharacter) -> void:
+	if other.health <= 0.0:
+		return
+	var away := get_wielder().global_position.direction_to(other.global_position)
+	if away == Vector2.ZERO:
+		away = Vector2.RIGHT.rotated(randf() * TAU)
+	other.try_knockback(KNOCKBACK_CHANCE, away, KNOCKBACK_DISTANCE)
 
 
 ## One cluster of stone spikes: rises, holds and sinks back (16 frames at
