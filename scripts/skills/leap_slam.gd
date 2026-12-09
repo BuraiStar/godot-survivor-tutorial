@@ -28,6 +28,12 @@ func _init() -> void:
 	attack_type = AttackType.MELEE
 	attack_range = 140.0
 	mana_cost = 5.0
+	plays_out_in_full = true  # no other skills until he has landed and slammed
+	skill_priority = 10
+
+
+func get_play_out_time() -> float:
+	return LEAP_TIME
 
 
 ## No new leap while still in the air.

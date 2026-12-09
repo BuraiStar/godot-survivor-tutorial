@@ -220,6 +220,13 @@ func get_duration(name_: String) -> float:
 	return _length(tag) / float(_tag_fps.get(tag, ACTION_FPS))
 
 
+## Seconds until the action playing ends (0 while looping idle/walk).
+func get_action_time_left() -> float:
+	if not _one_shot or _dead or _holds.has(_current):
+		return 0.0
+	return maxf((_length(_current) - _frame) / _action_fps - _time, 0.0)
+
+
 ## True while an animation marked "blocksAttacks" is playing.
 func is_blocking_attacks() -> bool:
 	return _one_shot and _blocks.has(_current)

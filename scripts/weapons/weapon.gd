@@ -93,6 +93,21 @@ var minion_supports_only := false
 ## animation use the skill at once. "" = no cast animation.
 var cast_animation := ""
 
+## Plays out in full: once used, the wielder's other skills and attacks
+## (not auras) wait until it has finished (its animation, plus
+## get_play_out_time(), e.g. Leap Slam's leap), and no hurt animation cuts it
+## off. Only skills with a HIGHER skill_priority can go off meanwhile.
+var plays_out_in_full := false
+## Ranks skills against one playing out in full (see above). Default 0.
+var skill_priority := 0
+
+
+## Seconds the skill keeps going after it is used, besides its animation
+## (for plays_out_in_full). Default: none.
+func get_play_out_time() -> float:
+	return 0.0
+
+
 ## Support gems linked to this weapon (only for skills from skill gems).
 var support_gems: Array[SupportGem] = []
 

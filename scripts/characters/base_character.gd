@@ -848,6 +848,9 @@ func _physics_process(delta: float) -> void:
 	# An animation like the dash can hold attacks until it finishes
 	# (auras keep working).
 	var attacks_held := animator != null and animator.is_blocking_attacks()
+	# A skill playing out in full holds every skill with the same or a lower
+	# priority.
+	_play_out_left -= delta
 	# The player can switch their weapons' own attacks off (skills only).
 	var weapons_off := not GameSettings.weapon_attacks and is_in_group("player")
 	for child in get_children():
@@ -855,6 +858,10 @@ func _physics_process(delta: float) -> void:
 			if weapons_off and _weapon_nodes.values().has(child):
 				continue
 			if attacks_held and not child.tags.has(SkillTags.Tag.AURA):
+				continue
+			# (checked for each one: a skill used earlier this frame counts)
+			if is_playing_out() and child != _playing_out and not child.tags.has(SkillTags.Tag.AURA) \
+					and child.skill_priority <= _playing_out.skill_priority:
 				continue
 			child.tick(delta)
 
@@ -1064,8 +1071,23 @@ func on_skill_used(weapon: Weapon, target: BaseCharacter, from_cast: bool = fals
 			animator.play_action("spin", interval)  # one full turn per hit
 		else:
 			animator.play_action("attack", interval)
+	if weapon.plays_out_in_full:
+		_playing_out = weapon
+		var animation_left := animator.get_action_time_left() if animator != null else 0.0
+		_play_out_left = maxf(weapon.get_play_out_time(), animation_left)
 	if ascendancy != null:
 		ascendancy.on_skill_used(weapon, target)
+
+
+## The skill playing out in full (Weapon.plays_out_in_full) and how long
+## until it has finished.
+var _playing_out: Weapon
+var _play_out_left := 0.0
+
+
+## Whether a skill that plays out in full is still going.
+func is_playing_out() -> bool:
+	return _play_out_left > 0.0 and is_instance_valid(_playing_out)
 
 
 ## --- Cast animations -------------------------------------------------------
@@ -1459,8 +1481,8 @@ func _on_damage_taken(amount: float, _damage_type: int, crit: bool) -> void:
 ## The hit reaction (a sheet's "hurt" animation), at most every
 ## HURT_COOLDOWN seconds so a swarm doesn't keep her doubled over.
 func _play_hurt() -> void:
-	if animator == null or not animator.has_animation("hurt"):
-		return
+	if animator == null or not animator.has_animation("hurt") or is_playing_out():
+		return  # (a skill playing out in full isn't cut off)
 	var now := Time.get_ticks_msec() / 1000.0
 	if now - _last_hurt < HURT_COOLDOWN:
 		return
