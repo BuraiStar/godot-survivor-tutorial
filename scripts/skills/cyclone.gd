@@ -68,6 +68,14 @@ func tick(delta: float) -> void:
 		z_index = 1  # over the character, see-through
 	_spin_left = maxf(_spin_left - delta, 0.0)
 	var target_amount := 1.0 if _spin_left > 0.0 else 0.0
+	# Heroes with a spin animation (the barbarian): the whirlwind shows only
+	# while he is actually spinning, and goes as soon as he stops.
+	var wielder := get_wielder()
+	if wielder != null and wielder.has_cast_animation("spin"):
+		var spinning := wielder.animator.get_action() == "spin"
+		target_amount = 1.0 if spinning else 0.0
+		if not spinning:
+			_visible_amount = 0.0
 	_visible_amount = move_toward(_visible_amount, target_amount, delta / FADE_TIME)
 	if _visible_amount > 0.0:
 		_anim_time += delta

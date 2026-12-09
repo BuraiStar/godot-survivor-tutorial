@@ -49,6 +49,7 @@ func _init() -> void:
 	attack_range = 110.0
 	mana_cost = 6.0
 	cast_animation = "quake"
+	animation_speed = 1.5  # a snappy uppercut (attack speed adds to it)
 
 
 func get_attack_range() -> float:

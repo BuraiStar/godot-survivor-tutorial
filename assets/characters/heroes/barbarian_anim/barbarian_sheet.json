@@ -38,7 +38,7 @@
    {
     "name": "dash",
     "from": 18,
-    "to": 26,
+    "to": 24,
     "direction": "forward",
     "priority": 30,
     "interruptible": false,
@@ -97,7 +97,7 @@
     "from": 78,
     "to": 85,
     "direction": "forward",
-    "priority": 12,
+    "priority": 25,
     "interruptible": true
    },
    {
