@@ -102,14 +102,14 @@
    },
    {
     "name": "quake",
-    "from": 86,
+    "from": 89,
     "to": 101,
     "direction": "forward",
     "priority": 25,
     "interruptible": false,
     "blocksAttacks": true,
     "fps": 12,
-    "release": 7
+    "release": 4
    }
   ]
  }

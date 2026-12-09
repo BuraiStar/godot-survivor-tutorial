@@ -20,7 +20,8 @@ const CLUSTER_SPACING := 18.0
 const CLUSTER_RADIUS := 15.0
 ## The spikes are drawn this far below the wave's spots (game px), on the
 ## ground level of the axe blade's bottom when Quake goes off (the spots
-## themselves stay level with the characters' centres, which hits use).
+## themselves stay level with the characters' centres, which hits and the
+## world's y-sorting use).
 const GROUND_DROP := 16.0
 ## Knockback (away from the hero): a wave knocks back with this chance x
 ## the enemy's own knockback chance (bosses never). Low, as an enemy can be
@@ -90,7 +91,7 @@ func _wave(spots: Array[Vector2], aim: Vector2, size: float, world: Node) -> voi
 		return
 	for spot in spots:
 		var pick := randi() % SHEETS.size()
-		QuakeCluster.spawn(world, spot + Vector2(0, GROUND_DROP), aim, pick, size)
+		QuakeCluster.spawn(world, spot, aim, pick, size)
 	get_tree().create_timer(HIT_DELAY, false, true).timeout.connect(_hit_wave.bind(spots, size))
 
 
@@ -142,8 +143,10 @@ class QuakeCluster extends Node2D:
 		cluster.flip = aim_.x < 0.0 and kind == 2  # the leaning one leans away from the hero
 		cluster.aim = aim_
 		cluster.size = size_
+		# Placed level with the characters' centres (like they are), so the
+		# y-sorted world draws it behind a hero standing in front of it and in
+		# front of one behind it; drawn GROUND_DROP lower, on the ground.
 		cluster.position = at
-		cluster.z_index = 1
 		world.add_child(cluster)
 
 	func _process(delta: float) -> void:
@@ -163,7 +166,7 @@ class QuakeCluster extends Node2D:
 		var scale_ := Quake.ART_SCALE * size
 		var drawn := frame.get_size() * scale_
 		# Its base row sits on the spot.
-		var rect := Rect2(Vector2(-drawn.x / 2.0, -(base_row + 1) * scale_), drawn)
+		var rect := Rect2(Vector2(-drawn.x / 2.0, Quake.GROUND_DROP - (base_row + 1) * scale_), drawn)
 		if flip:
 			rect.position.x += rect.size.x
 			rect.size.x = -rect.size.x
@@ -196,8 +199,7 @@ class QuakeDebris extends Node2D:
 		rock.rise = speed * sin(elevation)
 		rock.height = randf_range(4.0, 10.0)
 		rock.spin = randf_range(-12.0, 12.0)
-		rock.position = at
-		rock.z_index = 2
+		rock.position = at  # y-sorted like the clusters (drawn GROUND_DROP lower)
 		world.add_child(rock)
 
 	func _process(delta: float) -> void:
@@ -219,5 +221,5 @@ class QuakeDebris extends Node2D:
 
 	func _draw() -> void:
 		var drawn := texture.get_size() * Quake.ART_SCALE
-		draw_set_transform(Vector2(0, -height).rotated(-rotation), 0.0, Vector2.ONE)
+		draw_set_transform(Vector2(0, Quake.GROUND_DROP - height).rotated(-rotation), 0.0, Vector2.ONE)
 		draw_texture_rect(texture, Rect2(-drawn / 2.0, drawn), false)

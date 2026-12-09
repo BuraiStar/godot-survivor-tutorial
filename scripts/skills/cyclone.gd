@@ -66,20 +66,32 @@ func tick(delta: float) -> void:
 		_frames = look["frames"]
 		_fps = look["fps"]
 		z_index = 1  # over the character, see-through
+
+
+## The whirlwind fades every frame here, not in tick(): the wielder stops
+## ticking its skills while it dashes or is dead, and the whirlwind must
+## still go away then.
+func _process(delta: float) -> void:
 	_spin_left = maxf(_spin_left - delta, 0.0)
 	var target_amount := 1.0 if _spin_left > 0.0 else 0.0
+	var wielder := get_wielder()
+	if wielder == null or wielder.health <= 0.0 or wielder.is_dashing():
+		target_amount = 0.0
+		_visible_amount = 0.0
+		_spin_left = 0.0
 	# Heroes with a spin animation (the barbarian): the whirlwind shows only
 	# while he is actually spinning, and goes as soon as he stops.
-	var wielder := get_wielder()
-	if wielder != null and wielder.has_cast_animation("spin"):
+	elif wielder.has_cast_animation("spin"):
 		var spinning := wielder.animator.get_action() == "spin"
 		target_amount = 1.0 if spinning else 0.0
 		if not spinning:
 			_visible_amount = 0.0
+	var before := _visible_amount
 	_visible_amount = move_toward(_visible_amount, target_amount, delta / FADE_TIME)
 	if _visible_amount > 0.0:
 		_anim_time += delta
-	queue_redraw()
+	if _visible_amount > 0.0 or before > 0.0:
+		queue_redraw()
 
 
 func _draw() -> void:
