@@ -1,0 +1,21 @@
+{
+ "kind": "side",
+ "cell": [
+  20,
+  28
+ ],
+ "origin": [
+  1,
+  17
+ ],
+ "tip": [
+  11,
+  6
+ ],
+ "frames": 8,
+ "ember_box": [
+  3,
+  1
+ ],
+ "embers": true
+}

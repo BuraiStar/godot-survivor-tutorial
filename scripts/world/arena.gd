@@ -440,8 +440,7 @@ func place_torches() -> Array[Torch]:
 			brazier.brazier = true
 			brazier.position = Vector2(x, 40.0)
 			torches.append(brazier)
-		for torch in torches:
-			add_child(torch)
+		_add_torches(torches)
 		return torches
 	var middle := SIZE / 2
 	var rock_cells := {}
@@ -489,9 +488,19 @@ func place_torches() -> Array[Torch]:
 			brazier.brazier = true
 			brazier.position = spot
 			torches.append(brazier)
-	for torch in torches:
-		add_child(torch)
+	_add_torches(torches)
 	return torches
+
+
+## Wall torches go on the walls (under everyone); standing ones join the
+## room's y-sorted world, so you walk behind or in front of them.
+func _add_torches(torches: Array[Torch]) -> void:
+	for torch in torches:
+		if torch.brazier and get_parent() != null:
+			torch.position += position
+			get_parent().add_child(torch)
+		else:
+			add_child(torch)
 
 
 ## The round hall: dark rock all around a circle of floor, a lit stone
