@@ -44,8 +44,11 @@ func _draw() -> void:
 	var grow := clampf(_time / melt_time, 0.0, 1.0)
 	grow = 1.0 - pow(1.0 - grow, 2.0)  # spreads fast, then settles
 	var fade := clampf((_time - melt_time) / fade_time, 0.0, 1.0)
-	var spread := size * (0.25 + 0.75 * grow) * (1.0 - 0.6 * fade)
-	var alpha := 1.0 - fade
+	# Shrinks right away once it starts (fastest at first) down to nothing,
+	# staying solid until near the end.
+	var shrink := pow(1.0 - fade, 1.6)
+	var spread := size * (0.25 + 0.75 * grow) * shrink
+	var alpha := 1.0 - fade * fade
 	# The puddle: dark rim, goo, a lighter wet sheen, lumps round the edge.
 	_ellipse(Vector2.ZERO, spread + Vector2(1, 1), Color(GOO_DARK, alpha))
 	_ellipse(Vector2.ZERO, spread, Color(GOO, alpha))
@@ -55,7 +58,7 @@ func _draw() -> void:
 	_ellipse(Vector2(-spread.x * 0.3, -spread.y * 0.35), spread * Vector2(0.35, 0.25), Color(GOO_LIGHT, alpha * 0.7))
 	# The core: a throbbing glowing lump in the middle.
 	var throb := 0.85 + 0.15 * sin(_time * 14.0)
-	var core := Vector2(5.0, 2.5) * (0.4 + 0.6 * grow) * throb * (1.0 - fade)
+	var core := Vector2(5.0, 2.5) * (0.4 + 0.6 * grow) * throb * shrink
 	_ellipse(Vector2.ZERO, core * 1.9, Color(CORE, alpha * 0.25))  # glow
 	_ellipse(Vector2.ZERO, core, Color(CORE, alpha))
 	_ellipse(Vector2(-core.x * 0.25, -core.y * 0.3), core * 0.45, Color(CORE_HOT, alpha))
