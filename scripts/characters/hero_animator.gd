@@ -189,7 +189,10 @@ func has_animation(name_: String) -> bool:
 ## fit_time > 0 speeds it up so it finishes within that many seconds.
 ## speed multiplies how fast it plays (2 = twice as fast; see
 ## Weapon.get_animation_speed).
-func play_action(name_: String, fit_time: float = 0.0, speed: float = 1.0) -> void:
+## force: cut off whatever is playing, whatever its priority, unless it
+## holds attacks ("blocksAttacks": a dash or a cast) (skills that play out
+## in full use it, so they never go off with the wrong animation).
+func play_action(name_: String, fit_time: float = 0.0, speed: float = 1.0, force: bool = false) -> void:
 	if _dead:
 		return
 	var options := _variants(name_)
@@ -202,7 +205,8 @@ func play_action(name_: String, fit_time: float = 0.0, speed: float = 1.0) -> vo
 		var new_priority := get_priority(chosen)
 		var old_priority := get_priority(_current)
 		var cuts := new_priority > old_priority \
-			or (new_priority == old_priority and _interruptible.has(_current))
+			or (new_priority == old_priority and _interruptible.has(_current)) \
+			or (force and not _blocks.has(_current))
 		if not cuts:
 			return
 	_switch(chosen, true)

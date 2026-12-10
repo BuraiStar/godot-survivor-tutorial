@@ -73,6 +73,12 @@ func attack(target: BaseCharacter) -> void:
 	wielder.leap_to(landing, LEAP_TIME, LEAP_HEIGHT, _on_land)
 
 
+## The leap's flight time is fixed (LEAP_TIME), and the swing is timed to
+## it (the axe hits the ground as he lands), so it never plays faster.
+func get_animation_speed() -> float:
+	return 1.0
+
+
 ## Where the blade lands, from the wielder (zero without a "leap" animation).
 func _blade_offset() -> Vector2:
 	var wielder := get_wielder()
