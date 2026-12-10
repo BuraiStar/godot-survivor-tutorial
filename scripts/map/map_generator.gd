@@ -24,7 +24,8 @@ const ROOM_WEIGHTS := [
 
 ## Chance for a monster or elite room to get a special layout (map modifier).
 const LAYOUT_CHANCE := 0.3
-const SPECIAL_LAYOUTS := [MapNode.Layout.VERTICAL, MapNode.Layout.HORIZONTAL, MapNode.Layout.CROSSES]
+const SPECIAL_LAYOUTS := [MapNode.Layout.VERTICAL, MapNode.Layout.HORIZONTAL, MapNode.Layout.CROSSES,
+	MapNode.Layout.DIAGONAL_DOWN, MapNode.Layout.DIAGONAL_UP, MapNode.Layout.DIAGONAL_X]
 
 ## Chance for a monster or elite room to hold an event (Breach, Abyss,
 ## Challenge Statue). Abyss only from ABYSS_MIN_FLOOR (it's tough).

@@ -9,6 +9,10 @@ class_name Arena
 ##       REAPER_CIRCLE - the Reaper's hall: one big round room with a stone
 ##                     pillar on each diagonal near the rim (cover from his
 ##                     scythes); walls are a smooth circle, not squares
+##       DIAGONAL_DOWN / DIAGONAL_UP / DIAGONAL_X - a slanted corridor (top
+##                     left to bottom right, top right to bottom left, or
+##                     both crossing in an X); like the round hall its walls
+##                     are smooth shapes, not squares
 ##   - one physics body for all blocked squares (stops you and enemies;
 ##     projectiles check is_blocked() themselves; melee isn't affected)
 ##   - a "flow field" so enemies can walk around obstacles to the player:
@@ -34,6 +38,9 @@ const SAFE_RADIUS := 4
 
 ## REAPER_CIRCLE sizes (pixels): the hall's radius, how far out the
 ## pillars stand, and a pillar's radius (its round base).
+## DIAGONAL_*: half the corridor's width, across it (pixels).
+const DIAGONAL_HALF_WIDTH := 170.0
+
 const CIRCLE_RADIUS := 400.0
 const PILLAR_RING := 300.0
 const PILLAR_RADIUS := 20.0
@@ -53,6 +60,10 @@ var _flow := PackedInt32Array()
 var _rects: Array[Rect2i] = []
 ## Which rects are the outer/layout walls (drawn darker) vs rocks.
 var _is_rock: Array[bool] = []
+## Squares taken by rocks (DIAGONAL_*: rocks are squares, walls are not).
+var _rock_cells := {}
+## DIAGONAL_*: the wall shapes (convex polygons, pixels).
+var _wall_polygons: Array[PackedVector2Array] = []
 var _repath_left := 0.0
 var _target: Node2D
 
@@ -106,7 +117,33 @@ func is_blocked(point: Vector2) -> bool:
 			if point.distance_to(pillar) < PILLAR_RADIUS:
 				return true
 		return false
+	if is_diagonal():
+		if absf(point.x) >= EXTENT - CELL or absf(point.y) >= EXTENT - CELL or not _in_corridor(point):
+			return true
+		return _rock_cells.has(world_to_cell(point))
 	return is_cell_blocked(world_to_cell(point))
+
+
+func is_diagonal() -> bool:
+	return layout in [MapNode.Layout.DIAGONAL_DOWN, MapNode.Layout.DIAGONAL_UP, MapNode.Layout.DIAGONAL_X]
+
+
+## DIAGONAL_*: the corridors' normals (a point's distance from a corridor's
+## middle line is absf(point.dot(normal))).
+func _diagonal_normals() -> Array[Vector2]:
+	var normals: Array[Vector2] = []
+	if layout in [MapNode.Layout.DIAGONAL_DOWN, MapNode.Layout.DIAGONAL_X]:
+		normals.append(Vector2(1, -1).normalized())  # the line y = x
+	if layout in [MapNode.Layout.DIAGONAL_UP, MapNode.Layout.DIAGONAL_X]:
+		normals.append(Vector2(1, 1).normalized())  # the line y = -x
+	return normals
+
+
+func _in_corridor(point: Vector2, margin: float = 0.0) -> bool:
+	for normal in _diagonal_normals():
+		if absf(point.dot(normal)) <= DIAGONAL_HALF_WIDTH + margin:
+			return true
+	return false
 
 
 ## REAPER_CIRCLE: where the 4 pillars stand (one per diagonal). Empty otherwise.
@@ -244,6 +281,9 @@ func _build_layout() -> void:
 					blocked = blocked or centre.length() > CIRCLE_RADIUS
 					for pillar in get_pillars():
 						blocked = blocked or centre.distance_to(pillar) < PILLAR_RADIUS + CELL / 2.0
+				MapNode.Layout.DIAGONAL_DOWN, MapNode.Layout.DIAGONAL_UP, MapNode.Layout.DIAGONAL_X:
+					# For paths only: a square is open if (most of) it is in a corridor.
+					blocked = blocked or not _in_corridor(cell_to_world(cell), CELL * 0.35)
 				MapNode.Layout.CROSSES:
 					# Square position inside its cross tile; the start is a cross's middle.
 					var half := CROSS_PERIOD / 2
@@ -290,6 +330,7 @@ func _build_rocks() -> void:
 		for y in range(pos.y, pos.y + size.y):
 			for x in range(pos.x, pos.x + size.x):
 				_set_blocked(Vector2i(x, y))
+				_rock_cells[Vector2i(x, y)] = true
 		_rects.append(Rect2i(pos, size))
 		_is_rock.append(true)
 		placed += 1
@@ -299,6 +340,9 @@ func _build_rocks() -> void:
 func _build_body() -> void:
 	if layout == MapNode.Layout.REAPER_CIRCLE:
 		_build_circle_body()
+		return
+	if is_diagonal():
+		_build_diagonal_body()
 		return
 	var rock_cells := {}
 	for rect in _rects:
@@ -346,6 +390,100 @@ func _build_body() -> void:
 	add_child(body)
 	_build_occluders()
 	queue_redraw()
+
+
+## DIAGONAL_*: the walls are the parts of the room outside every corridor:
+## for each side of each corridor, the room square cut by the corridor
+## edges (convex shapes: 2 for one corridor, 4 wedges for the X). Rocks
+## are still squares. Each wall shape collides and casts shadows.
+func _build_diagonal_body() -> void:
+	var square := PackedVector2Array([Vector2(-EXTENT, -EXTENT), Vector2(EXTENT, -EXTENT),
+		Vector2(EXTENT, EXTENT), Vector2(-EXTENT, EXTENT)])
+	var normals := _diagonal_normals()
+	for combo in 1 << normals.size():
+		var polygon := square
+		for i in normals.size():
+			var side := 1.0 if combo & (1 << i) else -1.0
+			polygon = _clip(polygon, normals[i] * side, DIAGONAL_HALF_WIDTH)
+		if polygon.size() >= 3:
+			_wall_polygons.append(_clockwise(polygon))
+	var body := StaticBody2D.new()
+	body.collision_layer = 1 << 0
+	body.collision_mask = 0
+	for polygon in _wall_polygons:
+		var shape := CollisionShape2D.new()
+		var convex := ConvexPolygonShape2D.new()
+		convex.points = polygon
+		shape.shape = convex
+		body.add_child(shape)
+	# The room's outer edge (the corridors run into it).
+	for i in 4:
+		var edge := CollisionShape2D.new()
+		var segment := SegmentShape2D.new()
+		segment.a = square[i] * (1.0 - float(CELL) / EXTENT)
+		segment.b = square[(i + 1) % 4] * (1.0 - float(CELL) / EXTENT)
+		edge.shape = segment
+		body.add_child(edge)
+	for rect in _rects:
+		var shape := CollisionShape2D.new()
+		var box := RectangleShape2D.new()
+		box.size = Vector2(rect.size * CELL)
+		shape.shape = box
+		shape.position = Vector2(rect.position * CELL) - Vector2.ONE * EXTENT + box.size / 2.0
+		body.add_child(shape)
+	add_child(body)
+	_build_occluders()
+	for polygon in _wall_polygons:
+		var occluder_polygon := OccluderPolygon2D.new()
+		occluder_polygon.cull_mode = OccluderPolygon2D.CULL_COUNTER_CLOCKWISE
+		occluder_polygon.polygon = polygon
+		var occluder := LightOccluder2D.new()
+		occluder.occluder = occluder_polygon
+		add_child(occluder)
+	queue_redraw()
+
+
+## The part of a convex polygon where point.dot(normal) >= offset.
+static func _clip(polygon: PackedVector2Array, normal: Vector2, offset: float) -> PackedVector2Array:
+	var out := PackedVector2Array()
+	for i in polygon.size():
+		var a := polygon[i]
+		var b := polygon[(i + 1) % polygon.size()]
+		var da := a.dot(normal) - offset
+		var db := b.dot(normal) - offset
+		if da >= 0.0:
+			out.append(a)
+		if (da >= 0.0) != (db >= 0.0):
+			out.append(a.lerp(b, da / (da - db)))
+	return out
+
+
+## Same turning order as the wall rectangles (their shadows use it).
+static func _clockwise(polygon: PackedVector2Array) -> PackedVector2Array:
+	var area := 0.0
+	for i in polygon.size():
+		var a := polygon[i]
+		var b := polygon[(i + 1) % polygon.size()]
+		area += a.x * b.y - b.x * a.y
+	if area < 0.0:
+		polygon.reverse()
+	return polygon
+
+
+## DIAGONAL_*: the wall edges that face a corridor, as [from, to, facing]
+## (facing points from the wall into the corridor).
+func _diagonal_faces() -> Array:
+	var faces := []
+	for polygon in _wall_polygons:
+		for i in polygon.size():
+			var a := polygon[i]
+			var b := polygon[(i + 1) % polygon.size()]
+			for normal in _diagonal_normals():
+				var da := a.dot(normal)
+				var db := b.dot(normal)
+				if absf(absf(da) - DIAGONAL_HALF_WIDTH) < 0.5 and absf(absf(db) - DIAGONAL_HALF_WIDTH) < 0.5 and signf(da) == signf(db):
+					faces.append([a, b, -normal * signf(da)])
+	return faces
 
 
 ## The round hall: a ring of wall segments and a circle per pillar. The
@@ -442,6 +580,8 @@ func place_torches() -> Array[Torch]:
 			torches.append(brazier)
 		_add_torches(torches)
 		return torches
+	if is_diagonal():
+		_place_diagonal_torches(torches)
 	var middle := SIZE / 2
 	var rock_cells := {}
 	for i in _rects.size():
@@ -453,6 +593,8 @@ func place_torches() -> Array[Torch]:
 	for y in range(maxi(middle - TORCH_AREA, 1), mini(middle + TORCH_AREA, SIZE - 1)):
 		for x in range(maxi(middle - TORCH_AREA, 1), mini(middle + TORCH_AREA, SIZE - 1)):
 			var cell := Vector2i(x, y)
+			if is_diagonal():
+				break  # wall torches go along the slanted walls instead
 			if not is_cell_blocked(cell) or rock_cells.has(cell):
 				continue
 			# A wall square with open floor below it or beside it (a face you can see).
@@ -490,6 +632,31 @@ func place_torches() -> Array[Torch]:
 			torches.append(brazier)
 	_add_torches(torches)
 	return torches
+
+
+## DIAGONAL_*: wall torches every few squares along the slanted walls that
+## face down into a corridor (you see their front; walls below the corridor
+## show their top, so they get none: the braziers light those parts).
+func _place_diagonal_torches(torches: Array[Torch]) -> void:
+	var step := TORCH_SPACING * CELL
+	var reach := TORCH_AREA * CELL
+	for face in _diagonal_faces():
+		var from: Vector2 = face[0]
+		var to: Vector2 = face[1]
+		var facing: Vector2 = face[2]
+		if facing.y <= 0.0:
+			continue
+		var length := from.distance_to(to)
+		var along := fposmod(-from.dot((to - from).normalized()), float(step))  # lined up on the room's middle
+		while along < length:
+			var spot := from.lerp(to, along / length)
+			along += step
+			if spot.length() > reach or not is_walkable(spot + facing * 12.0, 6.0) or randf() < 0.25:
+				continue
+			var torch := Torch.new()
+			torch.facing = Vector2.DOWN
+			torch.position = spot - facing * 2.0
+			torches.append(torch)
 
 
 ## Wall torches go on the walls (under everyone); standing ones join the
@@ -536,9 +703,29 @@ func _draw() -> void:
 	if layout == MapNode.Layout.REAPER_CIRCLE:
 		_draw_circle_hall()
 		return
+	if is_diagonal():
+		_draw_diagonal_walls()
 	for i in _rects.size():
 		var rect := Rect2(Vector2(_rects[i].position * CELL) - Vector2.ONE * EXTENT, Vector2(_rects[i].size * CELL))
 		var colour := ROCK_COLOUR if _is_rock[i] else WALL_COLOUR
 		draw_rect(rect, colour)
 		draw_rect(Rect2(rect.position, Vector2(rect.size.x, 3)), colour.lightened(0.25))  # lit top edge
 		draw_rect(rect, colour.darkened(0.45), false, 1.0)
+
+
+## DIAGONAL_*: the wall shapes, with a lit rim along every face that looks
+## into a corridor (like the lit top edge of the square walls).
+func _draw_diagonal_walls() -> void:
+	for polygon in _wall_polygons:
+		draw_colored_polygon(polygon, WALL_COLOUR)
+	for face in _diagonal_faces():
+		var from: Vector2 = face[0]
+		var to: Vector2 = face[1]
+		var facing: Vector2 = face[2]
+		# A band of wall face (lighter on walls you see from the front).
+		var rim := 12.0 if facing.y > 0.0 else 5.0
+		var shade := WALL_COLOUR.lightened(0.12) if facing.y > 0.0 else WALL_COLOUR.darkened(0.15)
+		draw_colored_polygon(PackedVector2Array([from, to, to - facing * rim, from - facing * rim]), shade)
+		draw_line(from - facing * 1.5, to - facing * 1.5, WALL_COLOUR.lightened(0.3), 3.0)
+		draw_line(from - facing * rim, to - facing * rim, WALL_COLOUR.darkened(0.3), 1.0)
+		draw_line(from, to, WALL_COLOUR.darkened(0.45), 1.0)
