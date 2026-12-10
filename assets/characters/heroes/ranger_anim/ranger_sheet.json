@@ -27,8 +27,7 @@
     "name": "idle",
     "from": 117,
     "to": 124,
-    "direction": "forward",
-    "fps": 5
+    "direction": "forward"
    },
    {
     "name": "run",
