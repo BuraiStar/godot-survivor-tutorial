@@ -357,11 +357,16 @@ func chain_from(target: BaseCharacter, damage: float, crit: bool = false) -> voi
 ## (level with the characters' centres; the effect is drawn at ground),
 ## SUPER_SLAM_SIZE x the slam's radius, hitting everything in it once for
 ## the support's share of a hit's damage.
-## The effect in two layers, cut at the ring's centre line: the back half
-## (sorted by y with the characters, so one standing further back is drawn
-## behind it) and the front half (always over the characters).
+## The effect in two layers, cut along the hero's horizontal: the ground
+## ring is cut SUPER_SLAM_CUT art px behind its centre (where the hero's
+## feet are after a Leap Slam), and every fountain and rock goes with the
+## layer its root on the ground is in (cut by tools/vfx/split_ring.py).
+## The back layer sorts by y with the characters at that line (anyone further
+## back is behind it, the hero and anyone in front over it); the front layer
+## is always over the characters.
 const SUPER_SLAM_BACK := "res://assets/vfx/super_slam_back.json"
 const SUPER_SLAM_FRONT := "res://assets/vfx/super_slam_front.json"
+const SUPER_SLAM_CUT := 3.0
 const SUPER_SLAM_SIZE := 1.3
 ## How much of the effect's canvas width its ring on the ground fills, and
 ## how far below the canvas centre the ring's centre is (both as a share of
@@ -396,10 +401,8 @@ func _super_slam(at: Vector2, ground: Vector2, radius: float, share: float) -> v
 	var width: float = back["frames"][0].get_size().x
 	var scale_ := radius * 2.0 / (width * SUPER_SLAM_ART_FILL)
 	var centre := ground - Vector2(0, width * SUPER_SLAM_ART_DROP * scale_)  # ring on the spot
-	# Back half: sorted by y with the characters, halfway to the ring's back
-	# edge: characters further back are drawn behind it, ones in the middle
-	# of the ring or in front over it.
-	var sort_at := at - Vector2(0, radius * 0.5)
+	# Back layer: sorted with the characters at the cut line.
+	var sort_at := at - Vector2(0, SUPER_SLAM_CUT * scale_ + 1.0)
 	var behind := VfxBurst.spawn(world, sort_at, back["frames"], back["fps"], scale_)
 	if behind != null:
 		behind.z_index = 0
