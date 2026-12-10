@@ -423,6 +423,7 @@ func die() -> void:
 	var player := get_player()
 	if player != null and player.health > 0.0:
 		player.gain_exp(exp_reward)
+		Potion.on_kill(player, enemy_type)  # kills refill the potions
 	for modifier in modifiers:
 		modifier.on_death(self)
 	# Rare and unique enemies sometimes drop a chest instead of gold and items.

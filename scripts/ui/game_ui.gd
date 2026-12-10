@@ -327,6 +327,10 @@ func _unhandled_input(event: InputEvent) -> void:
 		toggle_mode(Mode.CHARACTER)
 	elif event.is_action_pressed("open_map") and map_enabled:
 		toggle_mode(Mode.MAP)
+	elif event.is_action_pressed("life_potion"):
+		orb_hud.life_potion.try_drink()
+	elif event.is_action_pressed("mana_potion"):
+		orb_hud.mana_potion.try_drink()
 	elif event.is_action_pressed("pick_up") and mode == Mode.NONE:
 		pickup_list.pick_up_nearest()
 	else:
