@@ -194,6 +194,7 @@ func tick(delta: float) -> void:
 	else:
 		attack(target)
 		wielder.on_skill_used(self, target)
+	trigger_ancestral_slam(target)
 	# += (not =) keeps leftover time, so the attack rate stays accurate.
 	_cooldown_left = maxf(_cooldown_left + 1.0 / get_attacks_per_second(), 0.0)
 
@@ -376,6 +377,39 @@ const SUPER_SLAM_SIZE := 1.3
 ## super_slam_pillars are other looks: fill 0.8 and 0.7, drop 0.12 and 0.13).
 const SUPER_SLAM_ART_FILL := 0.66
 const SUPER_SLAM_ART_DROP := 0.17
+
+
+## Ancestral Slam support: if another enemy is in range besides target, a
+## clone appears SupportGem.ANCESTRAL_DELAY seconds from now and uses this
+## skill on it (see AncestralClone). Nothing happens with no other target.
+func trigger_ancestral_slam(target: BaseCharacter) -> void:
+	var share := 0.0
+	for gem in support_gems:
+		share = maxf(share, gem.ancestral_damage)
+	var wielder := get_wielder()
+	if share <= 0.0 or wielder == null or wielder is AncestralClone:
+		return
+	var other := _find_other_target(target)
+	if other == null:
+		return
+	get_tree().create_timer(SupportGem.ANCESTRAL_DELAY, false).timeout.connect(
+		AncestralClone.summon.bind(wielder, self, other, share))
+
+
+## The nearest opponent in range that isn't exclude, or null.
+func _find_other_target(exclude: BaseCharacter) -> BaseCharacter:
+	var wielder := get_wielder()
+	var max_range := get_attack_range()
+	var best: BaseCharacter = null
+	var best_sq := max_range * max_range
+	for other in wielder.get_opponents():
+		if other == exclude:
+			continue
+		var d := wielder.global_position.distance_squared_to(other.global_position)
+		if d <= best_sq:
+			best = other
+			best_sq = d
+	return best
 
 
 func trigger_super_slam(at: Vector2, ground: Vector2, radius: float) -> void:

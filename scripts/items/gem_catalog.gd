@@ -88,6 +88,7 @@ const SUPPORTS := [
 	["Chain Lightning", [T.SPELL, T.ATTACK], {"chain_bounces": 3, "mana_cost_multiplier": 1.2}],
 	["Minion Damage", [T.MINION], {"minion_damage_multiplier": 1.5, "mana_cost_multiplier": 1.2}],
 	["Super Slam", [T.SLAM], {"super_slam_damage": 0.8, "mana_cost_multiplier": 1.2}],
+	["Ancestral Slam", [T.SLAM], {"ancestral_damage": 0.6, "mana_cost_multiplier": 1.3}],
 ]
 const ALL_TIERS: Array = [SupportGem.Tier.LESSER, SupportGem.Tier.NORMAL, SupportGem.Tier.GREATER]
 ## How strong each tier's effects are next to the normal version's: every
