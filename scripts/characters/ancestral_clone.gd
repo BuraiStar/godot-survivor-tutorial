@@ -115,8 +115,11 @@ func spend_mana(_amount: float) -> bool:
 	return true
 
 
-## Faces its target until the attack is over.
+## Faces its target, and never turns round after its slam: it keeps the
+## way it leapt (its facing lock) until it has melted away.
 func get_facing_x() -> float:
+	if _facing_lock != 0.0:
+		return _facing_lock
 	if is_casting() or is_leaping() or is_playing_out():
 		return super()
 	var target: BaseCharacter = _target.get_ref() if _target != null else null
