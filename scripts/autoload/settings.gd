@@ -32,7 +32,10 @@ static func load_from_disk() -> void:
 		sfx_volume = config.get_value("audio", "sfx", sfx_volume)
 		if config.has_section_key("display", "fullscreen"):
 			fullscreen = config.get_value("display", "fullscreen")
-	apply()
+	# Run from the Godot editor: keep the editor's windowed debug mode so the
+	# editor (and its Game tab speed controls) stays reachable. The saved
+	# choice still applies in exported builds, or when toggled in Options.
+	apply(not OS.has_feature("editor"))
 
 
 ## setting: "auto_pickup", "weapon_attacks", "music_volume", "sfx_volume" or "fullscreen".
@@ -76,10 +79,10 @@ static func save() -> void:
 	config.save(PATH)
 
 
-static func apply() -> void:
+static func apply(apply_window := true) -> void:
 	_set_bus_volume("music", music_volume)
 	_set_bus_volume("sfx", sfx_volume)
-	if fullscreen != null and DisplayServer.get_name() != "headless":
+	if apply_window and fullscreen != null and DisplayServer.get_name() != "headless":
 		var mode := DisplayServer.WINDOW_MODE_FULLSCREEN if fullscreen else DisplayServer.WINDOW_MODE_WINDOWED
 		if DisplayServer.window_get_mode() != mode:
 			DisplayServer.window_set_mode(mode)
