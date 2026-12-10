@@ -4,13 +4,15 @@ class_name OrbHud
 ## and mana orb (bottom-right). Hover an orb to see its stats.
 
 const MARGIN := 10.0
+const PotionScript := preload("res://scripts/items/potion.gd")
+const PotionHudScript := preload("res://scripts/ui/potion_hud.gd")
 
 var character: BaseCharacter
 var health_orb: ResourceOrb
 var mana_orb: ResourceOrb
 ## The life (key 1) and mana (key 2) potions, right of the life orb.
-var life_potion: PotionHud
-var mana_potion: PotionHud
+var life_potion: PotionHudScript
+var mana_potion: PotionHudScript
 
 var _info_panel: PanelContainer
 var _info_label: Label
@@ -25,8 +27,8 @@ func setup(character_: BaseCharacter) -> void:
 
 	health_orb = _add_orb(Color(0.75, 0.1, 0.12), false)
 	mana_orb = _add_orb(Color(0.15, 0.3, 0.85), true)
-	life_potion = _add_potion(Potion.Kind.LIFE, "1", 0)
-	mana_potion = _add_potion(Potion.Kind.MANA, "2", 1)
+	life_potion = _add_potion(PotionScript.Kind.LIFE, "1", 0)
+	mana_potion = _add_potion(PotionScript.Kind.MANA, "2", 1)
 
 	_info_panel = PanelContainer.new()
 	_info_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -69,16 +71,16 @@ func _add_orb(colour: Color, right_side: bool) -> ResourceOrb:
 
 
 ## A potion flask just right of the life orb, above the exp bar.
-func _add_potion(kind: Potion.Kind, key: String, index: int) -> PotionHud:
-	var flask := PotionHud.new()
+func _add_potion(kind: PotionScript.Kind, key: String, index: int) -> PotionHudScript:
+	var flask := PotionHudScript.new()
 	add_child(flask)
-	flask.setup(Potion.get_for(character, kind), key)
+	flask.setup(PotionScript.get_for(character, kind), key)
 	flask.anchor_top = 1.0
 	flask.anchor_bottom = 1.0
-	flask.offset_left = get_side_width() + 2.0 + index * (PotionHud.SIZE.x + 4.0)
-	flask.offset_right = flask.offset_left + PotionHud.SIZE.x
+	flask.offset_left = get_side_width() + 2.0 + index * (PotionHudScript.SIZE.x + 4.0)
+	flask.offset_right = flask.offset_left + PotionHudScript.SIZE.x
 	flask.offset_bottom = -19.0
-	flask.offset_top = flask.offset_bottom - PotionHud.SIZE.y
+	flask.offset_top = flask.offset_bottom - PotionHudScript.SIZE.y
 	return flask
 
 

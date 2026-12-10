@@ -11,14 +11,10 @@ enum Kind { LIFE, MANA }
 
 const MAX_CHARGES := 30.0
 const CHARGES_PER_USE := 10.0
-## Charges per kill, by Enemy.EnemyType.
-const KILL_CHARGES := {
-	Enemy.EnemyType.NORMAL: 1.0,
-	Enemy.EnemyType.MAGIC: 3.0,
-	Enemy.EnemyType.RARE: 6.0,
-	Enemy.EnemyType.UNIQUE: 10.0,
-	Enemy.EnemyType.BOSS: 30.0,
-}
+## Charges per kill, by Enemy.EnemyType (normal, magic, rare, unique, boss).
+const KILL_CHARGES := { 0: 1.0, 1: 3.0, 2: 6.0, 3: 10.0, 4: 30.0 }
+## This script, so it can refer to itself without the global class list.
+const SELF := preload("res://scripts/items/potion.gd")
 ## Share of max life / max mana one drink restores.
 const RECOVERY := { Kind.LIFE: 0.4, Kind.MANA: 0.5 }
 ## Seconds a drink takes to restore it all.
@@ -36,11 +32,11 @@ var _rate := 0.0
 
 
 ## The hero's potion of this kind, made (full) the first time it is asked for.
-static func get_for(character: BaseCharacter, kind_: Kind) -> Potion:
+static func get_for(character: BaseCharacter, kind_: Kind) -> Node:
 	var node_name := "LifePotion" if kind_ == Kind.LIFE else "ManaPotion"
-	var potion := character.get_node_or_null(node_name) as Potion
+	var potion := character.get_node_or_null(node_name)
 	if potion == null:
-		potion = Potion.new()
+		potion = SELF.new()
 		potion.kind = kind_
 		potion.name = node_name
 		character.add_child(potion)
@@ -53,7 +49,7 @@ static func on_kill(character: BaseCharacter, enemy_type: int) -> void:
 		return
 	var amount: float = KILL_CHARGES.get(enemy_type, 1.0)
 	for child in character.get_children():
-		if child is Potion:
+		if child.get_script() == SELF:
 			child.add_charges(amount)
 
 
@@ -141,13 +137,13 @@ class DrinkGlow extends Node2D:
 
 	func _process(delta: float) -> void:
 		_time += delta
-		if _time >= Potion.DURATION:
+		if _time >= SELF.DURATION:
 			queue_free()
 			return
 		queue_redraw()
 
 	func _draw() -> void:
-		var fade := 1.0 - smoothstep(Potion.DURATION - 0.5, Potion.DURATION, _time)
+		var fade := 1.0 - smoothstep(SELF.DURATION - 0.5, SELF.DURATION, _time)
 		for s in _seeds:
 			var t := fmod(_time + s.y, 0.6) / 0.6  # each mote loops every 0.6s
 			var at := Vector2(roundf(s.x + sin(_time * 5.0 + s.x) * 1.5), roundf(6.0 - t * s.z))
