@@ -1135,8 +1135,10 @@ func can_cast(tag: String) -> bool:
 		and (animator.get_action() == "" or animator.get_priority(animator.get_action()) < animator.get_priority(tag))
 
 
+## True from the start of a cast until its skill goes off; after that she
+## can walk away, which cuts the rest of the animation short.
 func is_casting() -> bool:
-	return _cast_weapon != null
+	return _cast_weapon != null and not _cast_released
 
 
 func begin_cast(weapon: Weapon, target: BaseCharacter) -> void:
@@ -1234,6 +1236,9 @@ func _update_player_movement(delta: float) -> Vector2:
 	if is_casting():
 		return Vector2.ZERO  # rooted while the cast animation plays
 	var direction := get_move_direction()
+	if direction != Vector2.ZERO and _cast_released and animator != null \
+			and _cast_tag != "" and animator.get_action() == _cast_tag:
+		animator.stop_action()  # the shot is away: moving ends the follow-through
 	if direction != Vector2.ZERO:
 		_facing = direction.normalized()
 

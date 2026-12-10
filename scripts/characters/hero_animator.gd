@@ -21,6 +21,8 @@ class_name HeroAnimator
 ##   "blocksAttacks": true  no attacks or casts until it has finished
 ##   "release": N        cast animations: the frame (within the tag) the
 ##                       skill goes off on (see BaseCharacter.begin_cast)
+##   "skip": [[a, b], ...]  sheet frames a..b are left out of the tag
+##                       ("release" and the frame count go by what is left)
 ##   "fx": {...}         any extra data for the game (get_tag_data)
 ##
 ## Priority: an animation that is playing can only be cut off by one with a
@@ -55,6 +57,7 @@ var _blocks := {}  # tag names with "blocksAttacks": true
 var _priority := {}  # tag name -> priority from the JSON, if given
 var _reversed := {}  # names of tags played backwards (direction "reverse")
 var _holds := {}  # tags with "hold": true stay on their last frame (see stop_action)
+var _frame_lists := {}  # tags with "skip": tag name -> sheet frames it plays
 var _tag_data := {}  # tag name -> the tag's whole JSON entry (release, fx, ...)
 ## When set, this tag loops instead of idle/walk (e.g. the Reaper without
 ## his scythe floats with "idle_empty").
@@ -126,6 +129,16 @@ static func load_from(json_path: String) -> HeroAnimator:
 	animator.faces_left = bool(meta.get("facesLeft", true))
 	for tag in meta.get("frameTags", []):
 		animator._tags[tag["name"]] = Vector2i(int(tag["from"]), int(tag["to"]))
+		if tag.has("skip"):
+			# Sheet frames left out of the tag (e.g. a held pose that drags on).
+			var kept: Array[int] = []
+			for i in range(int(tag["from"]), int(tag["to"]) + 1):
+				var skipped := false
+				for span in tag["skip"]:
+					skipped = skipped or (i >= int(span[0]) and i <= int(span[1]))
+				if not skipped:
+					kept.append(i)
+			animator._frame_lists[tag["name"]] = kept
 		animator._tag_data[tag["name"]] = tag
 		if tag.get("interruptible", false):
 			animator._interruptible[tag["name"]] = true
@@ -165,8 +178,7 @@ func get_frames(tag: String) -> Array[Texture2D]:
 	if not _tags.has(tag):
 		return out
 	for i in _length(tag):
-		var range_: Vector2i = _tags[tag]
-		out.append(_frames[(range_.y - i) if _reversed.has(tag) else (range_.x + i)])
+		out.append(_frames[_sheet_index(tag, i)])
 	return out
 
 
@@ -325,6 +337,8 @@ func _variants(name_: String) -> Array:
 
 
 func _length(tag: String) -> int:
+	if _frame_lists.has(tag):
+		return _frame_lists[tag].size()
 	var range_: Vector2i = _tags.get(tag, Vector2i.ZERO)
 	return range_.y - range_.x + 1
 
@@ -345,7 +359,15 @@ func _switch(tag: String, one_shot: bool) -> void:
 func _apply() -> void:
 	if sprite == null or not _tags.has(_current):
 		return
-	var range_: Vector2i = _tags[_current]
-	var index: int = (range_.y - _frame) if _reversed.has(_current) else (range_.x + _frame)
+	var index := _sheet_index(_current, _frame)
 	if index < _frames.size():
 		sprite.texture = _frames[index]
+
+
+## The sheet frame shown at step i of a tag (after any "skip").
+func _sheet_index(tag: String, i: int) -> int:
+	var n := _length(tag)
+	var step := (n - 1 - i) if _reversed.has(tag) else i
+	if _frame_lists.has(tag):
+		return _frame_lists[tag][step]
+	return _tags[tag].x + step

@@ -7,6 +7,7 @@ class_name MirrorClone
 
 var time_left := 8.0
 var _duration := 8.0
+var _face_x := 1.0  # which way it faces (sign of x): towards the nearest enemy
 
 
 func _init() -> void:
@@ -54,6 +55,15 @@ func copy_from(owner_: BaseCharacter, share: float, duration: float) -> void:
 		sprite.scale = owner_.sprite.scale
 		sprite.modulate = Color(0.6, 0.85, 1.3, 0.75)  # ghostly blue
 		add_child(sprite)
+		# Animated heroes: the clone idles, and plays the attack / cast
+		# animations when it uses its skill, like the player does.
+		var anim := HeroSprites.make_animator(owner_.character_name)
+		if anim != null:
+			anim.name = "Animator"
+			add_child(anim)
+			animator = anim
+			anim.attach(sprite)
+			_face_x = owner_.get_facing_x()
 
 
 ## The skill the clone casts, with the supports that fit it.
@@ -70,6 +80,19 @@ func has_mana(_amount: float) -> bool:
 
 func spend_mana(_amount: float) -> bool:
 	return true
+
+
+## Faces the nearest enemy (it stands still, so it never turns by walking).
+func get_facing_x() -> float:
+	if is_casting():
+		return super()
+	var best := INF
+	for enemy in get_tree().get_nodes_in_group("enemy"):
+		var d := global_position.distance_squared_to((enemy as Node2D).global_position)
+		if d < best:
+			best = d
+			_face_x = (enemy as Node2D).global_position.x - global_position.x
+	return _face_x
 
 
 func character_update(delta: float) -> void:
