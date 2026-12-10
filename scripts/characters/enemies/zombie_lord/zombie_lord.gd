@@ -53,7 +53,7 @@ const TACKLE_KNOCKBACK := 200.0
 const TACKLE_KNOCKBACK_TIME := 0.35
 const RECOVER_TIME := 0.55
 
-const SWIPE_WINDUP := 0.75  # 1.5x the original 0.5 s
+const SWIPE_WINDUP := 1.0  # 2x the original 0.5 s
 const SWIPE_RADIUS := 130.0  # 2.5x the original 52
 const SWIPE_HALF_ANGLE := PI * 0.4
 
