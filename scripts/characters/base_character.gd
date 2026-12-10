@@ -1618,9 +1618,22 @@ var infinite_life := false
 var death_animation_time := 0.0
 
 
+## Set by a skill that plays out in full (Leap Slam): the way to face until
+## it has (so walking can't turn him round mid-slam). 0 = no lock.
+var _facing_lock := 0.0
+
+
+func lock_facing(side: float) -> void:
+	_facing_lock = signf(side)
+
+
 ## Which way an animated sprite should face (sign of x); 0 keeps it.
 ## Default: the way it moves. Enemies face their target when standing.
 func get_facing_x() -> float:
+	if _facing_lock != 0.0:
+		if is_leaping() or is_playing_out():
+			return _facing_lock
+		_facing_lock = 0.0
 	if is_casting():
 		return _cast_aim.x - global_position.x  # faces what she's shooting at
 	return velocity.x

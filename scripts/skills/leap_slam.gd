@@ -70,6 +70,8 @@ func attack(target: BaseCharacter) -> void:
 	elif offset.length() > 10.0:
 		# Land just short of the enemy, on its near side.
 		landing -= offset.normalized() * 8.0
+	if blade != Vector2.ZERO:
+		wielder.lock_facing(_side)  # faces the way he leapt until the slam is over
 	wielder.leap_to(landing, LEAP_TIME, LEAP_HEIGHT, _on_land)
 
 

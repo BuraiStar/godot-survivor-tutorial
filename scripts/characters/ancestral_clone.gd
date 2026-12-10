@@ -117,7 +117,7 @@ func spend_mana(_amount: float) -> bool:
 
 ## Faces its target until the attack is over.
 func get_facing_x() -> float:
-	if is_casting() or is_leaping():
+	if is_casting() or is_leaping() or is_playing_out():
 		return super()
 	var target: BaseCharacter = _target.get_ref() if _target != null else null
 	if is_instance_valid(target):
