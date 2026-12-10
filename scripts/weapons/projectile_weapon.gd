@@ -21,6 +21,12 @@ class_name ProjectileWeapon
 @export var hit_effect_scale: float = 0.5
 ## Times each projectile bounces to another enemy after hitting (Mirror Shot).
 @export var ricochets: int = 0
+## Above 0: the projectiles are spread evenly across this fixed cone however
+## many there are (Barrage); more projectiles fill it in, it doesn't widen.
+@export var cone_degrees: float = 0.0
+## Where the next attack's projectiles start (Cyclone Shot's wind ball);
+## INF = from the wielder.
+var fire_origin := Vector2.INF
 
 
 ## The look for one cast: {"frames", "fps"} (frames empty = plain line).
@@ -38,12 +44,15 @@ func _get_projectile_frames() -> Array[Texture2D]:
 
 func attack(target: BaseCharacter) -> void:
 	var wielder := get_wielder()
-	var base_direction := wielder.global_position.direction_to(target.global_position)
+	var origin := wielder.global_position if fire_origin == Vector2.INF else fire_origin
+	var base_direction := origin.direction_to(target.global_position)
 	var count := maxi(get_projectile_count(), 1)
 
 	for i in count:
 		# Spread evenly around the aim direction, e.g. 3 arrows -> -12°, 0°, +12°
 		var offset := (i - (count - 1) / 2.0) * spread_degrees
+		if cone_degrees > 0.0:
+			offset = 0.0 if count == 1 else -cone_degrees / 2.0 + cone_degrees * i / (count - 1)
 		var projectile := Projectile.new()
 		projectile.direction = base_direction.rotated(deg_to_rad(offset))
 		projectile.speed = projectile_speed
@@ -75,7 +84,13 @@ func attack(target: BaseCharacter) -> void:
 		projectile.ignite_chance = ignite_chance
 		projectile.ignite_dps = ignite_dps
 		projectile.skill_tags = tags
+		_setup_projectile(projectile, i, count)
 		wielder.modify_projectile(projectile, self)
 		# Added next to the wielder (not as its child), so it doesn't move with it.
 		wielder.get_parent().add_child(projectile)
-		projectile.global_position = wielder.global_position
+		projectile.global_position = origin
+
+
+## Skills change each projectile here before it flies (Guiding Arrow).
+func _setup_projectile(_projectile: Projectile, _index: int, _count: int) -> void:
+	pass

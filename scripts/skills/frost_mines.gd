@@ -21,7 +21,7 @@ var _mines: Array[Node2D] = []
 
 func _init() -> void:
 	weapon_name = "Mines"
-	tags = [SkillTags.Tag.ATTACK, SkillTags.Tag.AREA, SkillTags.Tag.BOW, SkillTags.Tag.COLD, SkillTags.Tag.DURATION]
+	tags = [SkillTags.Tag.ATTACK, SkillTags.Tag.AREA, SkillTags.Tag.BOW, SkillTags.Tag.COLD, SkillTags.Tag.DURATION, SkillTags.Tag.AERIAL]
 	required_weapon_types = [Item.WeaponType.BOW]
 	uses_weapon_damage = true
 	damage_effectiveness = 0.9

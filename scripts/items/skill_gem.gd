@@ -170,6 +170,10 @@ func accepts_inner_skill(gem: SkillGem) -> bool:
 				and (gem_tags.has(SkillTags.Tag.SPELL) or gem_tags.has(SkillTags.Tag.MELEE))
 		"any":
 			return not gem_tags.has(SkillTags.Tag.AURA)
+		"direct_arrow":
+			# Arrows shot straight at an enemy (not ones lobbed into the air).
+			return gem_tags.has(SkillTags.Tag.BOW) and gem_tags.has(SkillTags.Tag.PROJECTILE) \
+				and not gem_tags.has(SkillTags.Tag.AERIAL)
 	return gem.uses_mana()
 
 

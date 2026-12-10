@@ -83,6 +83,7 @@ var weapon_type: Item.WeaponType = Item.WeaponType.NONE
 ##   "mana"           - skills that cost mana (Mirror Arrow, Berserker)
 ##   "spell_or_melee" - spells or melee skills, not auras (totems)
 ##   "aura"           - auras only (Aura Statue)
+##   "direct_arrow"   - bow projectiles shot straight, not AERIAL (Cyclone Shot)
 var inner_skill_filter := "mana"
 ## Only Minion supports fit (summoning skills).
 var minion_supports_only := false

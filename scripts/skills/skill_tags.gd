@@ -28,6 +28,7 @@ enum Tag {
 	CHAOS,
 	# Special
 	MODIFIABLE,   ## Its first support socket holds a skill gem that it uses (Mirror Arrow)
+	AERIAL,       ## Shot up into the air to come down on the ground (Arrow Barrage, Mines)
 }
 
 

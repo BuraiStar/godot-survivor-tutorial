@@ -14,7 +14,7 @@ const BASE_RADIUS := 34.0
 
 func _init() -> void:
 	weapon_name = "Arrow Barrage"
-	tags = [SkillTags.Tag.ATTACK, SkillTags.Tag.AREA, SkillTags.Tag.BOW, SkillTags.Tag.PHYSICAL]
+	tags = [SkillTags.Tag.ATTACK, SkillTags.Tag.AREA, SkillTags.Tag.BOW, SkillTags.Tag.PHYSICAL, SkillTags.Tag.AERIAL]
 	required_weapon_types = [Item.WeaponType.BOW]
 	uses_weapon_damage = true
 	damage_effectiveness = 0.7  # per wave

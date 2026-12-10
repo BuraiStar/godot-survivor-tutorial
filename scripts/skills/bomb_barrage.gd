@@ -23,7 +23,7 @@ const SHEETS: Array[String] = [
 
 func _init() -> void:
 	weapon_name = "Bomb Barrage"
-	tags = [SkillTags.Tag.ATTACK, SkillTags.Tag.AREA, SkillTags.Tag.BOW, SkillTags.Tag.FIRE]
+	tags = [SkillTags.Tag.ATTACK, SkillTags.Tag.AREA, SkillTags.Tag.BOW, SkillTags.Tag.FIRE, SkillTags.Tag.AERIAL]
 	required_weapon_types = [Item.WeaponType.BOW]
 	uses_weapon_damage = true
 	damage_effectiveness = 1.2

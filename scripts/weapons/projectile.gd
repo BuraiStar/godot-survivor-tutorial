@@ -32,6 +32,8 @@ var homing := 0.0
 ## The skill's tags (Artillerist and others check them).
 var skill_tags: Array = []
 const HOMING_RANGE := 140.0
+## How far homing looks for an enemy (Guiding Arrow looks further).
+var homing_range := HOMING_RANGE
 ## Above 0: explodes (radius in pixels) when it hits an enemy or a wall or
 ## runs out of range, hurting every enemy around for its damage.
 var explode_radius := 0.0
@@ -130,7 +132,7 @@ func _explode() -> void:
 ## Homing: turn a little towards the nearest enemy it hasn't hit.
 func _steer(delta: float) -> void:
 	var best: BaseCharacter = null
-	var best_distance := HOMING_RANGE
+	var best_distance := homing_range
 	for other in BaseCharacter.find_living(get_tree(), target_groups):
 		if _already_hit.has(other):
 			continue
