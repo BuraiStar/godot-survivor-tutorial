@@ -312,7 +312,8 @@ func update(delta: float, velocity: Vector2, facing_x: float = NAN) -> void:
 	_time = 0.0 if hold else _time + delta
 	if hold:
 		_frame = 0
-	var step := 1.0 / (_action_fps if _one_shot else fps)
+	# Loops (idle/run) play at their tag's own fps when the sheet gives one.
+	var step := 1.0 / (_action_fps if _one_shot else float(_tag_fps.get(_current, fps)))
 	while _time >= step:
 		_time -= step
 		_frame += 1

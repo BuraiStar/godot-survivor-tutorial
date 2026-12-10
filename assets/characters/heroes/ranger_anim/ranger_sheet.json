@@ -25,9 +25,10 @@
   "frameTags": [
    {
     "name": "idle",
-    "from": 0,
-    "to": 7,
-    "direction": "forward"
+    "from": 117,
+    "to": 124,
+    "direction": "forward",
+    "fps": 5
    },
    {
     "name": "run",
