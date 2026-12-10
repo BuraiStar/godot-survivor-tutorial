@@ -5,6 +5,9 @@ class_name VfxBurst
 
 var frames: Array[Texture2D] = []
 var frames_per_second := 12.0
+## Drawn this far from its position (e.g. sorted by y at one spot but drawn
+## lower, on the ground).
+var draw_offset := Vector2.ZERO
 var sprite_scale := 0.5
 ## Seconds the last frame stays after playing (fading out over its last
 ## second), e.g. a boss's body after its death animation. 0 = gone at once.
@@ -56,4 +59,4 @@ func _draw() -> void:
 	var size := frame.get_size() * sprite_scale
 	var left := frames.size() / frames_per_second + hold_time - _time  # seconds until it's gone
 	var alpha := clampf(left, 0.0, 1.0) if hold_time > 0.0 else 1.0
-	draw_texture_rect(frame, Rect2(-size / 2.0, size), false, Color(1, 1, 1, alpha), false)
+	draw_texture_rect(frame, Rect2(draw_offset - size / 2.0, size), false, Color(1, 1, 1, alpha), false)

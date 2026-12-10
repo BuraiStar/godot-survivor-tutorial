@@ -357,12 +357,16 @@ func chain_from(target: BaseCharacter, damage: float, crit: bool = false) -> voi
 ## (level with the characters' centres; the effect is drawn at ground),
 ## SUPER_SLAM_SIZE x the slam's radius, hitting everything in it once for
 ## the support's share of a hit's damage.
-const SUPER_SLAM_SHEET := "res://assets/vfx/super_slam.json"
+## The effect in two layers, cut at the ring's centre line: the back half
+## (sorted by y with the characters, so one standing further back is drawn
+## behind it) and the front half (always over the characters).
+const SUPER_SLAM_BACK := "res://assets/vfx/super_slam_back.json"
+const SUPER_SLAM_FRONT := "res://assets/vfx/super_slam_front.json"
 const SUPER_SLAM_SIZE := 1.3
 ## How much of the effect's canvas width its ring on the ground fills, and
 ## how far below the canvas centre the ring's centre is (both as a share of
-## the canvas width). For super_slam.json (super_slam_spikes and
-## super_slam_pillars are other looks; their rings fill 0.8 and 0.7).
+## the canvas width). For super_slam (super_slam_spikes and
+## super_slam_pillars are other looks: fill 0.8 and 0.7, drop 0.12 and 0.13).
 const SUPER_SLAM_ART_FILL := 0.66
 const SUPER_SLAM_ART_DROP := 0.17
 
@@ -384,15 +388,24 @@ func _super_slam(at: Vector2, ground: Vector2, radius: float, share: float) -> v
 	for other in wielder.get_opponents():
 		if is_instance_valid(other) and other.health > 0.0 and other.global_position.distance_to(at) <= radius:
 			hit(other, get_damage() * share)
-	var look := HeroAnimator.sheet_frames(SUPER_SLAM_SHEET)
-	if look["frames"].is_empty():
+	var back := HeroAnimator.sheet_frames(SUPER_SLAM_BACK)
+	var front := HeroAnimator.sheet_frames(SUPER_SLAM_FRONT)
+	if back["frames"].is_empty() or front["frames"].is_empty():
 		return
-	var width: float = look["frames"][0].get_size().x
+	var world := wielder.get_parent()
+	var width: float = back["frames"][0].get_size().x
 	var scale_ := radius * 2.0 / (width * SUPER_SLAM_ART_FILL)
 	var centre := ground - Vector2(0, width * SUPER_SLAM_ART_DROP * scale_)  # ring on the spot
-	var fx := VfxBurst.spawn(wielder.get_parent(), centre, look["frames"], look["fps"], scale_)
-	if fx != null:
-		fx.z_index = -1  # on the floor, under the characters
+	# Back half: sorted by y with the characters, halfway to the ring's back
+	# edge: characters further back are drawn behind it, ones in the middle
+	# of the ring or in front over it.
+	var sort_at := at - Vector2(0, radius * 0.5)
+	var behind := VfxBurst.spawn(world, sort_at, back["frames"], back["fps"], scale_)
+	if behind != null:
+		behind.z_index = 0
+		behind.draw_offset = centre - sort_at
+	# Front half: over everyone.
+	VfxBurst.spawn(world, centre, front["frames"], front["fps"], scale_)
 
 
 func _support_product(property: StringName) -> float:

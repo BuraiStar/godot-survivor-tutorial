@@ -1,7 +1,7 @@
 {
  "frames": [
   {
-   "filename": "superslam-c 0.png",
+   "filename": "superslam-b 0.png",
    "frame": {
     "x": 0,
     "y": 0,
@@ -22,12 +22,12 @@
    },
    "pivot": {
     "x": 0.5,
-    "y": 0.6666666666666666
+    "y": 0.625
    },
    "duration": 42
   },
   {
-   "filename": "superslam-c 1.png",
+   "filename": "superslam-b 1.png",
    "frame": {
     "x": 96,
     "y": 0,
@@ -48,12 +48,12 @@
    },
    "pivot": {
     "x": 0.5,
-    "y": 0.6666666666666666
+    "y": 0.625
    },
    "duration": 42
   },
   {
-   "filename": "superslam-c 2.png",
+   "filename": "superslam-b 2.png",
    "frame": {
     "x": 192,
     "y": 0,
@@ -74,12 +74,12 @@
    },
    "pivot": {
     "x": 0.5,
-    "y": 0.6666666666666666
+    "y": 0.625
    },
    "duration": 42
   },
   {
-   "filename": "superslam-c 3.png",
+   "filename": "superslam-b 3.png",
    "frame": {
     "x": 288,
     "y": 0,
@@ -100,12 +100,12 @@
    },
    "pivot": {
     "x": 0.5,
-    "y": 0.6666666666666666
+    "y": 0.625
    },
    "duration": 42
   },
   {
-   "filename": "superslam-c 4.png",
+   "filename": "superslam-b 4.png",
    "frame": {
     "x": 0,
     "y": 96,
@@ -126,12 +126,12 @@
    },
    "pivot": {
     "x": 0.5,
-    "y": 0.6666666666666666
+    "y": 0.625
    },
    "duration": 42
   },
   {
-   "filename": "superslam-c 5.png",
+   "filename": "superslam-b 5.png",
    "frame": {
     "x": 96,
     "y": 96,
@@ -152,12 +152,12 @@
    },
    "pivot": {
     "x": 0.5,
-    "y": 0.6666666666666666
+    "y": 0.625
    },
    "duration": 42
   },
   {
-   "filename": "superslam-c 6.png",
+   "filename": "superslam-b 6.png",
    "frame": {
     "x": 192,
     "y": 96,
@@ -178,12 +178,12 @@
    },
    "pivot": {
     "x": 0.5,
-    "y": 0.6666666666666666
+    "y": 0.625
    },
    "duration": 42
   },
   {
-   "filename": "superslam-c 7.png",
+   "filename": "superslam-b 7.png",
    "frame": {
     "x": 288,
     "y": 96,
@@ -204,12 +204,12 @@
    },
    "pivot": {
     "x": 0.5,
-    "y": 0.6666666666666666
+    "y": 0.625
    },
    "duration": 42
   },
   {
-   "filename": "superslam-c 8.png",
+   "filename": "superslam-b 8.png",
    "frame": {
     "x": 0,
     "y": 192,
@@ -230,12 +230,12 @@
    },
    "pivot": {
     "x": 0.5,
-    "y": 0.6666666666666666
+    "y": 0.625
    },
    "duration": 42
   },
   {
-   "filename": "superslam-c 9.png",
+   "filename": "superslam-b 9.png",
    "frame": {
     "x": 96,
     "y": 192,
@@ -256,12 +256,12 @@
    },
    "pivot": {
     "x": 0.5,
-    "y": 0.6666666666666666
+    "y": 0.625
    },
    "duration": 42
   },
   {
-   "filename": "superslam-c 10.png",
+   "filename": "superslam-b 10.png",
    "frame": {
     "x": 192,
     "y": 192,
@@ -282,12 +282,12 @@
    },
    "pivot": {
     "x": 0.5,
-    "y": 0.6666666666666666
+    "y": 0.625
    },
    "duration": 42
   },
   {
-   "filename": "superslam-c 11.png",
+   "filename": "superslam-b 11.png",
    "frame": {
     "x": 288,
     "y": 192,
@@ -308,12 +308,12 @@
    },
    "pivot": {
     "x": 0.5,
-    "y": 0.6666666666666666
+    "y": 0.625
    },
    "duration": 42
   },
   {
-   "filename": "superslam-c 12.png",
+   "filename": "superslam-b 12.png",
    "frame": {
     "x": 0,
     "y": 288,
@@ -334,12 +334,12 @@
    },
    "pivot": {
     "x": 0.5,
-    "y": 0.6666666666666666
+    "y": 0.625
    },
    "duration": 42
   },
   {
-   "filename": "superslam-c 13.png",
+   "filename": "superslam-b 13.png",
    "frame": {
     "x": 96,
     "y": 288,
@@ -360,12 +360,12 @@
    },
    "pivot": {
     "x": 0.5,
-    "y": 0.6666666666666666
+    "y": 0.625
    },
    "duration": 42
   },
   {
-   "filename": "superslam-c 14.png",
+   "filename": "superslam-b 14.png",
    "frame": {
     "x": 192,
     "y": 288,
@@ -386,12 +386,12 @@
    },
    "pivot": {
     "x": 0.5,
-    "y": 0.6666666666666666
+    "y": 0.625
    },
    "duration": 42
   },
   {
-   "filename": "superslam-c 15.png",
+   "filename": "superslam-b 15.png",
    "frame": {
     "x": 288,
     "y": 288,
@@ -412,14 +412,14 @@
    },
    "pivot": {
     "x": 0.5,
-    "y": 0.6666666666666666
+    "y": 0.625
    },
    "duration": 42
   }
  ],
  "meta": {
   "app": "PixelLab VFX Creator",
-  "image": "super_slam.png",
+  "image": "super_slam_pillars_back.png",
   "format": "RGBA8888",
   "size": {
    "w": 384,
@@ -429,7 +429,7 @@
   "anchor": {
    "kind": "origin",
    "x": 48,
-   "y": 64
+   "y": 60
   },
   "frameTags": [
    {
@@ -440,6 +440,7 @@
     "fps": 24
    }
   ],
-  "facesLeft": false
+  "facesLeft": false,
+  "ringRow": 60
  }
 }

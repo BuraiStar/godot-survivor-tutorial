@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://ckxgdmygyl7ld"
-path="res://.godot/imported/super_slam_pillars.png-9045a28d363fd374aca40d25a0555773.ctex"
+uid="uid://b1ijg2oa24fbf"
+path="res://.godot/imported/super_slam_spikes_front.png-d7ef7e9f0b94799f6bf099ecf48478b6.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/vfx/super_slam_pillars.png"
-dest_files=["res://.godot/imported/super_slam_pillars.png-9045a28d363fd374aca40d25a0555773.ctex"]
+source_file="res://assets/vfx/super_slam_spikes_front.png"
+dest_files=["res://.godot/imported/super_slam_spikes_front.png-d7ef7e9f0b94799f6bf099ecf48478b6.ctex"]
 
 [params]
 

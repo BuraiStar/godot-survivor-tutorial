@@ -419,7 +419,7 @@
  ],
  "meta": {
   "app": "PixelLab VFX Creator",
-  "image": "super_slam_pillars.png",
+  "image": "super_slam_pillars_front.png",
   "format": "RGBA8888",
   "size": {
    "w": 384,
@@ -440,6 +440,7 @@
     "fps": 24
    }
   ],
-  "facesLeft": false
+  "facesLeft": false,
+  "ringRow": 60
  }
 }
