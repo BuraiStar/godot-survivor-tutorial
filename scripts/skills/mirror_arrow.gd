@@ -16,6 +16,29 @@ const DURATION_PER_LEVEL := 0.3
 const CLONE_DISTANCE := 30.0
 
 var _clone: MirrorClone
+var _anim_for: SkillGem  # the held gem cast_animation was last taken from
+
+
+## She shoots the clone out with the held skill's animation (Arrow Barrage:
+## the kneeling volley), and the clone appears on its release frame.
+func tick(delta: float) -> void:
+	var slot := _get_slot()
+	var inner: SkillGem = slot.support_gems[0] as SkillGem if slot != null else null
+	if inner != _anim_for:
+		_anim_for = inner
+		cast_animation = ""
+		if inner != null:
+			var held := inner.create_weapon_node()
+			cast_animation = held.cast_animation
+			held.free()
+	super(delta)
+
+
+## The target died during the cast: the clone goes towards the nearest enemy.
+func attack_at(_at: Vector2) -> void:
+	var enemy := find_target()
+	if enemy != null:
+		attack(enemy)
 
 
 func _init() -> void:
