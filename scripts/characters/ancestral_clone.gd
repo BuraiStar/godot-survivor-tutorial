@@ -166,7 +166,10 @@ func melt() -> void:
 	if _shadow != null:
 		_shadow.visible = false
 	var puddle := GooPuddle.new()
-	puddle.melt_time = MELT_TIME
+	# The puddle is fullest as the body gets small (about half way), then
+	# shrinks away with it, gone when the melt ends.
+	puddle.melt_time = MELT_TIME * 0.5
+	puddle.fade_time = MELT_TIME * 0.45
 	puddle.position = position + feet
 	if get_parent() != null:
 		get_parent().add_child(puddle)
