@@ -849,6 +849,96 @@
     "h": 192
    },
    "duration": 125
+  },
+  {
+   "filename": "zombie_lord 85",
+   "frame": {
+    "x": 1664,
+    "y": 512,
+    "w": 128,
+    "h": 128
+   },
+   "duration": 125
+  },
+  {
+   "filename": "zombie_lord 86",
+   "frame": {
+    "x": 1792,
+    "y": 512,
+    "w": 128,
+    "h": 128
+   },
+   "duration": 125
+  },
+  {
+   "filename": "zombie_lord 87",
+   "frame": {
+    "x": 1920,
+    "y": 512,
+    "w": 128,
+    "h": 128
+   },
+   "duration": 125
+  },
+  {
+   "filename": "zombie_lord 88",
+   "frame": {
+    "x": 2048,
+    "y": 512,
+    "w": 128,
+    "h": 128
+   },
+   "duration": 125
+  },
+  {
+   "filename": "zombie_lord 89",
+   "frame": {
+    "x": 2176,
+    "y": 512,
+    "w": 128,
+    "h": 128
+   },
+   "duration": 125
+  },
+  {
+   "filename": "zombie_lord 90",
+   "frame": {
+    "x": 0,
+    "y": 640,
+    "w": 128,
+    "h": 128
+   },
+   "duration": 125
+  },
+  {
+   "filename": "zombie_lord 91",
+   "frame": {
+    "x": 128,
+    "y": 640,
+    "w": 128,
+    "h": 128
+   },
+   "duration": 125
+  },
+  {
+   "filename": "zombie_lord 92",
+   "frame": {
+    "x": 256,
+    "y": 640,
+    "w": 128,
+    "h": 128
+   },
+   "duration": 125
+  },
+  {
+   "filename": "zombie_lord 93",
+   "frame": {
+    "x": 384,
+    "y": 640,
+    "w": 128,
+    "h": 128
+   },
+   "duration": 125
   }
  ],
  "meta": {
@@ -870,8 +960,8 @@
    },
    {
     "name": "walk",
-    "from": 8,
-    "to": 15,
+    "from": 85,
+    "to": 93,
     "direction": "forward",
     "fps": 9,
     "priority": 10,

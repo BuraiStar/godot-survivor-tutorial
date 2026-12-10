@@ -120,3 +120,18 @@ TAGS=[["idle","idle",1,8,8,{}],["walk","walk",1,8,9,{}],
  ["roar","roar",0,8,12,{"hold":True}],["roar_end","roar",9,12,10,{}],
  ["death","death",0,14,10,{}]]
 # 128x128 cells, 12 per row, same JSON layout as make_reaper.py step 8.
+
+
+# ======================================================================
+# STEP 6. A real walk cycle: the step 3 walk barely moved his legs. The first
+# idle cell was the start frame; candidate C was picked and all 9 frames
+# (start frame included, so the loop joins smoothly) were added as cells
+# 85-93, and the "walk" tag now points at them (the old walk cells stay).
+# ======================================================================
+import threading, time
+from PIL import Image
+from pixellab_api import *
+base=Image.open('base.png').convert('RGBA')  # cell 0 of zombie_lord.png
+WALK_C=("menacing slow walk toward the right, big alternating steps with visible knee bends and feet lifting off the ground, "
+        "torso leaning forward, arms swinging, a looping walk cycle")
+animate(base, WALK_C, 8, 'walk_c')
