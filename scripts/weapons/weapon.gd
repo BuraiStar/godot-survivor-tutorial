@@ -430,19 +430,24 @@ func trigger_ancestral_slam(target: BaseCharacter) -> void:
 		AncestralClone.summon.bind(wielder, self, other, share))
 
 
-## The nearest opponent in range that isn't exclude, or null.
+## An opponent in range that isn't exclude, or null. It picks the one
+## furthest from exclude (the hero's own target), so the clone's skill lands
+## somewhere else instead of on the enemy standing next to the hero's.
 func _find_other_target(exclude: BaseCharacter) -> BaseCharacter:
 	var wielder := get_wielder()
 	var max_range := get_attack_range()
+	var from := exclude.global_position if is_instance_valid(exclude) else wielder.global_position
 	var best: BaseCharacter = null
-	var best_sq := max_range * max_range
+	var best_score := -1.0
 	for other in wielder.get_opponents():
 		if other == exclude:
 			continue
-		var d := wielder.global_position.distance_squared_to(other.global_position)
-		if d <= best_sq:
+		if wielder.global_position.distance_to(other.global_position) > max_range:
+			continue
+		var score := from.distance_squared_to(other.global_position)
+		if score > best_score:
 			best = other
-			best_sq = d
+			best_score = score
 	return best
 
 

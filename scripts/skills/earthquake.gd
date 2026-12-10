@@ -129,6 +129,7 @@ class Tremor extends Node2D:
 	var _last_crack := Vector2.INF
 
 	func _ready() -> void:
+		add_to_group(&"tremors")
 		_trail = TremorTrail.new()
 		_trail.top_level = true
 		_trail.z_index = -1  # on the floor
@@ -176,14 +177,28 @@ class Tremor extends Node2D:
 		target = null
 		if _eruptions >= Earthquake.ERUPTIONS:
 			return
+		# Enemies another tremor (the hero's or an Ancestral Slam clone's) is
+		# already heading for are only taken if there is nobody else.
+		var taken := {}
+		for tremor in get_tree().get_nodes_in_group(&"tremors"):
+			if tremor != self and is_instance_valid(tremor.target):
+				taken[tremor.target] = true
 		var best_sq := Earthquake.CHAIN_RANGE * Earthquake.CHAIN_RANGE
+		var spare: BaseCharacter = null
+		var spare_sq := best_sq
 		for other in weapon.get_wielder().get_opponents():
 			if _visited.has(other):
 				continue
 			var d := global_position.distance_squared_to(other.global_position)
-			if d <= best_sq:
+			if taken.has(other):
+				if d <= spare_sq:
+					spare_sq = d
+					spare = other
+			elif d <= best_sq:
 				best_sq = d
 				target = other
+		if target == null:
+			target = spare
 		if target == null:
 			_eruptions = Earthquake.ERUPTIONS  # nobody left in reach: it dies down
 
@@ -282,6 +297,11 @@ class TremorTrail extends Node2D:
 			return smoothstep(0.0, RISE, age)
 		return lerpf(1.0, SCAR, smoothstep(RISE, SETTLE, age))
 
+	## A 4-point piece of the ridge. Drawn as two triangles, so a piece
+	## that twists where the tremor turns sharply can't fail to triangulate.
+	func _quad(points: PackedVector2Array, colour: Color) -> void:
+		draw_primitive(points, PackedColorArray([colour, colour, colour, colour]), PackedVector2Array())
+
 	func _draw() -> void:
 		var n := _marks.size()
 		# Per mark: the two feet of the bulge and its crest, pushed up from below.
@@ -305,12 +325,12 @@ class TremorTrail extends Node2D:
 			# Churned soil and shadow round the bulge, then its far and near slopes.
 			var sh := Vector2(0, 1.2)
 			var widen := 1.3
-			draw_colored_polygon(PackedVector2Array([
+			_quad(PackedVector2Array([
 				crest[i] + (back[i] - crest[i]) * widen + sh, crest[i + 1] + (back[i + 1] - crest[i + 1]) * widen + sh,
 				crest[i + 1] + (front[i + 1] - crest[i + 1]) * widen + sh, crest[i] + (front[i] - crest[i]) * widen + sh]),
 				Color(0.07, 0.05, 0.04, 0.35 * a))
-			draw_colored_polygon(PackedVector2Array([back[i], back[i + 1], crest[i + 1], crest[i]]), Color(DIRT, a))
-			draw_colored_polygon(PackedVector2Array([crest[i], crest[i + 1], front[i + 1], front[i]]), Color(DIRT_DARK, a))
+			_quad(PackedVector2Array([back[i], back[i + 1], crest[i + 1], crest[i]]), Color(DIRT, a))
+			_quad(PackedVector2Array([crest[i], crest[i + 1], front[i + 1], front[i]]), Color(DIRT_DARK, a))
 		# Light catching the crest, and the split running along it.
 		for i in n - 1:
 			if _marks[i]["at"].distance_squared_to(_marks[i + 1]["at"]) > 400.0:
