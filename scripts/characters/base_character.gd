@@ -1164,6 +1164,9 @@ func _on_cast_frame(tag: String, frame: int) -> void:
 	if frame < int(animator.get_tag_data(tag).get("release", 0)):
 		return
 	_cast_released = true
+	# Mana is paid now, as the skill goes off (not when the cast started).
+	if not is_instance_valid(_cast_weapon) or not spend_mana(_cast_weapon.get_mana_cost()):
+		return
 	var fx: Dictionary = animator.get_tag_data(tag).get("fx", {})
 	if not fx.is_empty() and sprite != null:
 		VolleyShockwave.spawn(get_parent(), sprite, fx)
@@ -1559,6 +1562,11 @@ func heal(amount: float) -> void:
 func restore_mana(amount: float) -> void:
 	mana = minf(mana + amount, max_mana)
 	mana_changed.emit(mana, max_mana)
+
+
+## True if spend_mana(amount) would succeed (spends nothing).
+func has_mana(amount: float) -> bool:
+	return infinite_mana or mana >= amount
 
 
 ## Returns false (and spends nothing) if there is not enough mana.

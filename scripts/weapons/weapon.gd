@@ -182,8 +182,10 @@ func tick(delta: float) -> void:
 		_cooldown_left = 0.0  # busy (already casting, dashing...): try again next frame
 		return
 
+	# A cast animation only needs the mana to start; it is spent on the
+	# release frame, when the skill actually goes off (release_cast).
 	var cost := get_mana_cost()
-	if cost > 0.0 and not wielder.spend_mana(cost):
+	if cost > 0.0 and not (wielder.has_mana(cost) if casts else wielder.spend_mana(cost)):
 		_cooldown_left = 0.0
 		return
 

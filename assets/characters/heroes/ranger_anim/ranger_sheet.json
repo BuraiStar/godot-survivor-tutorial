@@ -92,7 +92,7 @@
     "priority": 25,
     "interruptible": false,
     "blocksAttacks": true,
-    "fps": 11,
+    "fps": 22,
     "release": 11,
     "fx": {
      "nock": [
@@ -115,7 +115,7 @@
     "priority": 25,
     "interruptible": false,
     "blocksAttacks": true,
-    "fps": 11,
+    "fps": 22,
     "release": 11,
     "fx": {
      "nock": [

@@ -75,6 +75,12 @@ func copy_weapons_from(character: BaseCharacter) -> void:
 		weapon.auto_attack = false
 
 
+func has_mana(amount: float) -> bool:
+	if mana_share <= 0.0 or not is_instance_valid(owner_character):
+		return true
+	return owner_character.has_mana(amount * mana_share)
+
+
 func spend_mana(amount: float) -> bool:
 	if mana_share <= 0.0 or not is_instance_valid(owner_character):
 		return true

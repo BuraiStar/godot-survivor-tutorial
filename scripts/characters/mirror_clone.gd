@@ -64,6 +64,10 @@ func use_skill(gem: SkillGem, supports: Array[SupportGem]) -> void:
 
 
 ## Clones don't use mana.
+func has_mana(_amount: float) -> bool:
+	return true
+
+
 func spend_mana(_amount: float) -> bool:
 	return true
 
