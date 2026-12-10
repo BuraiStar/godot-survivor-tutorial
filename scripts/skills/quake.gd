@@ -41,7 +41,7 @@ const ART_SCALE := 2.0 / 3.0
 
 func _init() -> void:
 	weapon_name = "Quake"
-	tags = [SkillTags.Tag.ATTACK, SkillTags.Tag.MELEE, SkillTags.Tag.AREA, SkillTags.Tag.PHYSICAL]
+	tags = [SkillTags.Tag.ATTACK, SkillTags.Tag.MELEE, SkillTags.Tag.AREA, SkillTags.Tag.SLAM, SkillTags.Tag.PHYSICAL]
 	required_weapon_types = [Item.WeaponType.AXE, Item.WeaponType.SWORD, Item.WeaponType.MACE]
 	uses_weapon_damage = true
 	damage_effectiveness = 0.6  # per wave
@@ -51,6 +51,14 @@ func _init() -> void:
 	mana_cost = 6.0
 	cast_animation = "quake"
 	animation_speed = 1.5  # a snappy uppercut (attack speed adds to it)
+
+
+var _waves_pending := 0
+
+
+## Its waves are still coming (an Ancestral Slam clone waits for them).
+func is_busy() -> bool:
+	return _waves_pending > 0
 
 
 func get_attack_range() -> float:
@@ -69,6 +77,7 @@ func attack_at(at: Vector2) -> void:
 	if aim == Vector2.ZERO:
 		aim = Vector2.LEFT if wielder.sprite != null and wielder.sprite.flip_h else Vector2.RIGHT
 	var size := get_attack_size()
+	_waves_pending += WAVES
 	for k in range(1, WAVES + 1):
 		var spots: Array[Vector2] = []
 		var side := aim.orthogonal()
@@ -78,35 +87,49 @@ func attack_at(at: Vector2) -> void:
 			var jitter := Vector2(randf_range(-2.0, 2.0), randf_range(-2.0, 2.0))
 			spots.append(origin + aim * along + side * across + jitter)
 		var when := WAVE_GAP * (k - 1)
+		var last := k == WAVES
 		if when <= 0.0:
-			_wave(spots, aim, size, world)
+			_wave(spots, aim, size, world, last)
 		else:
-			get_tree().create_timer(when, false, true).timeout.connect(_wave.bind(spots, aim, size, world))
+			get_tree().create_timer(when, false, true).timeout.connect(_wave.bind(spots, aim, size, world, last))
 
 
 ## One wave bursts out: its clusters appear, and a moment later everything
 ## touching any of them is hit (once for the whole wave).
-func _wave(spots: Array[Vector2], aim: Vector2, size: float, world: Node) -> void:
+func _wave(spots: Array[Vector2], aim: Vector2, size: float, world: Node, last: bool) -> void:
 	if not is_instance_valid(self) or get_wielder() == null or not is_instance_valid(world):
+		_waves_pending -= 1
 		return
 	for spot in spots:
 		var pick := randi() % SHEETS.size()
 		QuakeCluster.spawn(world, spot, aim, pick, size)
-	get_tree().create_timer(HIT_DELAY, false, true).timeout.connect(_hit_wave.bind(spots, size))
+	get_tree().create_timer(HIT_DELAY, false, true).timeout.connect(_hit_wave.bind(spots, size, last))
 
 
-func _hit_wave(spots: Array[Vector2], size: float) -> void:
+func _hit_wave(spots: Array[Vector2], size: float, last: bool) -> void:
+	_waves_pending -= 1
 	if not is_instance_valid(self) or get_wielder() == null:
 		return
 	var radius := CLUSTER_RADIUS * size
+	var centre := Vector2.ZERO
+	for spot in spots:
+		centre += spot / spots.size()
+	var hits: Array = []
 	for other in get_wielder().get_opponents():
 		if not is_instance_valid(other) or other.health <= 0.0:
 			continue
 		for spot in spots:
 			if other.global_position.distance_to(spot) <= radius:
+				hits.append(other)
 				hit(other, get_damage())
 				_knock(other)
 				break  # once per wave
+	# Volcano Eruption: each wave counts as a slam hit.
+	trigger_volcano(Weapon.sort_by_distance(hits, centre))
+	# Super Slam: the earth ring goes off round the last (widest) wave.
+	if last:
+		var reach := (WAVES - 1) / 2.0 * CLUSTER_SPACING * size + radius
+		trigger_super_slam(centre, centre + Vector2(0, GROUND_DROP), reach)
 
 
 func _knock(other: BaseCharacter) -> void:

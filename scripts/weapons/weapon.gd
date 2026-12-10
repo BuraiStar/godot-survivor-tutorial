@@ -379,6 +379,39 @@ const SUPER_SLAM_ART_FILL := 0.66
 const SUPER_SLAM_ART_DROP := 0.17
 
 
+## True while the skill is still going after its attack (Quake's waves,
+## Earthquake's tremor): an Ancestral Slam clone waits for this.
+func is_busy() -> bool:
+	return false
+
+
+## Volcano Eruption support: a slam hit these opponents (the main one
+## first). The first `guaranteed` each raise a volcano; every other one has
+## SupportGem.VOLCANO_EXTRA_CHANCE. Each volcano spits molten fireballs that
+## hit for volcano_damage of a hit's damage (fire).
+func trigger_volcano(hits: Array, guaranteed: int = 1) -> void:
+	var share := 0.0
+	for gem in support_gems:
+		share = maxf(share, gem.volcano_damage)
+	var wielder := get_wielder()
+	if share <= 0.0 or wielder == null or wielder.get_parent() == null:
+		return
+	for i in hits.size():
+		var other := hits[i] as BaseCharacter
+		if other == null or not is_instance_valid(other):
+			continue
+		if i < guaranteed or randf() < SupportGem.VOLCANO_EXTRA_CHANCE:
+			Volcano.spawn(wielder.get_parent(), other.global_position, wielder, get_damage() * share)
+
+
+## Opponents sorted by distance to at (nearest first): the "main" target of
+## an area hit comes first, for trigger_volcano.
+static func sort_by_distance(hits: Array, at: Vector2) -> Array:
+	var sorted := hits.duplicate()
+	sorted.sort_custom(func(a, b): return a.global_position.distance_squared_to(at) < b.global_position.distance_squared_to(at))
+	return sorted
+
+
 ## Ancestral Slam support: if another enemy is in range besides target, a
 ## clone appears SupportGem.ANCESTRAL_DELAY seconds from now and uses this
 ## skill on it (see AncestralClone). Nothing happens with no other target.

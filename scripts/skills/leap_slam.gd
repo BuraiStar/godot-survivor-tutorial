@@ -106,9 +106,11 @@ func slam(at: Vector2) -> void:
 	if wielder == null or wielder.get_parent() == null:
 		return
 	var radius := get_radius()
+	var hits: Array = []
 	for other in wielder.get_opponents():
 		if other.global_position.distance_to(at) > radius:
 			continue
+		hits.append(other)
 		hit(other, get_damage())
 		if other.health > 0.0:
 			var away := at.direction_to(other.global_position)
@@ -127,3 +129,4 @@ func slam(at: Vector2) -> void:
 	if impact != null:
 		impact.z_index = -1
 	trigger_super_slam(at, ground, radius)
+	trigger_volcano(Weapon.sort_by_distance(hits, at))

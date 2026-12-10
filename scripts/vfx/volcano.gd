@@ -1,0 +1,156 @@
+extends Node2D
+class_name Volcano
+## Volcano Eruption support: a little crater opens in the ground under an
+## enemy a slam hit, glows, and spits BALLS molten fireballs, one after
+## another, to random spots within RADIUS. Each lands with a small fire
+## explosion that hits every opponent within BLAST_RADIUS for `damage`
+## (fire). Then the crater cools and closes.
+
+const BALLS := 3
+const RADIUS := 50.0
+const BLAST_RADIUS := 12.0
+const OPEN_TIME := 0.15
+const SPIT_TIMES := [0.2, 0.34, 0.48]
+const CLOSE_START := 0.75
+const LIFE := 1.15
+## The crater is drawn this far below the enemy's centre, on the ground.
+const GROUND_DROP := 9.0
+const EXPLOSIONS := ["res://assets/vfx/explosion_a.json", "res://assets/vfx/explosion_b.json", "res://assets/vfx/explosion_c.json"]
+
+const ROCK_DARK := Color8(46, 30, 26)
+const ROCK := Color8(84, 56, 44)
+const ROCK_LIGHT := Color8(120, 82, 60)
+const LAVA_DARK := Color8(160, 34, 12)
+const LAVA := Color8(242, 102, 26)
+const LAVA_HOT := Color8(255, 214, 110)
+
+var damage := 0.0
+var target_groups: Array = []
+var _time := 0.0
+var _spat := 0
+var _bumps: Array[Vector3] = []  # rocks round the rim: angle, distance, size
+
+
+static func spawn(world: Node, at: Vector2, wielder: BaseCharacter, damage_: float) -> void:
+	var volcano := Volcano.new()
+	volcano.position = at + Vector2(0, GROUND_DROP)
+	volcano.damage = damage_
+	volcano.target_groups = wielder.get_target_groups()
+	world.add_child(volcano)
+
+
+func _ready() -> void:
+	z_index = -1  # in the floor, under the characters
+	for i in 9:
+		_bumps.append(Vector3(TAU * i / 9.0 + randf_range(-0.2, 0.2), randf_range(0.95, 1.1), randf_range(1.2, 2.2)))
+
+
+func _process(delta: float) -> void:
+	_time += delta
+	while _spat < BALLS and _time >= SPIT_TIMES[_spat]:
+		_spat += 1
+		_spit()
+	if _time >= LIFE:
+		queue_free()
+		return
+	queue_redraw()
+
+
+func _spit() -> void:
+	var ball := MoltenBall.new()
+	var offset := Vector2.RIGHT.rotated(randf() * TAU) * RADIUS * sqrt(randf())  # anywhere in the circle
+	ball.from = global_position - Vector2(0, GROUND_DROP)
+	ball.to = ball.from + offset
+	ball.damage = damage
+	ball.target_groups = target_groups
+	ball.position = ball.from
+	get_parent().add_child(ball)
+
+
+func _draw() -> void:
+	var open := clampf(_time / OPEN_TIME, 0.0, 1.0)
+	open = 1.0 - pow(1.0 - open, 3.0)
+	var close := clampf((_time - CLOSE_START) / (LIFE - CLOSE_START), 0.0, 1.0)
+	var size := Vector2(9.0, 3.6) * open * (1.0 - 0.5 * close)
+	var alpha := 1.0 - close * close
+	# The rim of broken rock.
+	_ellipse(Vector2.ZERO, size + Vector2(2.5, 1.5), Color(ROCK_DARK, alpha))
+	for bump in _bumps:
+		var at := Vector2(cos(bump.x) * size.x, sin(bump.x) * size.y) * bump.y
+		_ellipse(at + Vector2(0, -0.5), Vector2(bump.z, bump.z * 0.6) * open, Color(ROCK if sin(bump.x) > 0.0 else ROCK_LIGHT, alpha))
+	# The lava inside: it flares as each fireball leaves, and cools to dark
+	# red as the crater closes.
+	var flare := 0.0
+	for t in SPIT_TIMES:
+		flare = maxf(flare, 1.0 - absf(_time - t) / 0.08)
+	var glow := (0.8 + 0.2 * sin(_time * 30.0) + 0.6 * flare) * (1.0 - close)
+	_ellipse(Vector2.ZERO, size, Color(LAVA_DARK, alpha))
+	_ellipse(Vector2(0, 0.3), size * 0.75, Color(LAVA.lerp(LAVA_DARK, close), alpha))
+	_ellipse(Vector2(0, 0.4), size * 0.4 * (0.8 + 0.4 * flare), Color(LAVA_HOT, alpha * clampf(glow, 0.0, 1.0)))
+	# A warm glow on the ground round it.
+	_ellipse(Vector2.ZERO, size * 2.2, Color(LAVA, 0.12 * glow * alpha))
+
+
+func _ellipse(centre: Vector2, radius: Vector2, color: Color) -> void:
+	if radius.x < 0.5 or radius.y < 0.3 or color.a <= 0.0:
+		return
+	var points := PackedVector2Array()
+	for i in 14:
+		var a := TAU * i / 14.0
+		points.append(centre + Vector2(cos(a) * radius.x, sin(a) * radius.y))
+	draw_colored_polygon(points, color)
+
+
+## A blob of molten rock thrown out of a Volcano: arcs through the air
+## (its shadow runs along the ground), trailing embers, and bursts into a
+## small fire explosion where it lands.
+class MoltenBall extends Node2D:
+	const FLIGHT := 0.45
+	const ARC := 26.0
+	var from := Vector2.ZERO
+	var to := Vector2.ZERO
+	var damage := 0.0
+	var target_groups: Array = []
+	var _time := 0.0
+	var _trail: Array[Vector2] = []
+
+	func _process(delta: float) -> void:
+		_time += delta
+		var t := clampf(_time / FLIGHT, 0.0, 1.0)
+		position = from.lerp(to, t)  # on the ground: the world y-sorts it there
+		_trail.push_front(Vector2(0, -_height(t)) + position)
+		if _trail.size() > 6:
+			_trail.pop_back()
+		if t >= 1.0:
+			_land()
+			return
+		queue_redraw()
+
+	func _height(t: float) -> float:
+		return ARC * 4.0 * t * (1.0 - t) + 6.0 * (1.0 - t)  # leaves the crater a little up
+
+	func _land() -> void:
+		var world := get_parent()
+		var fx := IceFx.burst(world, Volcano.EXPLOSIONS.pick_random(), position, 0.32)
+		if fx != null:
+			fx.z_index = 5
+		for other in BaseCharacter.find_living(get_tree(), target_groups):
+			if other.global_position.distance_to(position) <= Volcano.BLAST_RADIUS:
+				other.take_damage(damage, SkillTags.Tag.FIRE, false)
+		queue_free()
+
+	func _draw() -> void:
+		var t := clampf(_time / FLIGHT, 0.0, 1.0)
+		var h := _height(t)
+		# Shadow on the ground.
+		draw_circle(Vector2(0, 1), 2.0 * (1.0 - h / (ARC * 1.6)), Color(0, 0, 0, 0.35))
+		# Embers trailing behind.
+		for i in range(1, _trail.size()):
+			var k := 1.0 - float(i) / _trail.size()
+			draw_rect(Rect2((_trail[i] - position).round() - Vector2(0.5, 0.5), Vector2.ONE * (1.0 + k)), Color(Volcano.LAVA, 0.8 * k))
+		# The blob: dark crust, molten middle, white-hot core.
+		var at := Vector2(0, -h)
+		draw_circle(at, 4.0, Color(Volcano.LAVA, 0.25))
+		draw_circle(at, 2.6, Volcano.LAVA_DARK)
+		draw_circle(at, 1.9, Volcano.LAVA)
+		draw_circle(at + Vector2(-0.4, -0.5), 0.9, Volcano.LAVA_HOT)

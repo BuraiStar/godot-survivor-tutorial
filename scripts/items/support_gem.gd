@@ -22,6 +22,10 @@ class_name SupportGem
 ## a clone appears ANCESTRAL_DELAY seconds later and does the same slam on
 ## that enemy, dealing this share of your damage (0 = none).
 @export var ancestral_damage: float = 0.0
+## Volcano Eruption: when a slam hits, a volcano opens under the main enemy
+## hit (and with VOLCANO_EXTRA_CHANCE under each other one); it spits
+## Volcano.BALLS molten fireballs that hit for this share of a hit's damage.
+@export var volcano_damage: float = 0.0
 ## The skill must have at least one of these tags. Empty = works with any skill.
 @export var supported_tags: Array[SkillTags.Tag] = []
 
@@ -35,6 +39,7 @@ enum Tier { LESSER, NORMAL, GREATER }
 
 const SUPER_SLAM_DELAY := 0.25
 const ANCESTRAL_DELAY := 0.05
+const VOLCANO_EXTRA_CHANCE := 0.05
 
 
 func get_family() -> String:
@@ -78,6 +83,8 @@ func get_info_text(character: BaseCharacter = null) -> String:
 		lines.append("%.2fs after a slam hits, the earth\nerupts in a ring around it for %d%%\nof its damage" % [SUPER_SLAM_DELAY, roundi(super_slam_damage * 100)])
 	if ancestral_damage > 0.0:
 		lines.append("If there is another enemy in range,\na clone of you appears %.2fs after\nthe slam starts and slams it too,\nfor %d%% of your damage, then melts away" % [ANCESTRAL_DELAY, roundi(ancestral_damage * 100)])
+	if volcano_damage > 0.0:
+		lines.append("When a slam hits, a volcano erupts\nunder the main enemy hit (%d%% chance\nunder each other one), spitting %d\nmolten fireballs for %d%% of its\ndamage as fire" % [roundi(VOLCANO_EXTRA_CHANCE * 100), Volcano.BALLS, roundi(volcano_damage * 100)])
 	if added_projectiles != 0:
 		lines.append("%+d projectiles" % added_projectiles)
 	if mana_cost_multiplier != 1.0:

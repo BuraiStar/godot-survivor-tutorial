@@ -133,7 +133,8 @@ func character_update(delta: float) -> void:
 	if _melt >= 0.0 or not _started:
 		return
 	var busy := is_leaping() or is_casting() or is_playing_out() \
-		or (animator != null and animator.get_action() != "")
+		or (animator != null and animator.get_action() != "") \
+		or (is_instance_valid(_weapon) and _weapon.is_busy())
 	if (_age > 0.15 and not busy) or _age > MAX_LIFE:
 		melt()
 

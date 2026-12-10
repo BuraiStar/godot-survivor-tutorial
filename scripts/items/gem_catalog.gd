@@ -29,6 +29,7 @@ const SKILLS := [
 	["Leap Slam", "res://scripts/skills/leap_slam.gd", "Leap to an enemy and slam the ground,\nhitting all around and knocking them\nback (80% x the enemy's knockback\nchance; bosses never). Can't be hit\nin the air.", "Barbarian"],
 	["Cyclone", "res://scripts/skills/cyclone.gd", "Spin, rapidly hitting every\nenemy around you. Each hit has a\nsmall chance to knock back (10% x the\nenemy's knockback chance; bosses never).", "Barbarian"],
 	["Quake", "res://scripts/skills/quake.gd", "An upward swing that sends 5 waves\nof stone spikes out in a cone (1 to 5\nclusters). Each wave hits an enemy\nonce, with a 25% x the enemy's\nknockback chance to knock it back\n(bosses never).", "Barbarian"],
+	["Earthquake", "res://scripts/skills/earthquake.gd", "A heavy slam into the ground sets off\na tremor that runs underground to an\nenemy and erupts under it, then on to\nanother enemy it hasn't hit yet, up to\n4 eruptions.", "Barbarian"],
 	["Burning Aura", "res://scripts/skills/burning_aura.gd", "Burns enemies around you.\nCan ignite them.", ""],
 	["Frost Aura", "res://scripts/skills/frost_aura.gd", "Chills (slows) enemies around you.", ""],
 	["Storm Aura", "res://scripts/skills/storm_aura.gd", "Lightning around you that can shock\nenemies (they take more damage).", ""],
@@ -89,6 +90,7 @@ const SUPPORTS := [
 	["Minion Damage", [T.MINION], {"minion_damage_multiplier": 1.5, "mana_cost_multiplier": 1.2}],
 	["Super Slam", [T.SLAM], {"super_slam_damage": 0.8, "mana_cost_multiplier": 1.2}],
 	["Ancestral Slam", [T.SLAM], {"ancestral_damage": 0.6, "mana_cost_multiplier": 1.3}],
+	["Volcano Eruption", [T.SLAM], {"volcano_damage": 0.35, "mana_cost_multiplier": 1.25}],
 ]
 const ALL_TIERS: Array = [SupportGem.Tier.LESSER, SupportGem.Tier.NORMAL, SupportGem.Tier.GREATER]
 ## How strong each tier's effects are next to the normal version's: every

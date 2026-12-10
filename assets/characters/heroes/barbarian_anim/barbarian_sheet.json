@@ -119,6 +119,17 @@
     "priority": 20,
     "interruptible": false,
     "fps": 16
+   },
+   {
+    "name": "slam",
+    "from": 36,
+    "to": 46,
+    "direction": "forward",
+    "priority": 25,
+    "interruptible": false,
+    "blocksAttacks": true,
+    "fps": 16,
+    "release": 6
    }
   ]
  }
