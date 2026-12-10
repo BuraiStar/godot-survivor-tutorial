@@ -14,8 +14,26 @@ class_name SupportGem
 ## Minion supports: life and damage of minions (Mirror Arrow's clone).
 @export var minion_life_multiplier: float = 1.0
 @export var minion_damage_multiplier: float = 1.0
+## Super Slam: after a slam hits, the ground erupts in a ring around it
+## SUPER_SLAM_DELAY seconds later, hitting for this share of a hit's damage
+## (0 = none).
+@export var super_slam_damage: float = 0.0
 ## The skill must have at least one of these tags. Empty = works with any skill.
 @export var supported_tags: Array[SkillTags.Tag] = []
+
+## Every support comes as Lesser, normal and Greater versions (weaker or
+## stronger, see GemCatalog.make_tier). They are one family: a skill takes
+## only one gem of each family, whatever its tier.
+enum Tier { LESSER, NORMAL, GREATER }
+@export var tier: Tier = Tier.NORMAL
+## The support's base name ("Multiple Projectiles"); "" = its item_name.
+@export var family: String = ""
+
+const SUPER_SLAM_DELAY := 0.25
+
+
+func get_family() -> String:
+	return family if family != "" else item_name
 
 
 func _init() -> void:
@@ -33,7 +51,7 @@ func can_support(skill_tags: Array) -> bool:
 
 
 func get_info_text(character: BaseCharacter = null) -> String:
-	var lines: Array[String] = [item_name, "Support Gem"]
+	var lines: Array[String] = [item_name, ["Lesser ", "", "Greater "][tier] + "Support Gem"]
 	lines.append_array(_requirement_lines(character))
 	if supported_tags.is_empty():
 		lines.append("Supports: any skill")
@@ -51,10 +69,13 @@ func get_info_text(character: BaseCharacter = null) -> String:
 		lines.append("%+d%% more minion damage" % roundi((minion_damage_multiplier - 1.0) * 100))
 	if chain_bounces != 0:
 		lines.append("On hit, lightning jumps to %d more\nenemies for %d%% of the hit's damage\n(at most %d chains a second)" % [chain_bounces, roundi(Weapon.CHAIN_DAMAGE_SHARE * 100), roundi(ChainLightning.SUPPORT_CHAINS_PER_SECOND)])
+	if super_slam_damage > 0.0:
+		lines.append("%.2fs after a slam hits, the earth\nerupts in a ring around it for %d%%\nof its damage" % [SUPER_SLAM_DELAY, roundi(super_slam_damage * 100)])
 	if added_projectiles != 0:
 		lines.append("%+d projectiles" % added_projectiles)
 	if mana_cost_multiplier != 1.0:
 		lines.append("%+d%% mana cost" % roundi((mana_cost_multiplier - 1.0) * 100))
 	if description != "":
 		lines.append(description)
+	lines.append("One %s gem per skill\n(Lesser, normal or Greater)" % get_family())
 	return "\n".join(lines)

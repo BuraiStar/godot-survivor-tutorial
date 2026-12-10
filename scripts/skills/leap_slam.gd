@@ -29,7 +29,7 @@ var _side := 1.0  # which way he faces for this leap (1 right, -1 left)
 
 func _init() -> void:
 	weapon_name = "Leap Slam"
-	tags = [SkillTags.Tag.ATTACK, SkillTags.Tag.MELEE, SkillTags.Tag.AREA, SkillTags.Tag.PHYSICAL]
+	tags = [SkillTags.Tag.ATTACK, SkillTags.Tag.MELEE, SkillTags.Tag.AREA, SkillTags.Tag.SLAM, SkillTags.Tag.PHYSICAL]
 	required_weapon_types = [Item.WeaponType.AXE, Item.WeaponType.SWORD, Item.WeaponType.MACE]
 	uses_weapon_damage = true
 	damage_effectiveness = 1.4
@@ -124,3 +124,4 @@ func slam(at: Vector2) -> void:
 	var impact := IceFx.burst(world, IMPACT_SHEET, ground, radius * 2.0 / 96.0, get_palette())
 	if impact != null:
 		impact.z_index = -1
+	trigger_super_slam(at, ground, radius)

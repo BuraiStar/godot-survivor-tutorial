@@ -329,7 +329,20 @@ func can_place_at(location: ItemLocation, item: Item) -> bool:
 				return false
 			return item is SupportGem and meets_requirements(item) \
 				and holder != null \
-				and item.can_support(get_skill_tags(location.index))
+				and item.can_support(get_skill_tags(location.index)) \
+				and not _family_taken(location, item)
+	return false
+
+
+## Whether another socket of this skill already holds a support of the same
+## family (Lesser / normal / Greater of one support): a skill takes only one.
+func _family_taken(location: ItemLocation, gem: SupportGem) -> bool:
+	var slot := get_skill_slot(location.index)
+	for i in slot.support_gems.size():
+		var other = slot.support_gems[i]
+		if i != location.support_index and other is SupportGem and other != gem \
+				and other.get_family() == gem.get_family():
+			return true
 	return false
 
 
@@ -764,8 +777,10 @@ func get_skill_slot(index: int) -> SkillSlot:
 ## basic Attack uses.
 func _compatible_supports(slot: SkillSlot, skill_tags: Array) -> Array[SupportGem]:
 	var result: Array[SupportGem] = []
+	var families := []
 	for gem in slot.get_active_supports():
-		if gem.can_support(skill_tags):
+		if gem.can_support(skill_tags) and not families.has(gem.get_family()):
+			families.append(gem.get_family())  # one per family
 			result.append(gem)
 	return result
 

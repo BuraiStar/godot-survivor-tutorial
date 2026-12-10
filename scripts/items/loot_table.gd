@@ -66,7 +66,7 @@ static func random_item(player: BaseCharacter, floor_number: int, rarity_boost: 
 			var skills := GemCatalog.skills_for_class(player.character_name)
 			return skills.pick_random()
 		"support":
-			return GemCatalog.all_supports().pick_random()
+			return GemCatalog.random_support()
 	return ShopStock.random_gear(player, floor_number, rarity_boost)
 
 

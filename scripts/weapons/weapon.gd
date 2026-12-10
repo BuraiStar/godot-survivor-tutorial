@@ -351,6 +351,50 @@ func chain_from(target: BaseCharacter, damage: float, crit: bool = false) -> voi
 		ChainLightning.start(wielder.get_parent(), wielder, target, damage * CHAIN_DAMAGE_SHARE, bounces, crit, get_palette())
 
 
+## --- Super Slam support -----------------------------------------------------
+## Slam skills call this after their hit. With a Super Slam support,
+## SUPER_SLAM_DELAY seconds later the earth erupts in a ring around at
+## (level with the characters' centres; the effect is drawn at ground),
+## SUPER_SLAM_SIZE x the slam's radius, hitting everything in it once for
+## the support's share of a hit's damage.
+const SUPER_SLAM_SHEET := "res://assets/vfx/super_slam.json"
+const SUPER_SLAM_SIZE := 1.3
+## How much of the effect's canvas width its ring on the ground fills, and
+## how far below the canvas centre the ring's centre is (both as a share of
+## the canvas width). For super_slam.json (super_slam_spikes and
+## super_slam_pillars are other looks; their rings fill 0.8 and 0.7).
+const SUPER_SLAM_ART_FILL := 0.66
+const SUPER_SLAM_ART_DROP := 0.17
+
+
+func trigger_super_slam(at: Vector2, ground: Vector2, radius: float) -> void:
+	var share := 0.0
+	for gem in support_gems:
+		share = maxf(share, gem.super_slam_damage)
+	if share <= 0.0:
+		return
+	get_tree().create_timer(SupportGem.SUPER_SLAM_DELAY, false, true).timeout.connect(
+		_super_slam.bind(at, ground, radius * SUPER_SLAM_SIZE, share))
+
+
+func _super_slam(at: Vector2, ground: Vector2, radius: float, share: float) -> void:
+	var wielder := get_wielder() if is_instance_valid(self) else null
+	if wielder == null or wielder.get_parent() == null:
+		return
+	for other in wielder.get_opponents():
+		if is_instance_valid(other) and other.health > 0.0 and other.global_position.distance_to(at) <= radius:
+			hit(other, get_damage() * share)
+	var look := HeroAnimator.sheet_frames(SUPER_SLAM_SHEET)
+	if look["frames"].is_empty():
+		return
+	var width: float = look["frames"][0].get_size().x
+	var scale_ := radius * 2.0 / (width * SUPER_SLAM_ART_FILL)
+	var centre := ground - Vector2(0, width * SUPER_SLAM_ART_DROP * scale_)  # ring on the spot
+	var fx := VfxBurst.spawn(wielder.get_parent(), centre, look["frames"], look["fps"], scale_)
+	if fx != null:
+		fx.z_index = -1  # on the floor, under the characters
+
+
 func _support_product(property: StringName) -> float:
 	var result := 1.0
 	for gem in support_gems:

@@ -73,21 +73,72 @@ static func skills_for_class(class_name_: String) -> Array[Item]:
 	return gems
 
 
-## Support gems: name, supported tags (empty = any skill), then effects.
-static func all_supports() -> Array[Item]:
+## Support gems: name, supported tags (empty = any skill), then effects
+## (the normal version's; see make_tier for Lesser and Greater).
+const SUPPORTS := [
+	["Multiple Projectiles", [T.PROJECTILE], {"added_projectiles": 2, "damage_multiplier": 0.75, "mana_cost_multiplier": 1.3}],
+	["Brutality", [], {"damage_multiplier": 1.3, "mana_cost_multiplier": 1.2}],
+	["Faster Attacks", [T.ATTACK], {"attack_speed_multiplier": 1.25, "mana_cost_multiplier": 1.1}],
+	["Faster Casting", [T.SPELL], {"attack_speed_multiplier": 1.25, "mana_cost_multiplier": 1.1}],
+	["Enlarge", [T.AREA, T.PROJECTILE], {"attack_size_multiplier": 1.5}],
+	["Heavy Blows", [T.MELEE], {"damage_multiplier": 1.4, "attack_speed_multiplier": 0.9}],
+	["Searing Heat", [T.FIRE], {"damage_multiplier": 1.35}],
+	["Wide Aura", [T.AURA], {"attack_size_multiplier": 1.4}],
+	["Minion Life", [T.MINION], {"minion_life_multiplier": 1.6}],
+	["Chain Lightning", [T.SPELL, T.ATTACK], {"chain_bounces": 3, "mana_cost_multiplier": 1.2}],
+	["Minion Damage", [T.MINION], {"minion_damage_multiplier": 1.5, "mana_cost_multiplier": 1.2}],
+	["Super Slam", [T.SLAM], {"super_slam_damage": 0.8, "mana_cost_multiplier": 1.2}],
+]
+const ALL_TIERS: Array = [SupportGem.Tier.LESSER, SupportGem.Tier.NORMAL, SupportGem.Tier.GREATER]
+## How strong each tier's effects are next to the normal version's: every
+## bonus (and drawback, and extra mana cost) is scaled by this much.
+## Lesser: half, Greater: 1.5x. E.g. Multiple Projectiles: +1 / +2 / +3
+## projectiles at 87% / 75% / 63% damage.
+const TIER_STRENGTH := [0.5, 1.0, 1.5]
+const TIER_PREFIX := ["Lesser ", "", "Greater "]
+## How often each tier drops or is in the shop (Lesser is the most common).
+const TIER_WEIGHT := [5, 3, 1]
+
+
+## Every support gem, in the given tiers (default: all three).
+static func all_supports(tiers: Array = ALL_TIERS) -> Array[Item]:
 	var gems: Array[Item] = []
-	gems.append(_support("Multiple Projectiles", [T.PROJECTILE], {"added_projectiles": 2, "damage_multiplier": 0.75, "mana_cost_multiplier": 1.3}))
-	gems.append(_support("Brutality", [], {"damage_multiplier": 1.3, "mana_cost_multiplier": 1.2}))
-	gems.append(_support("Faster Attacks", [T.ATTACK], {"attack_speed_multiplier": 1.25, "mana_cost_multiplier": 1.1}))
-	gems.append(_support("Faster Casting", [T.SPELL], {"attack_speed_multiplier": 1.25, "mana_cost_multiplier": 1.1}))
-	gems.append(_support("Enlarge", [T.AREA, T.PROJECTILE], {"attack_size_multiplier": 1.5}))
-	gems.append(_support("Heavy Blows", [T.MELEE], {"damage_multiplier": 1.4, "attack_speed_multiplier": 0.9}))
-	gems.append(_support("Searing Heat", [T.FIRE], {"damage_multiplier": 1.35}))
-	gems.append(_support("Wide Aura", [T.AURA], {"attack_size_multiplier": 1.4}))
-	gems.append(_support("Minion Life", [T.MINION], {"minion_life_multiplier": 1.6}))
-	gems.append(_support("Chain Lightning", [T.SPELL, T.ATTACK], {"chain_bounces": 3, "mana_cost_multiplier": 1.2}))
-	gems.append(_support("Minion Damage", [T.MINION], {"minion_damage_multiplier": 1.5, "mana_cost_multiplier": 1.2}))
+	for row in SUPPORTS:
+		for tier in tiers:
+			gems.append(make_tier(row, tier))
 	return gems
+
+
+## One support (a SUPPORTS row) in one tier.
+static func make_tier(row: Array, tier: SupportGem.Tier) -> SupportGem:
+	var strength: float = TIER_STRENGTH[tier]
+	var effects := {}
+	for property in row[2]:
+		var value = row[2][property]
+		if value is int:
+			effects[property] = maxi(roundi(value * strength), 1)
+		elif property.ends_with("_multiplier"):
+			effects[property] = 1.0 + (value - 1.0) * strength
+		else:
+			effects[property] = value * strength
+	var gem := _support(TIER_PREFIX[tier] + row[0], row[1], effects)
+	gem.family = row[0]
+	gem.tier = tier
+	gem.rarity = int(tier) as Item.Rarity  # name colour: Lesser white, normal blue, Greater yellow
+	return gem
+
+
+## A random support gem in a random tier (Lesser most often).
+static func random_support() -> SupportGem:
+	var total := 0
+	for weight in TIER_WEIGHT:
+		total += weight
+	var roll := randi() % total
+	var tier := 0
+	while roll >= TIER_WEIGHT[tier]:
+		roll -= TIER_WEIGHT[tier]
+		tier += 1
+	return make_tier(SUPPORTS.pick_random(), tier)
 
 
 static func _support(name: String, supported_tags: Array, effects: Dictionary) -> SupportGem:

@@ -40,10 +40,14 @@ static func generate(player: BaseCharacter, floor_number: int) -> Array:
 	skills.shuffle()
 	for gem in skills.slice(0, SKILL_COUNT):
 		offers.append(_offer(gem, floor_number))
-	var supports := GemCatalog.all_supports()
-	supports.shuffle()
-	for gem in supports.slice(0, SUPPORT_COUNT):
-		offers.append(_offer(gem, floor_number))
+	var families := []
+	for attempt in SUPPORT_COUNT * 10:  # different supports, random tiers
+		if families.size() >= SUPPORT_COUNT:
+			break
+		var gem := GemCatalog.random_support()
+		if not families.has(gem.get_family()):
+			families.append(gem.get_family())
+			offers.append(_offer(gem, floor_number))
 
 	for kind in ORBS:
 		var offer := _offer(Currency.create(kind), floor_number)
