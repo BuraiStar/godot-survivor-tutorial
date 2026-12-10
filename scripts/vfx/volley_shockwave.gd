@@ -12,8 +12,8 @@ class_name VolleyShockwave
 ## the front half plus the arrow (over her).
 ## The cape/hair flutter is baked into the animation frames themselves.
 
-## The animation's frame rate: the effect steps with it.
-const FPS := 11.0
+## The effect steps with the cast animation: spawn() passes its frame rate.
+var fps := 22.0
 const FRAMES := 7
 const RING_RX := [7.0, 10.0, 13.0, 16.0, 20.0, 30.0, 40.0]
 const RING_ALPHA := [1.0, 1.0, 0.96, 0.96, 1.0, 0.67, 0.27]
@@ -36,10 +36,12 @@ var _time := 0.0
 
 
 ## sprite: the hero's Sprite2D (position, scale and flip are copied).
-static func spawn(world: Node, sprite: Sprite2D, fx: Dictionary) -> void:
+## frame_rate: the cast animation's current frames per second.
+static func spawn(world: Node, sprite: Sprite2D, fx: Dictionary, frame_rate := 22.0) -> void:
 	for is_front in [false, true]:
 		var wave := VolleyShockwave.new()
 		wave.front = is_front
+		wave.fps = frame_rate
 		wave.nock = Vector2(fx["nock"][0], fx["nock"][1])
 		wave.tip = Vector2(fx["tip"][0], fx["tip"][1])
 		wave.ground = float(fx["ground"])
@@ -54,14 +56,14 @@ static func spawn(world: Node, sprite: Sprite2D, fx: Dictionary) -> void:
 
 func _process(delta: float) -> void:
 	_time += delta
-	if int(_time * FPS) >= FRAMES:
+	if int(_time * fps) >= FRAMES:
 		queue_free()
 		return
 	queue_redraw()
 
 
 func _draw() -> void:
-	var f := int(_time * FPS)
+	var f := int(_time * fps)
 	var centre := Vector2.ONE * cell / 2.0
 	draw_set_transform(-centre)  # draw in the cell's pixels
 	var aim := tip - nock

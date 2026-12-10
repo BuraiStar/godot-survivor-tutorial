@@ -111,13 +111,13 @@
     "name": "volley_k4",
     "from": 92,
     "to": 116,
-    "skip": [[105, 110]],
+    "skip": [[100, 102], [105, 107]],
     "direction": "forward",
     "priority": 25,
     "interruptible": false,
     "blocksAttacks": true,
     "fps": 22,
-    "release": 11,
+    "release": 8,
     "fx": {
      "nock": [
       34,

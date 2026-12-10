@@ -1171,7 +1171,7 @@ func _on_cast_frame(tag: String, frame: int) -> void:
 		return
 	var fx: Dictionary = animator.get_tag_data(tag).get("fx", {})
 	if not fx.is_empty() and sprite != null:
-		VolleyShockwave.spawn(get_parent(), sprite, fx)
+		VolleyShockwave.spawn(get_parent(), sprite, fx, animator.get_action_fps())
 	if is_instance_valid(_cast_weapon):
 		_cast_weapon.release_cast(target, _cast_aim)
 

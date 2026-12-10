@@ -238,6 +238,11 @@ func get_duration(name_: String) -> float:
 	return _length(tag) / float(_tag_fps.get(tag, ACTION_FPS))
 
 
+## Frames per second of the action playing.
+func get_action_fps() -> float:
+	return _action_fps
+
+
 ## Seconds until the action playing ends (0 while looping idle/walk).
 func get_action_time_left() -> float:
 	if not _one_shot or _dead or _holds.has(_current):
