@@ -10,7 +10,7 @@ class_name Earthquake
 
 const ERUPTIONS := 4
 ## How fast the tremor runs under the ground (game px a second).
-const SPEED := 210.0
+const SPEED := 330.0
 ## How far from an eruption it looks for the next enemy.
 const CHAIN_RANGE := 120.0
 const BLAST_RADIUS := 22.0
@@ -114,6 +114,7 @@ func _erupt(at: Vector2, main: BaseCharacter) -> void:
 class Tremor extends Node2D:
 	const GROUND_DROP := 11.0
 	const CLODS := 8
+	const MARK_SPACING := 4.0
 	const DIRT_DARK := Color8(58, 40, 30)
 	const DIRT := Color8(104, 74, 52)
 	const DIRT_LIGHT := Color8(146, 112, 80)
@@ -155,9 +156,14 @@ class Tremor extends Node2D:
 			_arrive()
 		else:
 			global_position += to_goal.normalized() * step
-		if _last_crack == Vector2.INF or global_position.distance_to(_last_crack) >= 4.0:
+		# Heave the ground every few px along the way, however far this frame went.
+		var dir := to_goal.normalized()
+		if _last_crack == Vector2.INF:
 			_last_crack = global_position
-			_trail.add(global_position + Vector2(0, GROUND_DROP), to_goal.normalized())
+			_trail.add(global_position + Vector2(0, GROUND_DROP), dir)
+		while global_position.distance_to(_last_crack) >= MARK_SPACING:
+			_last_crack = _last_crack.move_toward(global_position, MARK_SPACING)
+			_trail.add(_last_crack + Vector2(0, GROUND_DROP), dir)
 		queue_redraw()
 
 	func _arrive() -> void:
@@ -223,9 +229,9 @@ class Tremor extends Node2D:
 ## tremor passes, slabs of earth tilt up either side, pebbles get thrown up,
 ## then it settles down to a low scar and fades.
 class TremorTrail extends Node2D:
-	const LIFE := 1.3
-	const RISE := 0.07     # seconds to heave up to full height
-	const SETTLE := 0.45   # by when it has sunk back to a low scar
+	const LIFE := 0.7
+	const RISE := 0.05     # seconds to heave up to full height
+	const SETTLE := 0.25   # by when it has sunk back to a low scar
 	const PEAK := 5.0      # px the ridge rises
 	const SCAR := 0.35     # of the peak, what is left raised
 	const GRAVITY := 260.0
@@ -294,7 +300,7 @@ class TremorTrail extends Node2D:
 			alpha.append(_alpha(mark))
 		for i in n - 1:
 			var a := minf(alpha[i], alpha[i + 1])
-			if _marks[i]["at"].distance_squared_to(_marks[i + 1]["at"]) > 100.0:
+			if _marks[i]["at"].distance_squared_to(_marks[i + 1]["at"]) > 400.0:
 				continue  # a new leg starting somewhere else
 			# Churned soil and shadow round the bulge, then its far and near slopes.
 			var sh := Vector2(0, 1.2)
@@ -307,7 +313,7 @@ class TremorTrail extends Node2D:
 			draw_colored_polygon(PackedVector2Array([crest[i], crest[i + 1], front[i + 1], front[i]]), Color(DIRT_DARK, a))
 		# Light catching the crest, and the split running along it.
 		for i in n - 1:
-			if _marks[i]["at"].distance_squared_to(_marks[i + 1]["at"]) > 100.0:
+			if _marks[i]["at"].distance_squared_to(_marks[i + 1]["at"]) > 400.0:
 				continue
 			var a := minf(alpha[i], alpha[i + 1])
 			draw_line(crest[i] - Vector2(0, 0.8), crest[i + 1] - Vector2(0, 0.8), Color(DIRT_LIGHT, a), 1.0)

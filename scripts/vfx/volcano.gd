@@ -107,6 +107,8 @@ func _ellipse(centre: Vector2, radius: Vector2, color: Color) -> void:
 class MoltenBall extends Node2D:
 	const FLIGHT := 0.45
 	const ARC := 26.0
+	const TAIL := 9  # frames of path the tail covers
+	const TAIL_COLOURS := [Color(1.0, 0.97, 0.85), Color(1.0, 0.72, 0.25), Color(0.95, 0.32, 0.1), Color(0.55, 0.08, 0.05)]
 	var from := Vector2.ZERO
 	var to := Vector2.ZERO
 	var damage := 0.0
@@ -119,7 +121,7 @@ class MoltenBall extends Node2D:
 		var t := clampf(_time / FLIGHT, 0.0, 1.0)
 		position = from.lerp(to, t)  # on the ground: the world y-sorts it there
 		_trail.push_front(Vector2(0, -_height(t)) + position)
-		if _trail.size() > 6:
+		if _trail.size() > TAIL:
 			_trail.pop_back()
 		if t >= 1.0:
 			_land()
@@ -144,13 +146,24 @@ class MoltenBall extends Node2D:
 		var h := _height(t)
 		# Shadow on the ground.
 		draw_circle(Vector2(0, 1), 2.0 * (1.0 - h / (ARC * 1.6)), Color(0, 0, 0, 0.35))
-		# Embers trailing behind.
-		for i in range(1, _trail.size()):
-			var k := 1.0 - float(i) / _trail.size()
-			draw_rect(Rect2((_trail[i] - position).round() - Vector2(0.5, 0.5), Vector2.ONE * (1.0 + k)), Color(Volcano.LAVA, 0.8 * k))
+		# A tapering tail along the path it came by: white-hot at the ball, then
+		# orange, red, and dark red where it fades out.
+		var n := _trail.size()
+		for i in range(n - 1, 0, -1):
+			var k := float(i) / (n - 1)   # 0 at the ball, 1 at the tail end
+			var a := _trail[i - 1] - position
+			var b := _trail[i] - position
+			draw_line(a, b, Color(_tail_colour(k), 0.9 * (1.0 - k * 0.7)), lerpf(3.6, 0.8, k))
+			if k < 0.5:
+				draw_line(a, b, Color(TAIL_COLOURS[0], 1.0 - k * 2.0), lerpf(1.6, 0.6, k * 2.0))
 		# The blob: dark crust, molten middle, white-hot core.
 		var at := Vector2(0, -h)
 		draw_circle(at, 4.0, Color(Volcano.LAVA, 0.25))
 		draw_circle(at, 2.6, Volcano.LAVA_DARK)
 		draw_circle(at, 1.9, Volcano.LAVA)
 		draw_circle(at + Vector2(-0.4, -0.5), 0.9, Volcano.LAVA_HOT)
+
+	static func _tail_colour(k: float) -> Color:
+		var f := k * (TAIL_COLOURS.size() - 1)
+		var i := mini(int(f), TAIL_COLOURS.size() - 2)
+		return (TAIL_COLOURS[i] as Color).lerp(TAIL_COLOURS[i + 1], f - i)
