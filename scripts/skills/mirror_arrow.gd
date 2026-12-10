@@ -78,7 +78,7 @@ func attack(target: BaseCharacter) -> void:
 			supports.append(gem)
 
 	if is_instance_valid(_clone):
-		_clone.queue_free()  # one clone at a time
+		_clone.fade_out()  # one clone at a time
 	_clone = MirrorClone.new()
 	var direction := wielder.global_position.direction_to(target.global_position)
 	_clone.position = _find_clone_spot(wielder.position, direction)

@@ -5,8 +5,13 @@ class_name MirrorClone
 ## player's stats. Enemies treat it like the player (group "ally"), so it
 ## taunts the ones closer to it. Disappears after its duration or when killed.
 
+const DISSOLVE := preload("res://assets/shaders/pixel_dissolve.gdshader")
+## Seconds the clone takes to dissolve when it dies or runs out of time.
+const FADE_TIME := 1.2
+
 var time_left := 8.0
 var _duration := 8.0
+var _fade := -1.0  # 0..1 while dissolving, -1 before
 var _face_x := 1.0  # which way it faces (sign of x): towards the nearest enemy
 
 
@@ -99,16 +104,61 @@ func character_update(delta: float) -> void:
 	time_left -= delta
 	queue_redraw()
 	if time_left <= 0.0:
-		queue_free()
+		fade_out()
 
 
 func die() -> void:
+	if _fade >= 0.0:
+		return
 	died.emit()
-	queue_free()
+	fade_out()
+
+
+func is_fading() -> bool:
+	return _fade >= 0.0
+
+
+## Dissolves from the feet up while green lights spiral away, then frees
+## itself. It stops acting at once: no skill, no taunt, frozen in its pose.
+func fade_out() -> void:
+	if _fade >= 0.0:
+		return
+	_fade = 0.0
+	remove_from_group("ally")
+	for child in get_children():
+		if child is Weapon:
+			child.queue_free()
+	set_physics_process(false)  # stops the animator too: it keeps its last frame
+	if sprite != null:
+		var mat := ShaderMaterial.new()
+		mat.shader = DISSOLVE
+		if sprite.texture != null:
+			mat.set_shader_parameter("cell_height", sprite.texture.get_size().y)
+		sprite.material = mat
+	var lights := FairySpiral.new()
+	lights.emit_time = FADE_TIME
+	lights.position = position + Vector2(0, 10)  # from about the feet
+	if get_parent() != null:
+		get_parent().add_child(lights)
+	queue_redraw()
+
+
+func _process(delta: float) -> void:
+	if _fade < 0.0:
+		return
+	_fade = minf(_fade + delta / FADE_TIME, 1.0)
+	if sprite != null and sprite.material is ShaderMaterial:
+		(sprite.material as ShaderMaterial).set_shader_parameter("progress", _fade)
+	if _shadow != null:
+		_shadow.modulate.a = 1.0 - _fade
+	if _fade >= 1.0:
+		queue_free()
 
 
 ## Life bar and time left above the clone.
 func _draw() -> void:
+	if _fade >= 0.0:
+		return  # no bars while it dissolves
 	var width := 16.0
 	var top := Vector2(-width / 2.0, -12)
 	draw_rect(Rect2(top, Vector2(width, 2)), Color(0, 0, 0, 0.7))
