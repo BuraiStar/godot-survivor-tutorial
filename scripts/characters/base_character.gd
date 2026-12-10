@@ -1070,6 +1070,8 @@ func on_skill_used(weapon: Weapon, target: BaseCharacter, from_cast: bool = fals
 			animator.play_action("summon", interval, speed)
 		elif weapon is Cyclone and animator.has_animation("spin"):
 			animator.play_action("spin", interval, speed)  # one full turn per hit
+		elif animator.has_animation(weapon.attack_animation):
+			animator.play_action(weapon.attack_animation, interval, speed)
 		else:
 			animator.play_action("attack", interval, speed)
 	if weapon.plays_out_in_full:

@@ -38,8 +38,12 @@ func _exit_tree() -> void:
 		_counted = false
 
 
+## Drawn on the floor, under the characters (e.g. Leap Slam's ring).
+var on_floor := false
+
+
 func _ready() -> void:
-	z_index = 6
+	z_index = -1 if on_floor else 6
 	if kind == "bolt":
 		# Added on top of what's below, so the lightning glows.
 		var glow := CanvasItemMaterial.new()

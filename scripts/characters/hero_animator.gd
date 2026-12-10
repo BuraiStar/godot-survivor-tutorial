@@ -209,7 +209,7 @@ func play_action(name_: String, fit_time: float = 0.0, speed: float = 1.0) -> vo
 	var length := _length(chosen)
 	_action_fps = _tag_fps.get(chosen, ACTION_FPS) * speed
 	if fit_time > 0.0:
-		_action_fps = maxf(ACTION_FPS * speed, length / fit_time)
+		_action_fps = maxf(_tag_fps.get(chosen, ACTION_FPS) * speed, length / fit_time)
 	_apply()
 
 

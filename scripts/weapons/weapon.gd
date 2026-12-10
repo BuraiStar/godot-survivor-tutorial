@@ -102,6 +102,10 @@ var plays_out_in_full := false
 var skill_priority := 0
 
 
+## The animation the wielder plays when this skill attacks (if its sheet
+## has it; else "attack"). Leap Slam uses "leap".
+var attack_animation := "attack"
+
 ## How fast this skill's animation plays (cast animations like Quake's
 ## uppercut, and the attack animation). 1.5 = 50% faster. Attack speed
 ## bonuses (from you, your ascendancy and supports) speed it up on top.

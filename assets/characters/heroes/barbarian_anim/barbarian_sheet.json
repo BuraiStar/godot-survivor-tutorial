@@ -110,6 +110,15 @@
     "blocksAttacks": true,
     "fps": 12,
     "release": 4
+   },
+   {
+    "name": "leap",
+    "from": 36,
+    "to": 46,
+    "direction": "forward",
+    "priority": 20,
+    "interruptible": false,
+    "fps": 16
    }
   ]
  }
