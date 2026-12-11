@@ -554,6 +554,10 @@ static func apply_ailments(target: BaseCharacter, damage: float, elements: Array
 	if elements.has(SkillTags.Tag.FIRE) and (crit or randf() < ignite_chance_):
 		target.apply_ignite(damage * ignite_dps_, IGNITE_DURATION)
 	if elements.has(SkillTags.Tag.COLD):
+		# A cold hit on someone already chilled builds up towards a freeze.
+		var was_chilled := target.chill_time > 0.0
 		target.apply_chill(CHILL_AMOUNT, CHILL_DURATION)
+		if was_chilled:
+			target.add_freeze_buildup(damage)
 	if elements.has(SkillTags.Tag.LIGHTNING) and (crit or randf() < SHOCK_CHANCE):
 		target.apply_shock(SHOCK_AMOUNT, SHOCK_DURATION)

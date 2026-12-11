@@ -34,6 +34,20 @@ const TYPE_STATS := {
 	EnemyType.BOSS: [25.0, 2.5, 60.0, Color(1.0, 0.4, 0.4), 2.0],
 }
 
+## Freeze: cold hits on a chilled enemy fill a hidden meter (freeze_buildup,
+## 0..1): FREEZE_PER_HIT each, plus FREEZE_PER_DAMAGE x the hit's share of
+## its max life. Full = frozen for FREEZE_TIME (shorter for tougher enemies),
+## then FREEZE_IMMUNE_TIME seconds in which it can't be chilled or frozen
+## (the meter stays empty). The meter drains while it isn't chilled.
+const FREEZE_PER_HIT := 0.12
+const FREEZE_PER_DAMAGE := 1.5
+const FREEZE_DRAIN := 0.2
+const FREEZE_IMMUNE_TIME := 4.0
+const FREEZE_TIME := {
+	EnemyType.NORMAL: 2.0, EnemyType.MAGIC: 1.6, EnemyType.RARE: 1.2,
+	EnemyType.UNIQUE: 0.9, EnemyType.BOSS: 0.6,
+}
+
 @export var enemy_type: EnemyType = EnemyType.NORMAL
 ## Experience given to the player on death (before the enemy_type multiplier).
 @export var exp_reward: float = 5.0
@@ -66,6 +80,9 @@ var leash_centre := Vector2.ZERO
 var leash_radius := 0.0
 
 var _player: BaseCharacter
+var freeze_buildup := 0.0
+## Seconds left in which chill and freeze don't take (after a freeze).
+var freeze_immune_time := 0.0
 var _size := 1.0
 var _flash_tween: Tween
 
@@ -212,6 +229,9 @@ func _update_enrage(delta: float) -> void:
 
 func character_update(delta: float) -> void:
 	_update_enrage(delta)
+	freeze_immune_time = maxf(freeze_immune_time - delta, 0.0)
+	if chill_time <= 0.0:
+		freeze_buildup = maxf(freeze_buildup - FREEZE_DRAIN * delta, 0.0)
 	# Runs after moving, so a leashed enemy never ends a frame outside.
 	if leash_radius > 0.0:
 		var offset := global_position - leash_centre
@@ -220,6 +240,28 @@ func character_update(delta: float) -> void:
 	_show_dot_numbers(delta)
 	for modifier in modifiers:
 		modifier.update(self, delta)
+
+
+func apply_chill(amount: float, duration: float) -> void:
+	if freeze_immune_time > 0.0 or is_frozen():
+		return  # just broke out of the ice: chill doesn't take for a while
+	super(amount, duration)
+
+
+func add_freeze_buildup(damage: float) -> void:
+	if freeze_immune_time > 0.0 or is_frozen() or health <= 0.0:
+		return
+	freeze_buildup += FREEZE_PER_HIT + FREEZE_PER_DAMAGE * damage / maxf(max_health, 1.0)
+	if freeze_buildup >= 1.0:
+		freeze_buildup = 0.0
+		freeze(FREEZE_TIME.get(enemy_type, 2.0))
+
+
+func on_thaw() -> void:
+	freeze_buildup = 0.0
+	freeze_immune_time = FREEZE_IMMUNE_TIME
+	chill_time = 0.0
+	chill_amount = 0.0
 
 
 ## Ranged enemies always face the player; others face the way they walk,

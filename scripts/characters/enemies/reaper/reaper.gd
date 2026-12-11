@@ -169,7 +169,7 @@ func get_facing_x() -> float:
 
 
 func _physics_process(delta: float) -> void:
-	if health > 0.0:
+	if health > 0.0 and not is_frozen():
 		_think(delta)
 	super(delta)
 

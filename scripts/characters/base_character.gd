@@ -137,6 +137,10 @@ var ignite_time := 0.0
 ## Shock: takes this much more damage (0.2 = +20%).
 var shock_amount := 0.0
 var shock_time := 0.0
+## Frozen solid (see Enemy.add_freeze_buildup): can't move, act or attack
+## until frozen_time runs out. frozen_total is how long this freeze lasts.
+var frozen_time := 0.0
+var frozen_total := 0.0
 ## True while burning damage is being applied (enemies don't flash for it).
 var is_damage_over_time := false
 
@@ -833,6 +837,15 @@ func _physics_process(delta: float) -> void:
 
 	_update_status_effects(delta)
 	untargetable_time = maxf(untargetable_time - delta, 0.0)
+	if frozen_time > 0.0:
+		# Stuck in the ice: no moving, thinking or attacking, and the
+		# animation stops in its pose. Damage over time still ticks.
+		frozen_time -= delta
+		velocity = Vector2.ZERO
+		if frozen_time <= 0.0:
+			frozen_time = 0.0
+			on_thaw()
+		return
 	if is_leaping():
 		_update_leap(delta)
 	elif _knockback_time > 0.0:
@@ -893,6 +906,32 @@ func apply_chill(amount: float, duration: float) -> void:
 	if amount >= chill_amount:
 		chill_amount = amount
 		chill_time = maxf(chill_time, duration)
+
+
+func is_frozen() -> bool:
+	return frozen_time > 0.0
+
+
+## Freezes this character solid for duration seconds (a block of ice that
+## cracks as it breaks out, see FreezeShell).
+func freeze(duration: float) -> void:
+	if duration <= 0.0 or health <= 0.0:
+		return
+	frozen_time = duration
+	frozen_total = duration
+	velocity = Vector2.ZERO
+	FreezeShell.attach(self)
+
+
+## Cold hits on a chilled character build up towards a freeze. Only enemies
+## freeze (see Enemy); others ignore it.
+func add_freeze_buildup(_damage: float) -> void:
+	pass
+
+
+## The freeze ran out: it broke free.
+func on_thaw() -> void:
+	pass
 
 
 ## Takes dps damage per second for duration seconds. The stronger burn wins.
@@ -1039,7 +1078,9 @@ func _update_status_effects(delta: float) -> void:
 			dots.erase(kind)
 	if sprite != null:
 		# self_modulate stacks on top of modulate (hero / rarity tint).
-		if ignite_time > 0.0:
+		if frozen_time > 0.0:
+			sprite.self_modulate = Color(0.75, 1.1, 1.6)
+		elif ignite_time > 0.0:
 			sprite.self_modulate = Color(1.5, 0.8, 0.5)
 		elif dots.has("bleed"):
 			sprite.self_modulate = Color(1.5, 0.45, 0.45)
