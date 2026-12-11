@@ -177,6 +177,13 @@ var is_ground_damage := false
 var untargetable_time := 0.0
 ## Damage over time other than burning: kind ("bleed", "poison") -> [dps, seconds].
 var dots := {}
+## Contagion (see Contagion): true damage every Contagion.TICK seconds,
+## spreading to nearby characters of the same side when this one dies.
+var contagion_tick := 0.0
+var contagion_time := 0.0
+var contagion_source: BaseCharacter
+var contagion_groups: Array = []
+var _contagion_wait := 0.0
 ## Being knocked back: velocity, seconds left, damage if slammed into a
 ## wall, and whether it knocks other enemies it passes (Typhoon Lord).
 ## Chance (0-1) that a skill's knockback works on this character. Enemies
@@ -950,6 +957,37 @@ func apply_dot(kind: String, dps: float, duration: float) -> void:
 		dots[kind] = [dps, maxf(duration, dots[kind][1] if dots.has(kind) else 0.0)]
 
 
+## Contagion: tick true damage every Contagion.TICK seconds for
+## Contagion.DURATION seconds (refreshed; the stronger tick wins).
+## groups: who it can spread to when this character dies.
+func apply_contagion(tick: float, source: BaseCharacter, groups: Array) -> void:
+	if health <= 0.0:
+		return
+	if contagion_time <= 0.0:
+		_contagion_wait = load("res://scripts/skills/contagion.gd").TICK
+		load("res://scripts/skills/contagion.gd").attach_mist(self)
+	contagion_tick = maxf(contagion_tick, tick)
+	contagion_time = load("res://scripts/skills/contagion.gd").DURATION
+	contagion_source = source
+	contagion_groups = groups
+
+
+## True damage: straight off health, ignoring energy shield, shields,
+## shock, damage taken modifiers and blocks. Shown like damage over time.
+func take_true_damage(amount: float) -> void:
+	if amount <= 0.0 or health <= 0.0:
+		return
+	is_damage_over_time = true
+	_on_damage_taken(amount, SkillTags.Tag.CHAOS, false)
+	is_damage_over_time = false
+	health = maxf(health - amount, 0.0)
+	if health <= 0.0 and infinite_life:
+		health = max_health
+	health_changed.emit(health, max_health)
+	if health <= 0.0:
+		die()
+
+
 ## Pushes the character distance pixels in direction over KNOCKBACK_TIME.
 ## Walls stop it (it never ends up inside one). wall_damage: damage taken
 ## if it slams into a wall. chain: knocks enemies it passes 20 pixels.
@@ -1068,6 +1106,16 @@ func _update_status_effects(delta: float) -> void:
 		is_damage_over_time = false
 		if ignite_time <= 0.0:
 			ignite_dps = 0.0
+	if contagion_time > 0.0:
+		contagion_time -= delta
+		_contagion_wait -= delta
+		while _contagion_wait <= 0.0 and health > 0.0:
+			_contagion_wait += load("res://scripts/skills/contagion.gd").TICK
+			take_true_damage(contagion_tick)
+		if contagion_time <= 0.0:
+			contagion_tick = 0.0
+	if health <= 0.0:
+		return
 	for kind in dots.keys():
 		var dot: Array = dots[kind]
 		dot[1] -= delta
@@ -1080,6 +1128,8 @@ func _update_status_effects(delta: float) -> void:
 		# self_modulate stacks on top of modulate (hero / rarity tint).
 		if frozen_time > 0.0:
 			sprite.self_modulate = Color(0.75, 1.1, 1.6)
+		elif contagion_time > 0.0:
+			sprite.self_modulate = Color(0.95, 0.65, 1.35)
 		elif ignite_time > 0.0:
 			sprite.self_modulate = Color(1.5, 0.8, 0.5)
 		elif dots.has("bleed"):
@@ -1637,6 +1687,9 @@ func add_shield(amount: float) -> void:
 
 
 func die() -> void:
+	if contagion_time > 0.0:
+		contagion_time = 0.0
+		load("res://scripts/skills/contagion.gd").spread(self)
 	if animator != null and not is_enemy_type:
 		# Play the death animation; the death screen waits for it.
 		death_animation_time = animator.play_death()

@@ -16,6 +16,8 @@ const SKILLS := [
 	["Ice Pillar", "res://scripts/skills/ice_pillar.gd", "Raises an ice pillar in the enemies' way.\nBreak it yourself: it shatters in a frost\nexplosion and a ring of ice spikes.", "Witch"],
 	["Frost Nova", "res://scripts/skills/frost_nova.gd", "Every 3 seconds, while enemies are near,\na ring of frost bursts out around you.\nChills.", "Witch"],
 	["Ice Bolt", "res://scripts/skills/ice_bolt.gd", "A fast shard of ice. Chills. Cold hits\non a chilled enemy build up until it\nfreezes solid (2s; less for magic, rare\nand bosses). Then it can't be chilled\nor frozen again for 4s.", "Witch"],
+	["Thundering Clouds", "res://scripts/skills/thundering_clouds.gd", "Summons a storm cloud over an enemy.\nFor 5s lightning strikes under it every\n0.3s, aimed at enemies in the area.\nCan shock.", "Witch"],
+	["Contagion", "res://scripts/skills/contagion.gd", "Infects enemies in a small area: true\ndamage every 0.25s for 3s, ignoring\nresistances and energy shield. When an\ninfected enemy dies, it spreads to the\nenemies near it.", "Witch"],
 	["Comet", "res://scripts/skills/comet.gd", "Calls down a comet on an enemy:\nbig cold damage in an area.", "Witch"],
 	["Power Shot", "res://scripts/skills/power_shot.gd", "Fires a powerful arrow.", "Ranger"],
 	["Split Shot", "res://scripts/skills/split_shot.gd", "Fires 3 arrows in a fan.", "Ranger"],
