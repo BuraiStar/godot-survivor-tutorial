@@ -16,6 +16,8 @@ const FLIGHT_TIME := 0.6
 ## How high (px) and how much bigger (x) the kicked enemy gets at the top.
 const LIFT := 34.0
 const LIFT_SCALE := 1.45
+## Tipped over to this angle (degrees) by the top of the flight.
+const TILT := 78.0
 ## The crash's radius before attack size, and its damage next to the kick's.
 const CRASH_RADIUS := 42.0
 const CRASH_EFFECTIVENESS := 1.6
@@ -71,6 +73,7 @@ func attack(target: BaseCharacter) -> void:
 		target.apply_stun(FLIGHT_TIME + 0.1)  # no walking off mid-air
 		flight.time_left = FLIGHT_TIME
 		flight.flight_time = FLIGHT_TIME
+		flight.spin_side = signf(direction.x) if absf(direction.x) > 0.2 else (1.0 if randf() < 0.5 else -1.0)
 	flight.last_position = target.global_position
 	world.add_child(flight)
 	var look := HeroAnimator.sheet_frames(IMPACT_SHEET)
@@ -90,6 +93,7 @@ class Flight extends Node2D:
 	var palette: SkillPalette
 	var time_left := 0.0
 	var flight_time := 0.0
+	var spin_side := 1.0  # tips over towards where it's flying
 	var last_position := Vector2.ZERO
 	var _trail: Array[Vector2] = []
 
@@ -117,19 +121,24 @@ class Flight extends Node2D:
 	## Kicked up fast, hangs in the air (big, as if near the camera), then
 	## slams down. t runs 0 -> 1 over the flight.
 	func _pose(t: float) -> void:
+		const TOP := 0.4  # share of the flight spent going up
 		var h: float
+		var tilt := 1.0
 		if t >= 1.0:
 			h = 0.0
-		elif t < 0.3:
-			var u := t / 0.3
+			tilt = 0.0
+		elif t < TOP:
+			var u := t / TOP
 			h = 1.0 - (1.0 - u) * (1.0 - u)  # ease out going up
+			tilt = u * u * (3.0 - 2.0 * u)  # turns over as it rises, done at the top
 		elif t < 0.75:
-			h = 1.0 + 0.08 * sin((t - 0.3) / 0.45 * PI)  # floating
+			h = 1.0 + 0.08 * sin((t - TOP) / (0.75 - TOP) * PI)  # floating
 		else:
 			var u := (t - 0.75) / 0.25
 			h = 1.0 - u * u  # ease in coming down
 		target.air_lift = h * Punt.LIFT
 		target.air_scale = 1.0 + h * (Punt.LIFT_SCALE - 1.0)
+		target.air_rotation = spin_side * deg_to_rad(Punt.TILT) * tilt
 
 	func _crash() -> void:
 		var world := get_parent()

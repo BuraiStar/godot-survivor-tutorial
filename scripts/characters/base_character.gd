@@ -1490,6 +1490,7 @@ var _sprite_base_scale = null  # Vector2 once known
 ## Thrown through the air (Punt): sprite lifted this many px and scaled up.
 var air_lift := 0.0
 var air_scale := 1.0
+var air_rotation := 0.0  # radians, tipped over while thrown
 var _shadow: CharacterShadow
 
 
@@ -1522,7 +1523,7 @@ func _animate_sprite(delta: float) -> void:
 	var follow := 1.0 - exp(-delta * 18.0)
 	sprite.scale = _sprite_base_scale * air_scale
 	if air_lift > 0.0:
-		sprite.rotation = lerpf(sprite.rotation, 0.0, follow)
+		sprite.rotation = air_rotation
 		sprite.position.y = _sprite_base_position.y - air_lift
 		return
 	if is_leaping():

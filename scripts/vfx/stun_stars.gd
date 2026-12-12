@@ -10,6 +10,9 @@ const SPIN := 6.0
 var character: BaseCharacter
 var _time := 0.0
 var _height := 16.0
+## The top of the head, from the sprite's centre, in unscaled sprite pixels:
+## the stars follow the sprite when it's lifted, scaled or tipped (Punt).
+var _head := 16.0
 
 
 static func attach(character_: BaseCharacter) -> void:
@@ -25,14 +28,17 @@ func _ready() -> void:
 	z_index = 3
 	material = CanvasItemMaterial.new()
 	material.light_mode = CanvasItemMaterial.LIGHT_MODE_UNSHADED  # visible in the dark
-	# Just over the top of the sprite.
-	if character.sprite != null and character.sprite.texture != null:
-		var image := character.sprite.texture.get_image()
+	# Just over the top of the sprite (one frame of it, if it's a sheet).
+	var sprite := character.sprite
+	if sprite != null and sprite.texture != null:
+		var frame_size := sprite.texture.get_size() / Vector2(sprite.hframes, sprite.vframes)
 		var top := 0.0
+		var image := sprite.texture.get_image()
 		if image != null:
-			top = image.get_used_rect().position.y
-		var size := character.sprite.texture.get_size()
-		_height = (size.y / 2.0 - top) * absf(character.sprite.scale.y) - character.sprite.position.y + 4.0
+			var frame := image.get_region(Rect2i(Vector2i.ZERO, Vector2i(frame_size)))
+			if not frame.is_invisible():
+				top = frame.get_used_rect().position.y
+		_head = frame_size.y / 2.0 - top
 
 
 func _process(delta: float) -> void:
@@ -44,9 +50,14 @@ func _process(delta: float) -> void:
 
 
 func _draw() -> void:
+	var centre := Vector2(0, -_height)
+	var sprite := character.sprite if is_instance_valid(character) else null
+	if sprite != null:
+		var head := Vector2(0, -(_head + 4.0 / maxf(absf(sprite.scale.y), 0.01)) * absf(sprite.scale.y))
+		centre = sprite.position + head.rotated(sprite.rotation)
 	for i in STARS:
 		var angle := _time * SPIN + TAU * i / STARS
-		var at := Vector2(cos(angle) * RADIUS.x, sin(angle) * RADIUS.y - _height).round()
+		var at := Vector2(cos(angle) * RADIUS.x, sin(angle) * RADIUS.y).round() + centre.round()
 		var back := sin(angle) < 0.0  # the far side of the circle: dimmer
 		var colour := Color(1.0, 0.92, 0.35, 0.55 if back else 1.0)
 		# A 5-pixel plus with a bright middle.

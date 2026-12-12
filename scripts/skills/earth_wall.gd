@@ -9,9 +9,9 @@ class_name EarthWall
 
 ## Wall size before attack size: its length (along the ground), how tall it
 ## stands (= how far it reaches when it falls) and how thick it is.
-const LENGTH := 160.0
+const LENGTH := 120.0
 const HEIGHT := 112.0
-const THICKNESS := 20.0
+const THICKNESS := 34.0
 ## Looks for a group within this of the target; neighbours this close count.
 const SEARCH := 130.0
 const GROUP_RADIUS := 65.0
