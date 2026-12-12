@@ -221,6 +221,10 @@ var exhausted := false
 
 var _initialized := false
 var _weapon_nodes := {}  # Equipment.Slot -> Weapon spawned for that slot
+## This character's Weapon children, kept up to date as children come and go
+## (rather than sorting through every child each frame).
+var _weapons: Array[Weapon] = []
+var _weapons_dirty := true
 
 
 func _ready() -> void:
@@ -236,6 +240,8 @@ func initialize() -> void:
 	if _initialized:
 		return
 	_initialized = true
+	child_entered_tree.connect(func(_c: Node) -> void: _weapons_dirty = true)
+	child_exiting_tree.connect(func(_c: Node) -> void: _weapons_dirty = true)
 	health = max_health
 	mana = max_mana
 	energy_shield = max_energy_shield
@@ -888,9 +894,19 @@ func _physics_process(delta: float) -> void:
 	_play_out_left -= delta
 	# The player can switch their weapons' own attacks off (skills only).
 	var weapons_off := not GameSettings.weapon_attacks and is_in_group("player")
-	for child in get_children():
-		if child is Weapon and child.auto_attack:
-			if weapons_off and _weapon_nodes.values().has(child):
+	var equipment_weapons: Array = _weapon_nodes.values() if weapons_off else []
+	if _weapons_dirty:
+		_weapons_dirty = false
+		_weapons.clear()
+		for child in get_children():
+			if child is Weapon:
+				_weapons.append(child)
+	for child: Weapon in _weapons:
+		if not is_instance_valid(child) or child.get_parent() != self:
+			_weapons_dirty = true  # left this frame: the list is rebuilt next frame
+			continue
+		if child.auto_attack:
+			if weapons_off and equipment_weapons.has(child):
 				continue
 			if attacks_held and not child.tags.has(SkillTags.Tag.AURA):
 				continue
@@ -964,12 +980,23 @@ func apply_contagion(tick: float, source: BaseCharacter, groups: Array) -> void:
 	if health <= 0.0:
 		return
 	if contagion_time <= 0.0:
-		_contagion_wait = load("res://scripts/skills/contagion.gd").TICK
-		load("res://scripts/skills/contagion.gd").attach_mist(self)
+		_contagion_wait = _contagion_script().TICK
+		_contagion_script().attach_mist(self)
 	contagion_tick = maxf(contagion_tick, tick)
-	contagion_time = load("res://scripts/skills/contagion.gd").DURATION
+	contagion_time = _contagion_script().DURATION
 	contagion_source = source
 	contagion_groups = groups
+
+
+## The Contagion skill script, loaded once (by path, not class name, so a
+## stale editor class cache can't break the character script).
+static var _contagion: Script
+
+
+static func _contagion_script() -> Script:
+	if _contagion == null:
+		_contagion = load("res://scripts/skills/contagion.gd")
+	return _contagion
 
 
 ## True damage: straight off health, ignoring energy shield, shields,
@@ -1110,7 +1137,7 @@ func _update_status_effects(delta: float) -> void:
 		contagion_time -= delta
 		_contagion_wait -= delta
 		while _contagion_wait <= 0.0 and health > 0.0:
-			_contagion_wait += load("res://scripts/skills/contagion.gd").TICK
+			_contagion_wait += _contagion_script().TICK
 			take_true_damage(contagion_tick)
 		if contagion_time <= 0.0:
 			contagion_tick = 0.0
@@ -1394,6 +1421,7 @@ func blink(direction: Vector2) -> void:
 	_knockback_time = 0.0
 	global_position = landing
 	untargetable_time = maxf(untargetable_time, BLINK_INVULNERABLE)
+	invalidate_living()
 	_dash_time_left = BLINK_INVULNERABLE  # a moment of not being hit
 	_dash_direction = Vector2.ZERO
 	play_dash_animation(direction)
@@ -1559,15 +1587,91 @@ func get_target_groups() -> Array:
 	return ENEMY_TARGET_GROUPS if is_enemy_type else PLAYER_TARGET_GROUPS
 
 
-## Every living character in these groups.
+## Every living character in these groups. Hundreds of callers ask every
+## frame (each enemy for its target, each skill for its), so the answer is
+## worked out once per physics frame per group list and shared; deaths,
+## spawns and untargetable changes throw it away (invalidate_living).
+## The list is read-only: copy it (duplicate()) to change it.
+static var _living_cache := {}
+static var _living_frame := -1
+
+
 static func find_living(tree: SceneTree, groups: Array) -> Array[BaseCharacter]:
+	var frame := Engine.get_physics_frames()
+	if frame != _living_frame:
+		_living_frame = frame
+		_living_cache.clear()
+		_near_grids.clear()
+	var cached = _living_cache.get(groups)
+	if cached != null:
+		return cached
 	var result: Array[BaseCharacter] = []
 	for group in groups:
 		for node in tree.get_nodes_in_group(group):
 			var character := node as BaseCharacter
 			if character != null and character.health > 0.0 and character.untargetable_time <= 0.0:
 				result.append(character)
+	result.make_read_only()
+	_living_cache[groups] = result
 	return result
+
+
+## Someone died, appeared, left or became untargetable: find_living works
+## its lists out again.
+static func invalidate_living() -> void:
+	_living_cache.clear()
+	_near_grids.clear()
+
+
+## The living characters in groups within radius of at (exact distances),
+## found through a grid of find_living's list instead of checking everyone:
+## for things asking every frame about a small area (projectiles, traps).
+## The grid is built once per frame from where everyone stood then, so
+## cells are searched NEAR_MARGIN further than radius to cover moves since.
+const NEAR_CELL := 32.0
+const NEAR_MARGIN := 24.0
+## Past this radius a grid search costs more than checking everyone.
+const NEAR_MAX_RADIUS := 96.0
+static var _near_grids := {}
+
+
+static func find_living_near(tree: SceneTree, groups: Array, at: Vector2, radius: float) -> Array[BaseCharacter]:
+	var living := find_living(tree, groups)  # (also clears last frame's grids)
+	var result: Array[BaseCharacter] = []
+	var radius_sq := radius * radius
+	if radius > NEAR_MAX_RADIUS or living.size() < 24:
+		for c in living:
+			if c.global_position.distance_squared_to(at) <= radius_sq:
+				result.append(c)
+		return result
+	var grid = _near_grids.get(groups)
+	if grid == null:
+		grid = {}
+		for c in living:
+			var cell := Vector2i((c.global_position / NEAR_CELL).floor())
+			var list = grid.get(cell)
+			if list == null:
+				grid[cell] = [c]
+			else:
+				list.append(c)
+		_near_grids[groups] = grid
+	var reach := radius + NEAR_MARGIN
+	var low := Vector2i(((at - Vector2(reach, reach)) / NEAR_CELL).floor())
+	var high := Vector2i(((at + Vector2(reach, reach)) / NEAR_CELL).floor())
+	for x in range(low.x, high.x + 1):
+		for y in range(low.y, high.y + 1):
+			var list = grid.get(Vector2i(x, y))
+			if list == null:
+				continue
+			for c in list:
+				if is_instance_valid(c) and c.health > 0.0 and c.global_position.distance_squared_to(at) <= radius_sq:
+					result.append(c)
+	return result
+
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_ENTER_TREE or what == NOTIFICATION_EXIT_TREE or what == NOTIFICATION_READY:
+		invalidate_living()
 
 
 ## Everyone this character fights that is still alive.
@@ -1687,9 +1791,10 @@ func add_shield(amount: float) -> void:
 
 
 func die() -> void:
+	invalidate_living()  # out of everyone's target lists from now on
 	if contagion_time > 0.0:
 		contagion_time = 0.0
-		load("res://scripts/skills/contagion.gd").spread(self)
+		_contagion_script().spread(self)
 	if animator != null and not is_enemy_type:
 		# Play the death animation; the death screen waits for it.
 		death_animation_time = animator.play_death()

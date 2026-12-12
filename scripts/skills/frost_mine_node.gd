@@ -37,11 +37,11 @@ func _physics_process(delta: float) -> void:
 			queue_free()
 			return
 		if _age > flight_time + ARM_TIME:
-			for enemy in skill.get_wielder().get_opponents():
-				if enemy.global_position.distance_to(global_position) <= FrostMines.TRIGGER_RADIUS:
-					skill.detonate(global_position, get_parent())
-					queue_free()
-					return
+			if not BaseCharacter.find_living_near(get_tree(), skill.get_wielder().get_target_groups(),
+					global_position, FrostMines.TRIGGER_RADIUS).is_empty():
+				skill.detonate(global_position, get_parent())
+				queue_free()
+				return
 	queue_redraw()
 
 

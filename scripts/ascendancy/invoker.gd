@@ -62,6 +62,7 @@ static func cast(player: BaseCharacter, spell: String) -> void:
 			AscFx.flash(world, player.global_position, "ring", Color(1.0, 0.6, 0.3), 20.0, 0.5)
 		"Ghost Walk":
 			player.untargetable_time = 3.0
+			BaseCharacter.invalidate_living()
 			AscFx.flash(world, player.global_position, "implode", Color(0.7, 0.8, 1.0), 40.0, 0.5)
 			for enemy in AscFx.enemies_near(tree, player.global_position, 90.0):
 				enemy.apply_chill(0.4, 3.0)

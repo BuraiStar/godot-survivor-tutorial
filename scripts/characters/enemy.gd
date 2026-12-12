@@ -281,6 +281,21 @@ func get_player() -> BaseCharacter:
 
 ## Who to walk towards: the closest of you and your clones (clones taunt).
 func get_chase_target() -> BaseCharacter:
+	# Asked several times a frame (walking, crowding, bosses' attacks):
+	# worked out once per frame unless that target dies meanwhile.
+	var frame := Engine.get_physics_frames()
+	if frame == _chase_frame and is_instance_valid(_chase) and _chase.health > 0.0:
+		return _chase
+	_chase_frame = frame
+	_chase = _find_chase_target()
+	return _chase
+
+
+var _chase: BaseCharacter
+var _chase_frame := -1
+
+
+func _find_chase_target() -> BaseCharacter:
 	var closest: BaseCharacter = null
 	var closest_distance := INF
 	for other in get_opponents():
@@ -302,7 +317,8 @@ var _can_see_target := true
 ## a bit every frame (like solid bodies, but without the jams of real
 ## physics collisions), so a crowd stays a crowd of separate monsters
 ## instead of piling into one spot. Neighbours come from a grid of all
-## enemies built once per physics frame and shared.
+## enemies built once per physics frame and shared. Each cell holds
+## [enemy, position, space radius] triples, read once when it's built.
 const SPACE_RADIUS := 8.0
 ## The one it's chasing (you, a clone, a minion) counts as a body this big
 ## too, so you never vanish under a crowd. (Claws reach 16, so 8 + 7 still
@@ -331,11 +347,15 @@ static func _build_grid(tree: SceneTree) -> void:
 		var enemy := node as Enemy
 		if enemy == null or enemy.health <= 0.0:
 			continue
-		var cell := Vector2i((enemy.global_position / GRID_CELL).floor())
-		if _grid.has(cell):
-			_grid[cell].append(enemy)
-		else:
-			_grid[cell] = [enemy]
+		var at := enemy.global_position
+		var cell := Vector2i((at / GRID_CELL).floor())
+		var entry = _grid.get(cell)
+		if entry == null:
+			entry = []
+			_grid[cell] = entry
+		entry.append(enemy)
+		entry.append(at)
+		entry.append(enemy.get_space_radius())
 
 
 ## Walking into the crowd: the part of the walk that pushes into the
@@ -369,11 +389,11 @@ func _separation_velocity() -> Vector2:
 			var others = _grid.get(Vector2i(x, y))
 			if others == null:
 				continue
-			for other in others:
-				if other == self or not is_instance_valid(other):
+			for i in range(0, others.size(), 3):
+				if others[i] == self:
 					continue
-				var apart: Vector2 = position_now - other.global_position
-				var needed: float = radius + other.get_space_radius()
+				var apart: Vector2 = position_now - others[i + 1]
+				var needed: float = radius + others[i + 2]
 				var distance_sq := apart.length_squared()
 				if distance_sq >= needed * needed:
 					continue

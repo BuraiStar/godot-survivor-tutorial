@@ -39,10 +39,9 @@ func _physics_process(delta: float) -> void:
 			if _age > IceTrap.TRAP_LIFETIME:
 				queue_free()
 				return
-			for enemy in BaseCharacter.find_living(get_tree(), skill.get_wielder().get_target_groups()):
-				if enemy.global_position.distance_to(global_position) <= IceTrap.TRIGGER_RADIUS:
-					_triggered_at = _age
-					break
+			if not BaseCharacter.find_living_near(get_tree(), skill.get_wielder().get_target_groups(),
+					global_position, IceTrap.TRIGGER_RADIUS).is_empty():
+				_triggered_at = _age
 		elif _age - _triggered_at >= IceTrap.TRIGGER_DELAY:
 			skill.detonate(global_position, get_parent())
 			queue_free()

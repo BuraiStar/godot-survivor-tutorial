@@ -231,29 +231,51 @@ func _physics_process(delta: float) -> void:
 	if not is_instance_valid(_target):
 		_target = get_tree().get_first_node_in_group("player") as Node2D
 	if _target != null:
-		_update_flow(world_to_cell(_target.global_position))
+		var cell := world_to_cell(_target.global_position)
+		if cell != _flow_from:  # same square as last time: same answer
+			_update_flow(cell)
 
 
 ## Breadth-first search outwards from the player's square.
+## The square the flow field was last worked out from.
+var _flow_from := Vector2i(-1, -1)
+
+
+## (Works on flat indices, y * SIZE + x, so the inner loop is plain
+## integer maths; squares on the map's edge count as blocked.)
 func _update_flow(start: Vector2i) -> void:
+	_flow_from = start
 	_flow.fill(-1)
 	if is_cell_blocked(start):
 		return
-	var queue: Array[Vector2i] = [start]
-	_flow[start.y * SIZE + start.x] = 0
+	var flow := _flow  # (packed arrays are copy-on-write: written back below)
+	var blocked := _blocked
+	var first := start.y * SIZE + start.x
+	var queue := PackedInt32Array([first])
+	flow[first] = 0
 	var head := 0
 	while head < queue.size():
-		var cell := queue[head]
+		var index := queue[head]
 		head += 1
-		var steps := _flow[cell.y * SIZE + cell.x]
+		var steps := flow[index]
 		if steps >= FLOW_RADIUS:
 			continue
-		for dir in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]:
-			var next: Vector2i = cell + dir
-			if is_cell_blocked(next) or _flow[next.y * SIZE + next.x] != -1:
-				continue
-			_flow[next.y * SIZE + next.x] = steps + 1
-			queue.append(next)
+		var x := index % SIZE
+		var next := steps + 1
+		# Right, left, down, up (no wrapping round the map's edges).
+		if x < SIZE - 1 and blocked[index + 1] == 0 and flow[index + 1] == -1:
+			flow[index + 1] = next
+			queue.append(index + 1)
+		if x > 0 and blocked[index - 1] == 0 and flow[index - 1] == -1:
+			flow[index - 1] = next
+			queue.append(index - 1)
+		if index + SIZE < SIZE * SIZE and blocked[index + SIZE] == 0 and flow[index + SIZE] == -1:
+			flow[index + SIZE] = next
+			queue.append(index + SIZE)
+		if index >= SIZE and blocked[index - SIZE] == 0 and flow[index - SIZE] == -1:
+			flow[index - SIZE] = next
+			queue.append(index - SIZE)
+	_flow = flow
 
 
 # --- Building ----------------------------------------------------------------
@@ -261,6 +283,7 @@ func _update_flow(start: Vector2i) -> void:
 func _set_blocked(cell: Vector2i) -> void:
 	if cell.x >= 0 and cell.y >= 0 and cell.x < SIZE and cell.y < SIZE:
 		_blocked[cell.y * SIZE + cell.x] = 1
+		_flow_from = Vector2i(-1, -1)  # the walls changed: work the flow out again
 
 
 func _build_layout() -> void:

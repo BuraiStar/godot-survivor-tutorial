@@ -162,11 +162,14 @@ func attach(sprite_: Sprite2D) -> void:
 
 
 ## The looping animation for standing (false) or moving (true).
+const MOVING_ORDER: Array[String] = ["run", "walk", "move", "idle"]
+const STILL_ORDER: Array[String] = ["idle", "run", "walk", "move"]
+
+
 func _base_tag(moving: bool) -> String:
 	if base_override != "" and _tags.has(base_override):
 		return base_override
-	var order := ["run", "walk", "move", "idle"] if moving else ["idle", "run", "walk", "move"]
-	for tag in order:
+	for tag in (MOVING_ORDER if moving else STILL_ORDER):
 		if _tags.has(tag):
 			return tag
 	return ""
@@ -366,8 +369,8 @@ func _apply() -> void:
 	if sprite == null or not _tags.has(_current):
 		return
 	var index := _sheet_index(_current, _frame)
-	if index < _frames.size():
-		sprite.texture = _frames[index]
+	if index < _frames.size() and sprite.texture != _frames[index]:
+		sprite.texture = _frames[index]  # (only when the frame changes)
 
 
 ## The sheet frame shown at step i of a tag (after any "skip").

@@ -84,27 +84,26 @@ func _physics_process(delta: float) -> void:
 		queue_free()
 		return
 
-	for target in BaseCharacter.find_living(get_tree(), target_groups):
+	for target in BaseCharacter.find_living_near(get_tree(), target_groups, global_position, hit_radius):
 		if _already_hit.has(target):
 			continue
-		if global_position.distance_squared_to(target.global_position) <= hit_radius * hit_radius:
-			target.take_damage(damage, damage_type, crit)
-			_play_hit_effect(target.global_position)
-			if chain_bounces > 0 and is_instance_valid(source):
-				ChainLightning.start(get_parent(), source, target, damage * chain_damage_share, chain_bounces, crit, palette)
-			Weapon.apply_ailments(target, damage, elements, crit, ignite_chance, ignite_dps)
-			if is_instance_valid(source) and source.health > 0.0:
-				source.on_hit(target, damage)
-				source.on_projectile_hit(self, target, damage)
-			_already_hit.append(target)
-			if ricochets > 0 and _bounce_from(target):
-				return
-			if pierce != 0:
-				pierce -= 1  # flies on (-1 never runs out)
-				continue
-			_explode()
-			queue_free()
+		target.take_damage(damage, damage_type, crit)
+		_play_hit_effect(target.global_position)
+		if chain_bounces > 0 and is_instance_valid(source):
+			ChainLightning.start(get_parent(), source, target, damage * chain_damage_share, chain_bounces, crit, palette)
+		Weapon.apply_ailments(target, damage, elements, crit, ignite_chance, ignite_dps)
+		if is_instance_valid(source) and source.health > 0.0:
+			source.on_hit(target, damage)
+			source.on_projectile_hit(self, target, damage)
+		_already_hit.append(target)
+		if ricochets > 0 and _bounce_from(target):
 			return
+		if pierce != 0:
+			pierce -= 1  # flies on (-1 never runs out)
+			continue
+		_explode()
+		queue_free()
+		return
 
 	if _distance_travelled >= max_distance:
 		_explode()

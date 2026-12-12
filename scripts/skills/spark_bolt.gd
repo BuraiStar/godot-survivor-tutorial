@@ -64,17 +64,16 @@ func _physics_process(delta: float) -> void:
 		_mark_node()
 		direction = _heading.rotated(randf_range(-MAX_TURN, MAX_TURN))
 		_until_turn = randf_range(TURN_DISTANCE.x, TURN_DISTANCE.y)
-	for target in BaseCharacter.find_living(get_tree(), target_groups):
+	for target in BaseCharacter.find_living_near(get_tree(), target_groups, global_position, hit_radius):
 		if _already_hit.has(target):
 			continue
-		if global_position.distance_to(target.global_position) <= hit_radius:
-			_already_hit.append(target)
-			target.take_damage(damage, damage_type, crit)
-			Weapon.apply_ailments(target, damage, elements, crit)
-			if chain_bounces > 0 and is_instance_valid(source):
-				ChainLightning.start(get_parent(), source, target, damage * chain_damage_share, chain_bounces, crit, palette)
-			if is_instance_valid(source) and source.health > 0.0:
-				source.on_hit(target, damage)
+		_already_hit.append(target)
+		target.take_damage(damage, damage_type, crit)
+		Weapon.apply_ailments(target, damage, elements, crit)
+		if chain_bounces > 0 and is_instance_valid(source):
+			ChainLightning.start(get_parent(), source, target, damage * chain_damage_share, chain_bounces, crit, palette)
+		if is_instance_valid(source) and source.health > 0.0:
+			source.on_hit(target, damage)
 	queue_redraw()
 
 

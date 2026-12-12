@@ -22,11 +22,7 @@ static func push_distance(target: BaseCharacter, base: float) -> float:
 
 ## Living enemies within radius of a point.
 static func enemies_near(tree: SceneTree, at: Vector2, radius: float) -> Array[BaseCharacter]:
-	var result: Array[BaseCharacter] = []
-	for enemy in BaseCharacter.find_living(tree, BaseCharacter.PLAYER_TARGET_GROUPS):
-		if enemy.global_position.distance_to(at) <= radius:
-			result.append(enemy)
-	return result
+	return BaseCharacter.find_living_near(tree, BaseCharacter.PLAYER_TARGET_GROUPS, at, radius)
 
 
 ## Damages every enemy in the circle (no on-hit effects, so nothing chains).
