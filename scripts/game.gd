@@ -82,6 +82,8 @@ func _ready() -> void:
 		spawner.spawn_table = room.spawn_table
 	elif room_type == MapNode.RoomType.BOSS:
 		spawner.max_enemies = 0  # a duel: only what the boss summons
+	if room.stage_waves and room_type in [MapNode.RoomType.MONSTER, MapNode.RoomType.ELITE]:
+		spawner.use_stage_waves()  # waves, elites and events (StageWaves)
 	add_child(spawner)
 
 	# Items that didn't fit in the inventory on the map land next to you.

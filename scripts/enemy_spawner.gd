@@ -42,6 +42,15 @@ var spawn_table: Array = [
 
 var elapsed: float = 0.0
 var _time_to_next: float = 0.0
+## When set, the stage plan (waves, elites, events) decides what spawns
+## instead of spawn_table and the plain interval.
+var stage_waves: StageWaves
+
+
+## Switches this spawner to the timed stage plan (see StageWaves).
+func use_stage_waves() -> void:
+	stage_waves = StageWaves.new(self)
+	max_enemies = 250
 
 
 func _physics_process(delta: float) -> void:
@@ -50,6 +59,11 @@ func _physics_process(delta: float) -> void:
 	if _recycle_left <= 0.0:
 		_recycle_left = RECYCLE_TIME
 		_recycle_stragglers()
+	if stage_waves != null:
+		var hero := get_tree().get_first_node_in_group("player") as BaseCharacter
+		if hero != null and hero.health > 0.0:
+			stage_waves.update(delta, hero)
+		return
 	_time_to_next -= delta
 	if _time_to_next > 0.0:
 		return
@@ -113,6 +127,8 @@ func _recycle_stragglers() -> void:
 		var enemy := node as Enemy
 		if enemy == null or enemy.health <= 0.0 or enemy.leash_radius > 0.0:
 			continue
+		if enemy.scripted_direction != Vector2.ZERO or enemy.despawn_time >= 0.0:
+			continue  # event formations keep their shape
 		if enemy.enemy_type != Enemy.EnemyType.NORMAL and enemy.enemy_type != Enemy.EnemyType.MAGIC:
 			continue
 		if enemy.global_position.distance_to(player.global_position) < RECYCLE_DISTANCE:

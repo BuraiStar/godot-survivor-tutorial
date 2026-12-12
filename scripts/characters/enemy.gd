@@ -78,6 +78,19 @@ var rare_name := ""
 var leaves_corpse := true
 var leash_centre := Vector2.ZERO
 var leash_radius := 0.0
+## Flies over walls and rocks (bats, wisps): no wall collision, no pathing.
+var flies := false
+## Weaves from side to side as it comes (bats): up to this many radians.
+var wobble := 0.0
+## Stage events (see StageWaves): walks this way instead of chasing,
+## keeping its place in the formation (no crowd pushing). ZERO = chase.
+var scripted_direction := Vector2.ZERO
+## Seconds until it fades away by itself (event enemies); below 0 = never.
+var despawn_time := -1.0
+## Above or equal 0: replaces the rarity's knockback chance (rooted plants: 0).
+var knockback_chance_override := -1.0
+var _wobble_phase := randf() * TAU
+var _age := 0.0
 
 var _player: BaseCharacter
 var freeze_buildup := 0.0
@@ -97,6 +110,8 @@ func _ready() -> void:
 	add_to_group("enemy")
 	collision_layer = 1 << 2  # "Enemy" layer
 	collision_mask = 1 << 0   # only walls; enemies walk through each other and the player
+	if flies:
+		collision_mask = 0  # over walls and rocks
 
 	var stats: Array = TYPE_STATS[enemy_type]
 	max_health *= stats[0]
@@ -104,6 +119,8 @@ func _ready() -> void:
 	exp_reward *= stats[2]
 	_size = stats[4]
 	knockback_chance = KNOCKBACK_CHANCE[enemy_type]
+	if knockback_chance_override >= 0.0:
+		knockback_chance = knockback_chance_override
 	_roll_modifiers()
 
 	var sheet_scale := 1.0
@@ -228,6 +245,17 @@ func _update_enrage(delta: float) -> void:
 
 
 func character_update(delta: float) -> void:
+	_age += delta
+	if despawn_time >= 0.0:
+		despawn_time -= delta
+		if sprite != null:
+			sprite.modulate.a = clampf(despawn_time / 0.6, 0.0, 1.0)
+		if despawn_time <= 0.0:
+			# Fades away: no loot, no experience.
+			health = 0.0
+			invalidate_living()
+			queue_free()
+			return
 	_update_enrage(delta)
 	freeze_immune_time = maxf(freeze_immune_time - delta, 0.0)
 	if chill_time <= 0.0:
@@ -374,6 +402,8 @@ static func _build_grid(tree: SceneTree) -> void:
 ## shoved out of the overlap. Without the first step, a crowd pressing
 ## towards the player would step in and get pushed out every frame (jitter).
 func apply_separation(walk: Vector2) -> Vector2:
+	if scripted_direction != Vector2.ZERO:
+		return walk  # holds its place in the line / ring
 	var push := _separation_velocity()
 	if _crowd_normal != Vector2.ZERO:
 		var out := _crowd_normal.normalized()
@@ -431,13 +461,22 @@ func _separation_velocity() -> Vector2:
 
 
 func get_move_direction() -> Vector2:
+	if scripted_direction != Vector2.ZERO:
+		return scripted_direction
+	var direction := _chase_direction()
+	if wobble > 0.0 and direction != Vector2.ZERO:
+		direction = direction.rotated(sin(_age * 5.0 + _wobble_phase) * wobble)
+	return direction
+
+
+func _chase_direction() -> Vector2:
 	var player := get_chase_target()
 	if player == null:
 		return Vector2.ZERO
 
 	# Something in the way: follow the arena's path around it.
 	var arena := Arena.current
-	if arena != null:
+	if arena != null and not flies:
 		_sight_timer -= get_physics_process_delta_time()
 		if _sight_timer <= 0.0:
 			_sight_timer = SIGHT_CHECK_TIME * randf_range(0.8, 1.2)

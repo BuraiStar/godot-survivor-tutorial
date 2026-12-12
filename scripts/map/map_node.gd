@@ -47,6 +47,9 @@ var offset := Vector2.ZERO
 var roster_name := ""
 ## Enemies that spawn here: [enemy script, weight]. Higher weight = more often.
 var spawn_table: Array = []
+## Monster/elite rooms: spawns by the timed stage plan (StageWaves) -
+## waves, elites and events - instead of from spawn_table.
+var stage_waves := false
 ## Boss rooms only.
 var boss_script: Script
 var boss_name := ""

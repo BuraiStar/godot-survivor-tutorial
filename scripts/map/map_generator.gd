@@ -118,6 +118,10 @@ static func get_rosters() -> Array:
 		["Zombie Horde", [[Zombie, 9], [Skeleton, 1]]],
 		["Skeleton Archers", [[Skeleton, 7], [Zombie, 3]]],
 		["Restless Dead", [[Zombie, 6], [Skeleton, 4]]],
+		# A timed stage: waves, elites and events (see StageWaves). The table
+		# is what the waves bring over the room (shown on the map).
+		["The Gloomwood", [[GloomBat, 5], [Zombie, 4], [Skeleton, 2], [MireLump, 2],
+			[LanternWisp, 2], [ThornStalker, 2], [Ravager, 1]], true],
 	]
 
 
@@ -140,6 +144,7 @@ static func _pick_enemies(room: MapNode) -> void:
 			var roster: Array = get_rosters().pick_random()
 			room.roster_name = roster[0]
 			room.spawn_table = roster[1]
+			room.stage_waves = roster.size() > 2 and roster[2]
 		MapNode.RoomType.BOSS:
 			var boss: Array = get_bosses().pick_random()
 			room.boss_name = boss[0]

@@ -20,6 +20,8 @@ const SKILLS := [
 	["Thunderstorm", "res://scripts/skills/thunderstorm.gd", "Summons a wide storm cloud over an enemy.\nFor 5s lightning hits a random spot under\nit every 0.3s, blasting everything around\nthe spot. Can shock.", "Witch"],
 	["Contagion", "res://scripts/skills/contagion.gd", "Infects enemies in a small area: true\ndamage every 0.25s for 3s, ignoring\nresistances and energy shield. When an\ninfected enemy dies, it spreads to the\nenemies near it.", "Witch"],
 	["Comet", "res://scripts/skills/comet.gd", "Calls down a comet on an enemy:\nbig cold damage in an area.", "Witch"],
+	["Ailment Bomb", "res://scripts/skills/ailment_bomb.gd", "Targets only enemies with an ailment\n(burning, chilled, frozen, shocked,\npoisoned, bleeding, infected), the one\nwith the most first. It explodes: enemies\naround take 60% of the hit and catch\nevery ailment it had. More ailments,\na bigger blast.", "Witch"],
+	["Frost Orb", "res://scripts/skills/frost_orb.gd", "An orb of ice drifts slowly towards an\nenemy for 4s, firing ice shards one at\na time round all 8 directions (from\nstraight down, anticlockwise). Chills.\nUp to 2 orbs.", "Witch"],
 	["Power Shot", "res://scripts/skills/power_shot.gd", "Fires a powerful arrow.", "Ranger"],
 	["Split Shot", "res://scripts/skills/split_shot.gd", "Fires 3 arrows in a fan.", "Ranger"],
 	["Mirror Shot", "res://scripts/skills/mirror_shot.gd", "An arrow that bounces between\nup to 3 enemies.", "Ranger"],
