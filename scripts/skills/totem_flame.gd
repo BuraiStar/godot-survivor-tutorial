@@ -1,7 +1,8 @@
 extends Weapon
 class_name TotemFlame
-## A flame totem's breath (see FlameTotems): a cone of fire at an enemy that
-## comes close. Spell, fire; can ignite.
+## A flame totem's breath (see FlameTotems): a steady stream of fire at the
+## closest enemy, kept on that enemy until it dies or gets out of range.
+## Spell, fire; can ignite.
 
 const CONE_HALF_ANGLE := 22.0
 const MOUTH := Vector2(0, -15)  # the fire bowl on top of the totem
@@ -12,11 +13,24 @@ func _init() -> void:
 	weapon_name = "Totem Flame"
 	tags = [SkillTags.Tag.SPELL, SkillTags.Tag.AREA, SkillTags.Tag.FIRE]
 	attack_type = AttackType.SPELL
-	min_damage = 7.0
-	max_damage = 12.0
-	attacks_per_second = 1.1
+	min_damage = 2.0  # small and fast: a stream
+	max_damage = 3.4
+	attacks_per_second = 4.0
 	attack_range = 80.0
 	mana_cost = 0.0
+
+
+var _locked: BaseCharacter
+
+
+## Sticks with its enemy until it dies or gets out of range.
+func find_target() -> BaseCharacter:
+	var wielder := get_wielder()
+	if wielder != null and is_instance_valid(_locked) and _locked.health > 0.0 \
+			and wielder.global_position.distance_to(_locked.global_position) <= get_attack_range():
+		return _locked
+	_locked = super()
+	return _locked
 
 
 func attack(target: BaseCharacter) -> void:
@@ -43,14 +57,14 @@ func attack_at(at: Vector2) -> void:
 			continue
 		hit(c, get_damage())
 		hit_any = true
-	if hit_any:
+	if hit_any and randf() < 0.3:
 		var look := HeroAnimator.sheet_frames(FIRE_SHEETS.pick_random())
 		SkillPalette.apply(VfxBurst.spawn(wielder.get_parent(), at, look["frames"], look["fps"], 0.45, true), get_palette())
 
 
 ## Puffs of flame rolling out along the cone, growing and fading.
 class Breath extends Node2D:
-	const LIFE := 0.4
+	const LIFE := 0.45
 	var direction := Vector2.RIGHT
 	var length := 80.0
 	var _age := 0.0
@@ -60,9 +74,10 @@ class Breath extends Node2D:
 		z_index = 3
 		material = CanvasItemMaterial.new()
 		material.light_mode = CanvasItemMaterial.LIGHT_MODE_UNSHADED
-		for i in 14:
+		for i in 8:
 			_puffs.append(Vector3(randf() * 0.15, randf_range(-1.0, 1.0), randf_range(3.0, 6.0)))
-		Lighting.flash(get_parent(), global_position + direction * length * 0.5, Color(1.0, 0.6, 0.25), length, 0.3)
+		if randf() < 0.35:
+			Lighting.flash(get_parent(), global_position + direction * length * 0.5, Color(1.0, 0.6, 0.25), length, 0.3)
 
 	func _process(delta: float) -> void:
 		_age += delta

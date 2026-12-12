@@ -1,15 +1,14 @@
 extends Weapon
 class_name StrengthOfToukohama
-## Skill gem (Barbarian): he bursts through a nearby enemy and lands as far
-## behind it as he started in front (an enemy 50 px away: he ends up 50 px
-## past it, 100 px from where he was), and the earth explodes under the
-## enemy: massive damage in a large area. Short range. Can't be hit while
-## dashing. Needs an axe, sword or mace.
+## Skill gem (Barbarian): he vanishes and reappears behind an enemy, as far
+## past it as he was in front (up to MAX_BEHIND px), and the earth explodes
+## under the enemy: massive damage in a large area.
+## Needs an axe, sword or mace.
 
-const DASH_TIME := 0.26
-const MIN_BEHIND := 30.0  # always lands at least this far past it
-const RADIUS := 66.0  # before attack size
-const BLAST_DELAY := 0.04  # after he lands
+const MIN_BEHIND := 30.0  # always appears at least this far past it
+const MAX_BEHIND := 70.0  # and at most this far
+const RADIUS := 86.0  # before attack size
+const BLAST_DELAY := 0.1  # after he appears
 const SHEET_BACK := "res://assets/vfx/super_slam_back.json"
 const SHEET_FRONT := "res://assets/vfx/super_slam_front.json"
 const IMPACT_SHEET := "res://assets/vfx/slam_impact.json"
@@ -25,7 +24,7 @@ func _init() -> void:
 	damage_effectiveness = 3.0
 	weapon_speed_multiplier = 0.3
 	attack_type = AttackType.MELEE
-	attack_range = 85.0
+	attack_range = 150.0
 	mana_cost = 14.0
 	attack_animation = "dash"
 	plays_out_in_full = true
@@ -33,7 +32,7 @@ func _init() -> void:
 
 
 func get_play_out_time() -> float:
-	return DASH_TIME + BLAST_DELAY
+	return BLAST_DELAY + 0.05
 
 
 func find_target() -> BaseCharacter:
@@ -55,7 +54,7 @@ func _dash(at: Vector2, target: BaseCharacter) -> void:
 	var wielder := get_wielder()
 	var offset := at - wielder.global_position
 	var direction := offset.normalized() if offset.length() > 1.0 else Vector2(wielder.get_facing_x() if wielder.get_facing_x() != 0.0 else 1.0, 0)
-	var land := at + direction * maxf(offset.length(), MIN_BEHIND)
+	var land := at + direction * clampf(offset.length(), MIN_BEHIND, MAX_BEHIND)
 	var ally := wielder as Ally
 	var blast := Blast.new()
 	blast.weapon = self
@@ -68,11 +67,23 @@ func _dash(at: Vector2, target: BaseCharacter) -> void:
 	if ally != null and ally.move_mode == Ally.Move.STILL:
 		blast.go()  # totems can't dash: just the explosion
 		return
-	wielder.lock_facing(signf(direction.x) if absf(direction.x) > 0.1 else 1.0)
-	var trail := AfterImages.new()
-	trail.source = wielder
-	wielder.get_parent().add_child(trail)
-	wielder.leap_to(land, DASH_TIME, 8.0, blast.go)
+	# Vanish: a fading copy of him where he stood, a puff of dust.
+	var world := wielder.get_parent()
+	var ghost := AfterImages.new()
+	ghost.source = wielder
+	world.add_child(ghost)
+	ghost.snapshot()
+	var dust := HeroAnimator.sheet_frames(IMPACT_SHEET)
+	VfxBurst.spawn(world, wielder.global_position + Vector2(0, 6), dust["frames"], dust["fps"], 0.45, true)
+	AscFx.flash(world, wielder.global_position, "implode", EARTH, 16.0, 0.2)
+	# Appear behind it, turned to face it.
+	if Arena.current != null:
+		land = Arena.current.find_open_spot(land, 7.0)
+	wielder.global_position = land
+	wielder.velocity = Vector2.ZERO
+	wielder.lock_facing(-signf(direction.x) if absf(direction.x) > 0.1 else -1.0)
+	AscFx.flash(world, land, "ring", EARTH, 14.0, 0.2)
+	blast.go()
 
 
 ## The explosion on the enemy, when he has landed behind it.
@@ -140,11 +151,14 @@ class AfterImages extends Node2D:
 	func _ready() -> void:
 		z_index = 0
 
+	## A copy of him as he is now.
+	func snapshot() -> void:
+		if is_instance_valid(source) and source.sprite != null and source.sprite.texture != null:
+			_ghosts.append([source.global_position + source.sprite.position, source.sprite, _age, source.sprite.frame, source.sprite.flip_h])
+
 	func _physics_process(delta: float) -> void:
 		_age += delta
-		if is_instance_valid(source) and source.is_leaping() and source.sprite != null and source.sprite.texture != null:
-			_ghosts.append([source.global_position + source.sprite.position, source.sprite, _age, source.sprite.frame, source.sprite.flip_h])
-		_ghosts = _ghosts.filter(func(g): return _age - g[2] < 0.22)
+		_ghosts = _ghosts.filter(func(g): return _age - g[2] < 0.3)
 		if _ghosts.is_empty() and _age > 0.1:
 			queue_free()
 			return
@@ -155,7 +169,7 @@ class AfterImages extends Node2D:
 			var sprite: Sprite2D = g[1]
 			if not is_instance_valid(sprite):
 				continue
-			var alpha: float = (1.0 - (_age - float(g[2])) / 0.22) * 0.45
+			var alpha: float = (1.0 - (_age - float(g[2])) / 0.3) * 0.6
 			var texture := sprite.texture
 			var frame_size := texture.get_size() / Vector2(sprite.hframes, sprite.vframes)
 			var frame: int = g[3]

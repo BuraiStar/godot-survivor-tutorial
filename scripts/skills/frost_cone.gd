@@ -6,7 +6,7 @@ class_name FrostCone
 ## lot), with a big push towards freezing. Needs a bow.
 
 const CHARGE := 0.2
-const HALF_ANGLE := 5.0  # degrees either side of the aim
+const HALF_ANGLE := 10.0  # degrees either side of the aim
 const MIN_HALF_WIDTH := 7.0  # px: close in, the cone is at least this wide
 const LENGTH_SHARE := 1.25  # its reach, x the skill's range
 const DEEP_CHILL := 0.6

@@ -1,7 +1,8 @@
 extends ProjectileWeapon
 class_name TornadoShot
 ## Skill gem (Ranger): an arrow at an enemy; where it lands a tornado spins
-## up and wanders in loose, random circles for TORNADO_TIME seconds,
+## up and wanders in loose, random circles (always turning the same way;
+## it doesn't follow anyone) for TORNADO_TIME seconds,
 ## hitting enemies it passes through (each at most every HIT_COOLDOWN
 ## seconds). Up to MAX_TORNADOES at once. Needs a bow.
 
@@ -73,7 +74,8 @@ class Tornado extends Node2D:
 	var _centre := Vector2.ZERO
 	var _drift := Vector2.ZERO
 	var _angle := 0.0
-	var _spin := 2.6  # radians per second round the loop
+	var _spin := 2.6  # radians per second round the loop (it always keeps its direction)
+	var _spin_target := 2.6
 	var _loop := 30.0
 	var _loop_target := 30.0
 	var _last_hit := {}
@@ -86,6 +88,7 @@ class Tornado extends Node2D:
 		_centre = at
 		_angle = randf() * TAU
 		_spin = randf_range(2.0, 3.2) * (1.0 if randf() < 0.5 else -1.0)
+		_spin_target = _spin
 		_drift = Vector2.RIGHT.rotated(randf() * TAU) * 18.0
 		_loop = randf_range(20.0, 40.0)
 		_loop_target = _loop
@@ -116,10 +119,9 @@ class Tornado extends Node2D:
 		_centre += _drift * delta
 		if randf() < delta * 1.2:
 			_loop_target = randf_range(18.0, 48.0)
-			_spin = signf(_spin) * randf_range(2.0, 3.4)
-		if randf() < delta * 0.25:
-			_spin = -_spin  # turns about
+			_spin_target = signf(_spin) * randf_range(2.0, 3.4)
 		_loop = lerpf(_loop, _loop_target, 1.0 - exp(-delta * 2.0))
+		_spin = lerpf(_spin, _spin_target, 1.0 - exp(-delta * 1.5))  # eases to its new speed
 		_angle += _spin * delta
 		var growing := clampf(_age / 0.6, 0.2, 1.0)  # the loop opens up after it lands
 		var next := _centre + Vector2(cos(_angle), sin(_angle) * 0.7) * _loop * growing

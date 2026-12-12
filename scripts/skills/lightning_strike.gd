@@ -5,8 +5,8 @@ class_name LightningStrike
 ## X). Each slash deals lightning damage to everything along it and can
 ## shock. Needs an axe, sword or mace.
 
-const SLICE_LENGTH := 100.0  # before attack size
-const SLICE_WIDTH := 12.0  # enemies this close to the slash's line are hit
+const SLICE_LENGTH := 145.0  # before attack size
+const SLICE_WIDTH := 17.0  # enemies this close to the slash's line are hit
 const FIRST_SLICE := 0.05
 const SLICE_GAP := 0.3
 const BOLT := Color(0.7, 0.85, 1.0)
@@ -121,7 +121,7 @@ class SlashFx extends Node2D:
 		var steps := 10
 		for i in steps + 1:
 			var k := float(i) / steps
-			var jitter := 0.0 if i == 0 or i == steps else randf_range(-5.0, 5.0)
+			var jitter := 0.0 if i == 0 or i == steps else randf_range(-7.0, 7.0)
 			_zig.append(from.lerp(to, k) + side * jitter)
 
 	func _process(delta: float) -> void:
@@ -139,12 +139,12 @@ class SlashFx extends Node2D:
 		var fade := clampf(1.0 - (_age - DRAW) / (LIFE - DRAW), 0.0, 1.0)
 		var end := from.lerp(to, grow)
 		# Glow, then the hot core.
-		draw_line(from, end, Color(0.45, 0.65, 1.0, 0.35 * fade), 7.0)
-		draw_line(from, end, Color(0.85, 0.93, 1.0, 0.9 * fade), 2.5)
+		draw_line(from, end, Color(0.45, 0.65, 1.0, 0.35 * fade), 11.0)
+		draw_line(from, end, Color(0.85, 0.93, 1.0, 0.9 * fade), 3.5)
 		draw_line(from, end, Color(1, 1, 1, fade), 1.0)
 		var shown := PackedVector2Array()
 		for i in _zig.size():
 			if float(i) / (_zig.size() - 1) <= grow:
 				shown.append(_zig[i])
 		if shown.size() >= 2:
-			draw_polyline(shown, Color(0.75, 0.9, 1.0, 0.85 * fade), 1.0)
+			draw_polyline(shown, Color(0.75, 0.9, 1.0, 0.85 * fade), 1.5)

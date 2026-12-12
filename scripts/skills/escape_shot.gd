@@ -7,8 +7,8 @@ class_name EscapeShot
 ## Can't be hit mid-jump. Needs a bow.
 
 const JUMP_DISTANCE := 72.0
-const JUMP_TIME := 0.3
-const JUMP_HEIGHT := 16.0
+const JUMP_TIME := 0.4
+const JUMP_HEIGHT := 38.0
 const BLAST_RADIUS := 38.0  # before attack size
 const BLAST_EFFECTIVENESS := 1.0  # of the arrow's hit
 const FIELD_RADIUS := 52.0

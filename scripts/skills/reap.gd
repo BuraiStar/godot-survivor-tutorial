@@ -4,9 +4,9 @@ class_name Reap
 ## hit; enemies caught by the tip of the blade (the outer part of its reach)
 ## take TIP_MULTIPLIER x damage. Needs an axe, sword or mace.
 
-const REACH := 64.0  # before attack size
+const REACH := 86.0  # before attack size
 const ARC := 140.0  # degrees
-const TIP_START := 0.66  # the outer third of the reach is the tip
+const TIP_START := 0.82  # the outer 18% of the reach is the tip
 const TIP_MULTIPLIER := 2.0
 const SWEEP := 0.14  # seconds for the blade to cross the arc
 
@@ -19,7 +19,7 @@ func _init() -> void:
 	damage_effectiveness = 0.9
 	weapon_speed_multiplier = 0.85
 	attack_type = AttackType.MELEE
-	attack_range = 58.0
+	attack_range = 75.0
 	mana_cost = 4.0
 
 
