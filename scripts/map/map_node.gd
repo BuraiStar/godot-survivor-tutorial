@@ -11,9 +11,9 @@ enum RoomType { START, MONSTER, ELITE, EVENT, BOSS, SHOP }
 enum Layout { OPEN, VERTICAL, HORIZONTAL, CROSSES, REAPER_CIRCLE, DIAGONAL_DOWN, DIAGONAL_UP, DIAGONAL_X }
 const LAYOUT_NAMES := {
 	Layout.OPEN: "Open Field",
-	Layout.VERTICAL: "Narrow Pass (vertical)",
-	Layout.HORIZONTAL: "Narrow Pass (horizontal)",
-	Layout.CROSSES: "Crossroads Maze",
+	Layout.VERTICAL: "Long Hall (vertical)",
+	Layout.HORIZONTAL: "Long Hall (horizontal)",
+	Layout.CROSSES: "Crossroads",
 	Layout.REAPER_CIRCLE: "The Reaping Circle",
 	Layout.DIAGONAL_DOWN: "Slanted Pass (top left to bottom right)",
 	Layout.DIAGONAL_UP: "Slanted Pass (top right to bottom left)",

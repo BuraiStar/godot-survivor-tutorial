@@ -26,20 +26,23 @@ const REPATH_TIME := 0.25
 ## How far (in squares) from the player the flow field reaches.
 const FLOW_RADIUS := 32
 
-## Layout settings (in squares).
-const CORRIDOR_HALF_WIDTH := 6   # VERTICAL: 12 squares wide
-const CORRIDOR_HALF_HEIGHT := 5  # HORIZONTAL: 10 squares tall
-const CROSS_PERIOD := 7          # CROSSES: one cross every 7 squares
-const CROSS_ARM := 3             # ... with paths 3 squares wide
+## Layout settings (in squares). Corridors are wider than the screen
+## (640x360): standing in the middle, the walls are half a screen past
+## its edges, so enemies come in from off-screen at the sides as well as
+## along the corridor.
+const CORRIDOR_HALF_WIDTH := 20   # VERTICAL: 40 squares (1280 px) wide
+const CORRIDOR_HALF_HEIGHT := 11  # HORIZONTAL: 22 squares (704 px) tall
+const CROSS_PERIOD := 12          # CROSSES: one cross every 12 squares
+const CROSS_ARM := 5              # ... with paths 5 squares (160 px) wide
 const ROCK_COUNT := 45
-const ROCK_COUNT_IN_CORRIDOR := 10
+const ROCK_COUNT_IN_CORRIDOR := 25
 ## No rocks this close (in squares) to where you start.
 const SAFE_RADIUS := 4
 
 ## REAPER_CIRCLE sizes (pixels): the hall's radius, how far out the
 ## pillars stand, and a pillar's radius (its round base).
 ## DIAGONAL_*: half the corridor's width, across it (pixels).
-const DIAGONAL_HALF_WIDTH := 170.0
+const DIAGONAL_HALF_WIDTH := 380.0
 
 const CIRCLE_RADIUS := 400.0
 const PILLAR_RING := 300.0

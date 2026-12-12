@@ -10,8 +10,19 @@ class_name EnemySpawner
 @export var interval_drop_per_minute: float = 0.4
 ## Stops spawning above this many enemies (performance).
 @export var max_enemies: int = 200
-## Distance from the player (screen is 640x360, so ~370 is just off-screen).
-@export var spawn_radius: float = 380.0
+## Enemies appear just outside the camera's view (a band this many
+## pixels wide past the screen's edges), never on screen.
+const SCREEN_HALF := Vector2(320, 180)
+const SPAWN_MARGIN := Vector2(70, 70)
+## Share of spawns from the left/right of the screen in a vertical corridor
+## (they come in from its wide sides), and from top/bottom in a horizontal one.
+const CORRIDOR_SIDE_SHARE := 0.75
+## Normal and magic enemies left further than this behind are moved to a
+## fresh spot just off-screen (checked every RECYCLE_TIME seconds), so a
+## long corridor keeps its crowd around you instead of trailing behind.
+const RECYCLE_DISTANCE := 760.0
+const RECYCLE_TIME := 1.0
+var _recycle_left := RECYCLE_TIME
 
 ## [enemy script, weight]. Higher weight = spawns more often.
 var spawn_table: Array = [
@@ -35,6 +46,10 @@ var _time_to_next: float = 0.0
 
 func _physics_process(delta: float) -> void:
 	elapsed += delta
+	_recycle_left -= delta
+	if _recycle_left <= 0.0:
+		_recycle_left = RECYCLE_TIME
+		_recycle_stragglers()
 	_time_to_next -= delta
 	if _time_to_next > 0.0:
 		return
@@ -50,15 +65,62 @@ func _physics_process(delta: float) -> void:
 		spawn(_pick_enemy(), at, _roll_type())
 
 
-## A random spot about spawn_radius from the player that isn't inside a wall
-## (Vector2.INF if none was found this time).
+## A random spot just outside the screen (in the band SPAWN_MARGIN wide
+## around it) that isn't inside a wall; Vector2.INF if none was found
+## this time. around: the player; the camera's view is used when there is
+## one (it lags the player a little).
 func find_spawn_point(around: Vector2) -> Vector2:
-	for attempt in 24:
-		var distance := spawn_radius * randf_range(0.8, 1.3)
-		var at := around + Vector2.RIGHT.rotated(randf() * TAU) * distance
+	var centre := around
+	var camera := get_viewport().get_camera_2d() if is_inside_tree() else null
+	if camera != null:
+		centre = camera.get_screen_center_position()
+	for attempt in 32:
+		var at := centre + _point_in_band()
 		if Arena.current == null or Arena.current.is_walkable(at, 8.0):
 			return at
 	return Vector2.INF
+
+
+## A random offset in the band just outside the screen, picked evenly by
+## area (so the long sides get more spawns than the short ones), except in
+## corridors (CORRIDOR_SIDE_SHARE).
+func _point_in_band() -> Vector2:
+	var inner := SCREEN_HALF + SPAWN_MARGIN * 0.25
+	var outer := SCREEN_HALF + SPAWN_MARGIN
+	# Left/right strips (full height) vs top/bottom strips (inner width).
+	var side_area := (outer.x - inner.x) * outer.y * 2.0
+	var cap_area := (outer.y - inner.y) * inner.x * 2.0
+	var side_share := side_area / (side_area + cap_area)
+	if Arena.current != null:
+		match Arena.current.layout:
+			MapNode.Layout.VERTICAL:
+				side_share = CORRIDOR_SIDE_SHARE
+			MapNode.Layout.HORIZONTAL:
+				side_share = 1.0 - CORRIDOR_SIDE_SHARE
+	var sign_ := 1.0 if randf() < 0.5 else -1.0
+	if randf() < side_share:
+		return Vector2(sign_ * randf_range(inner.x, outer.x), randf_range(-outer.y, outer.y))
+	return Vector2(randf_range(-inner.x, inner.x), sign_ * randf_range(inner.y, outer.y))
+
+
+## Moves ordinary enemies that fell far behind to a new spot just off
+## the screen (out of sight both before and after).
+func _recycle_stragglers() -> void:
+	var player := get_tree().get_first_node_in_group("player") as BaseCharacter
+	if player == null or player.health <= 0.0:
+		return
+	for node in get_tree().get_nodes_in_group("enemy"):
+		var enemy := node as Enemy
+		if enemy == null or enemy.health <= 0.0 or enemy.leash_radius > 0.0:
+			continue
+		if enemy.enemy_type != Enemy.EnemyType.NORMAL and enemy.enemy_type != Enemy.EnemyType.MAGIC:
+			continue
+		if enemy.global_position.distance_to(player.global_position) < RECYCLE_DISTANCE:
+			continue
+		var at := find_spawn_point(player.global_position)
+		if at != Vector2.INF:
+			enemy.global_position = at
+			enemy.velocity = Vector2.ZERO
 
 
 func get_spawn_interval() -> float:
