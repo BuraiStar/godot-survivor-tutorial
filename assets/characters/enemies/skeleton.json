@@ -1,0 +1,275 @@
+{
+ "frames": [
+  {
+   "filename": "idle 0",
+   "frame": {
+    "x": 0,
+    "y": 0,
+    "w": 42,
+    "h": 42
+   },
+   "duration": 100
+  },
+  {
+   "filename": "idle 1",
+   "frame": {
+    "x": 42,
+    "y": 0,
+    "w": 42,
+    "h": 42
+   },
+   "duration": 100
+  },
+  {
+   "filename": "idle 2",
+   "frame": {
+    "x": 84,
+    "y": 0,
+    "w": 42,
+    "h": 42
+   },
+   "duration": 100
+  },
+  {
+   "filename": "idle 3",
+   "frame": {
+    "x": 126,
+    "y": 0,
+    "w": 42,
+    "h": 42
+   },
+   "duration": 100
+  },
+  {
+   "filename": "idle 4",
+   "frame": {
+    "x": 168,
+    "y": 0,
+    "w": 42,
+    "h": 42
+   },
+   "duration": 100
+  },
+  {
+   "filename": "idle 5",
+   "frame": {
+    "x": 210,
+    "y": 0,
+    "w": 42,
+    "h": 42
+   },
+   "duration": 100
+  },
+  {
+   "filename": "idle 6",
+   "frame": {
+    "x": 252,
+    "y": 0,
+    "w": 42,
+    "h": 42
+   },
+   "duration": 100
+  },
+  {
+   "filename": "idle 7",
+   "frame": {
+    "x": 294,
+    "y": 0,
+    "w": 42,
+    "h": 42
+   },
+   "duration": 100
+  },
+  {
+   "filename": "walk 0",
+   "frame": {
+    "x": 0,
+    "y": 42,
+    "w": 42,
+    "h": 42
+   },
+   "duration": 100
+  },
+  {
+   "filename": "walk 1",
+   "frame": {
+    "x": 42,
+    "y": 42,
+    "w": 42,
+    "h": 42
+   },
+   "duration": 100
+  },
+  {
+   "filename": "walk 2",
+   "frame": {
+    "x": 84,
+    "y": 42,
+    "w": 42,
+    "h": 42
+   },
+   "duration": 100
+  },
+  {
+   "filename": "walk 3",
+   "frame": {
+    "x": 126,
+    "y": 42,
+    "w": 42,
+    "h": 42
+   },
+   "duration": 100
+  },
+  {
+   "filename": "walk 4",
+   "frame": {
+    "x": 168,
+    "y": 42,
+    "w": 42,
+    "h": 42
+   },
+   "duration": 100
+  },
+  {
+   "filename": "walk 5",
+   "frame": {
+    "x": 210,
+    "y": 42,
+    "w": 42,
+    "h": 42
+   },
+   "duration": 100
+  },
+  {
+   "filename": "walk 6",
+   "frame": {
+    "x": 252,
+    "y": 42,
+    "w": 42,
+    "h": 42
+   },
+   "duration": 100
+  },
+  {
+   "filename": "walk 7",
+   "frame": {
+    "x": 294,
+    "y": 42,
+    "w": 42,
+    "h": 42
+   },
+   "duration": 100
+  },
+  {
+   "filename": "attack 0",
+   "frame": {
+    "x": 0,
+    "y": 84,
+    "w": 42,
+    "h": 42
+   },
+   "duration": 80
+  },
+  {
+   "filename": "attack 1",
+   "frame": {
+    "x": 42,
+    "y": 84,
+    "w": 42,
+    "h": 42
+   },
+   "duration": 80
+  },
+  {
+   "filename": "attack 2",
+   "frame": {
+    "x": 84,
+    "y": 84,
+    "w": 42,
+    "h": 42
+   },
+   "duration": 80
+  },
+  {
+   "filename": "attack 3",
+   "frame": {
+    "x": 126,
+    "y": 84,
+    "w": 42,
+    "h": 42
+   },
+   "duration": 80
+  },
+  {
+   "filename": "attack 4",
+   "frame": {
+    "x": 168,
+    "y": 84,
+    "w": 42,
+    "h": 42
+   },
+   "duration": 80
+  },
+  {
+   "filename": "attack 5",
+   "frame": {
+    "x": 210,
+    "y": 84,
+    "w": 42,
+    "h": 42
+   },
+   "duration": 80
+  },
+  {
+   "filename": "attack 6",
+   "frame": {
+    "x": 252,
+    "y": 84,
+    "w": 42,
+    "h": 42
+   },
+   "duration": 80
+  },
+  {
+   "filename": "attack 7",
+   "frame": {
+    "x": 294,
+    "y": 84,
+    "w": 42,
+    "h": 42
+   },
+   "duration": 80
+  }
+ ],
+ "meta": {
+  "app": "tools/pixellab/pack_sheets.py",
+  "image": "skeleton.png",
+  "size": {
+   "w": 336,
+   "h": 126
+  },
+  "frameTags": [
+   {
+    "name": "idle",
+    "from": 0,
+    "to": 7,
+    "direction": "forward"
+   },
+   {
+    "name": "walk",
+    "from": 8,
+    "to": 15,
+    "direction": "forward"
+   },
+   {
+    "name": "attack",
+    "from": 16,
+    "to": 23,
+    "direction": "forward",
+    "priority": 10,
+    "interruptible": true
+   }
+  ],
+  "facesLeft": false
+ }
+}

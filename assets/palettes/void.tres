@@ -1,0 +1,12 @@
+[gd_resource type="Resource" script_class="SkillPalette" load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://scripts/vfx/skill_palette.gd" id="1_pal"]
+
+[sub_resource type="Gradient" id="Gradient_void"]
+offsets = PackedFloat32Array(0, 0.35, 0.7, 1)
+colors = PackedColorArray(0.06, 0.0, 0.12, 1, 0.38, 0.06, 0.6, 1, 0.88, 0.35, 0.95, 1, 1.0, 0.88, 1.0, 1)
+
+[resource]
+script = ExtResource("1_pal")
+palette_name = "Void"
+gradient = SubResource("Gradient_void")

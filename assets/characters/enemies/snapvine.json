@@ -1,0 +1,127 @@
+{
+ "frames": [
+  {
+   "filename": "move 0",
+   "frame": {
+    "x": 0,
+    "y": 0,
+    "w": 42,
+    "h": 42
+   },
+   "duration": 100
+  },
+  {
+   "filename": "move 1",
+   "frame": {
+    "x": 42,
+    "y": 0,
+    "w": 42,
+    "h": 42
+   },
+   "duration": 100
+  },
+  {
+   "filename": "move 2",
+   "frame": {
+    "x": 84,
+    "y": 0,
+    "w": 42,
+    "h": 42
+   },
+   "duration": 100
+  },
+  {
+   "filename": "move 3",
+   "frame": {
+    "x": 126,
+    "y": 0,
+    "w": 42,
+    "h": 42
+   },
+   "duration": 100
+  },
+  {
+   "filename": "move 4",
+   "frame": {
+    "x": 168,
+    "y": 0,
+    "w": 42,
+    "h": 42
+   },
+   "duration": 100
+  },
+  {
+   "filename": "move 5",
+   "frame": {
+    "x": 210,
+    "y": 0,
+    "w": 42,
+    "h": 42
+   },
+   "duration": 100
+  },
+  {
+   "filename": "attack 0",
+   "frame": {
+    "x": 252,
+    "y": 0,
+    "w": 42,
+    "h": 42
+   },
+   "duration": 100
+  },
+  {
+   "filename": "attack 1",
+   "frame": {
+    "x": 294,
+    "y": 0,
+    "w": 42,
+    "h": 42
+   },
+   "duration": 100
+  },
+  {
+   "filename": "attack 2",
+   "frame": {
+    "x": 336,
+    "y": 0,
+    "w": 42,
+    "h": 42
+   },
+   "duration": 100
+  },
+  {
+   "filename": "attack 3",
+   "frame": {
+    "x": 378,
+    "y": 0,
+    "w": 42,
+    "h": 42
+   },
+   "duration": 100
+  }
+ ],
+ "meta": {
+  "image": "snapvine.png",
+  "size": {
+   "w": 420,
+   "h": 42
+  },
+  "frameTags": [
+   {
+    "name": "move",
+    "from": 0,
+    "to": 5,
+    "direction": "forward"
+   },
+   {
+    "name": "attack",
+    "from": 6,
+    "to": 9,
+    "direction": "forward",
+    "priority": 10,
+    "interruptible": true
+   }
+  ]
+ }
+}

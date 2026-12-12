@@ -1,0 +1,101 @@
+{
+ "frames": [
+  {
+   "filename": "spin 0",
+   "frame": {
+    "x": 0,
+    "y": 0,
+    "w": 24,
+    "h": 24
+   },
+   "duration": 60
+  },
+  {
+   "filename": "spin 1",
+   "frame": {
+    "x": 24,
+    "y": 0,
+    "w": 24,
+    "h": 24
+   },
+   "duration": 60
+  },
+  {
+   "filename": "spin 2",
+   "frame": {
+    "x": 48,
+    "y": 0,
+    "w": 24,
+    "h": 24
+   },
+   "duration": 60
+  },
+  {
+   "filename": "spin 3",
+   "frame": {
+    "x": 72,
+    "y": 0,
+    "w": 24,
+    "h": 24
+   },
+   "duration": 60
+  },
+  {
+   "filename": "spin 4",
+   "frame": {
+    "x": 96,
+    "y": 0,
+    "w": 24,
+    "h": 24
+   },
+   "duration": 60
+  },
+  {
+   "filename": "spin 5",
+   "frame": {
+    "x": 120,
+    "y": 0,
+    "w": 24,
+    "h": 24
+   },
+   "duration": 60
+  },
+  {
+   "filename": "spin 6",
+   "frame": {
+    "x": 144,
+    "y": 0,
+    "w": 24,
+    "h": 24
+   },
+   "duration": 60
+  },
+  {
+   "filename": "spin 7",
+   "frame": {
+    "x": 168,
+    "y": 0,
+    "w": 24,
+    "h": 24
+   },
+   "duration": 60
+  }
+ ],
+ "meta": {
+  "app": "tools/pixellab/pack_sheets.py",
+  "image": "bone.png",
+  "size": {
+   "w": 192,
+   "h": 24
+  },
+  "frameTags": [
+   {
+    "name": "spin",
+    "from": 0,
+    "to": 7,
+    "direction": "forward"
+   }
+  ],
+  "facesLeft": false
+ }
+}

@@ -1,0 +1,236 @@
+{
+ "frames": [
+  {
+   "filename": "fireball-c 0.png",
+   "frame": {
+    "x": 0,
+    "y": 0,
+    "w": 20,
+    "h": 20
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 20,
+    "h": 20
+   },
+   "sourceSize": {
+    "w": 20,
+    "h": 20
+   },
+   "pivot": {
+    "x": 0.55,
+    "y": 0.5
+   },
+   "duration": 83
+  },
+  {
+   "filename": "fireball-c 1.png",
+   "frame": {
+    "x": 20,
+    "y": 0,
+    "w": 20,
+    "h": 20
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 20,
+    "h": 20
+   },
+   "sourceSize": {
+    "w": 20,
+    "h": 20
+   },
+   "pivot": {
+    "x": 0.55,
+    "y": 0.5
+   },
+   "duration": 83
+  },
+  {
+   "filename": "fireball-c 2.png",
+   "frame": {
+    "x": 40,
+    "y": 0,
+    "w": 20,
+    "h": 20
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 20,
+    "h": 20
+   },
+   "sourceSize": {
+    "w": 20,
+    "h": 20
+   },
+   "pivot": {
+    "x": 0.55,
+    "y": 0.5
+   },
+   "duration": 83
+  },
+  {
+   "filename": "fireball-c 3.png",
+   "frame": {
+    "x": 0,
+    "y": 20,
+    "w": 20,
+    "h": 20
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 20,
+    "h": 20
+   },
+   "sourceSize": {
+    "w": 20,
+    "h": 20
+   },
+   "pivot": {
+    "x": 0.55,
+    "y": 0.5
+   },
+   "duration": 83
+  },
+  {
+   "filename": "fireball-c 4.png",
+   "frame": {
+    "x": 20,
+    "y": 20,
+    "w": 20,
+    "h": 20
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 20,
+    "h": 20
+   },
+   "sourceSize": {
+    "w": 20,
+    "h": 20
+   },
+   "pivot": {
+    "x": 0.55,
+    "y": 0.5
+   },
+   "duration": 83
+  },
+  {
+   "filename": "fireball-c 5.png",
+   "frame": {
+    "x": 40,
+    "y": 20,
+    "w": 20,
+    "h": 20
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 20,
+    "h": 20
+   },
+   "sourceSize": {
+    "w": 20,
+    "h": 20
+   },
+   "pivot": {
+    "x": 0.55,
+    "y": 0.5
+   },
+   "duration": 83
+  },
+  {
+   "filename": "fireball-c 6.png",
+   "frame": {
+    "x": 0,
+    "y": 40,
+    "w": 20,
+    "h": 20
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 20,
+    "h": 20
+   },
+   "sourceSize": {
+    "w": 20,
+    "h": 20
+   },
+   "pivot": {
+    "x": 0.55,
+    "y": 0.5
+   },
+   "duration": 83
+  },
+  {
+   "filename": "fireball-c 7.png",
+   "frame": {
+    "x": 20,
+    "y": 40,
+    "w": 20,
+    "h": 20
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 20,
+    "h": 20
+   },
+   "sourceSize": {
+    "w": 20,
+    "h": 20
+   },
+   "pivot": {
+    "x": 0.55,
+    "y": 0.5
+   },
+   "duration": 83
+  }
+ ],
+ "meta": {
+  "app": "PixelLab VFX Creator",
+  "image": "fireball_c.png",
+  "format": "RGBA8888",
+  "size": {
+   "w": 60,
+   "h": 60
+  },
+  "scale": "1",
+  "anchor": {
+   "kind": "origin",
+   "x": 11,
+   "y": 10
+  },
+  "frameTags": [
+   {
+    "name": "fly",
+    "from": 0,
+    "to": 7,
+    "direction": "forward"
+   }
+  ],
+  "facesLeft": false
+ }
+}

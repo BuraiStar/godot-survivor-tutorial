@@ -1,0 +1,21 @@
+{
+ "kind": "standing",
+ "cell": [
+  24,
+  40
+ ],
+ "origin": [
+  12,
+  37
+ ],
+ "tip": [
+  12,
+  8
+ ],
+ "frames": 8,
+ "ember_box": [
+  4,
+  1
+ ],
+ "embers": true
+}
