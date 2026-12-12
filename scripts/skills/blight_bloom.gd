@@ -57,6 +57,9 @@ class Bloom extends Node2D:
 	var _age := 0.0
 	var _next_pulse := 0.3
 	var _pulse_flash := 0.0
+	## What's drawn eases towards growth; a bright ring flashes when it grows.
+	var _shown_growth := 1.0
+	var _grow_flash := 0.0
 	var _withering := -1.0
 	var _puffs: Array = []  # [offset, age]
 
@@ -70,6 +73,8 @@ class Bloom extends Node2D:
 	func _physics_process(delta: float) -> void:
 		_age += delta
 		_pulse_flash = maxf(_pulse_flash - delta * 3.0, 0.0)
+		_grow_flash = maxf(_grow_flash - delta * 2.0, 0.0)
+		_shown_growth = move_toward(_shown_growth, growth, delta * 0.6)
 		for puff in _puffs:
 			puff[1] += delta
 		_puffs = _puffs.filter(func(p): return p[1] < 1.0)
@@ -94,6 +99,8 @@ class Bloom extends Node2D:
 		for c in BaseCharacter.find_living_near(get_tree(), target_groups, global_position, r):
 			weapon.hit(c, weapon.get_damage())
 			if c.health <= 0.0:
+				if growth < BlightBloom.MAX_GROWTH:
+					_grow_flash = 1.0
 				growth = minf(growth + BlightBloom.GROWTH, BlightBloom.MAX_GROWTH)
 
 	func _draw() -> void:
@@ -101,18 +108,20 @@ class Bloom extends Node2D:
 		if _withering >= 0.0:
 			alpha = clampf(1.0 - (_age - _withering) / FADE, 0.0, 1.0)
 		var grow := clampf(_age / 0.3, 0.0, 1.0)
-		var r := radius * growth * grow
+		var r := radius * _shown_growth * grow
 		# The cloud.
 		draw_set_transform(Vector2.ZERO, 0.0, Vector2(1.0, 0.6))
 		draw_circle(Vector2.ZERO, r, Color(BlightBloom.BLIGHT, (0.12 + 0.15 * _pulse_flash) * alpha))
 		draw_arc(Vector2.ZERO, r, 0.0, TAU, 32, Color(BlightBloom.BLIGHT, 0.4 * alpha), 1.0)
+		if _grow_flash > 0.0:
+			draw_arc(Vector2.ZERO, r * (1.0 + 0.15 * (1.0 - _grow_flash)), 0.0, TAU, 40, Color(0.85, 1.0, 0.5, _grow_flash * alpha), 2.5)
 		draw_set_transform(Vector2.ZERO)
 		for puff in _puffs:
 			var t: float = puff[1]
 			draw_circle(puff[0] * Vector2(1.0, 0.6) + Vector2(0, -t * 10.0), 3.0 + t * 6.0,
 				Color(0.6, 0.9, 0.3, 0.35 * (1.0 - t) * alpha))
 		# The flower: a stem, petals opening and a glowing heart.
-		var s := 0.7 + 0.3 * growth
+		var s := 0.7 + 0.3 * _shown_growth + 0.15 * _grow_flash
 		var sway := sin(_age * 2.0) * 1.5
 		draw_line(Vector2(0, 2), Vector2(sway, -10 * s), Color(0.25, 0.45, 0.15, alpha), 2.0)
 		draw_colored_polygon(PackedVector2Array([Vector2(0, -2), Vector2(-6, -5), Vector2(-1, -6)]), Color(0.3, 0.55, 0.2, alpha))
