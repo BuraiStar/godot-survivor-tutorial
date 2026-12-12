@@ -35,6 +35,7 @@ const SKILLS := [
 	["Frost Cone", "res://scripts/skills/frost_cone.gd", "Draw for 0.2s, then loose a very thin,\nvery long cone of frost. Cold damage,\na deep chill (60% slow for 3s) and a\nbig push towards freezing.", "Ranger"],
 	["Tornado Shot", "res://scripts/skills/tornado_shot.gd", "An arrow that whips up a tornado where\nit lands. For 4s it wanders in loose,\nrandom circles, hitting enemies it\npasses through. Up to 3 at once.", "Ranger"],
 	["Lightning Shot", "res://scripts/skills/lightning_shot.gd", "A lightning arrow. When it hits, the\nlightning bursts on through the enemy\nin a cone, hitting everyone inside for\nthe same damage. Can shock.", "Ranger"],
+	["Toxic Wave", "res://scripts/skills/toxic_wave.gd", "Shoot a poison arrow into the ground: a\nwave of sludge rolls out along your aim,\nhitting and poisoning every enemy it\npasses (chaos damage). It leaves a trail\nof poison puddles for 2.5s that poison\nanyone standing in them.", "Ranger"],
 	["Heavy Strike", "res://scripts/skills/heavy_strike.gd", "A slow, heavy melee hit.", "Barbarian"],
 	["Cleave", "res://scripts/skills/cleave.gd", "Hits the target and enemies around it.", "Barbarian"],
 	["Leap Slam", "res://scripts/skills/leap_slam.gd", "Leap to an enemy and slam the ground,\nhitting all around and knocking them\nback (80% x the enemy's knockback\nchance; bosses never). Can't be hit\nin the air.", "Barbarian"],
