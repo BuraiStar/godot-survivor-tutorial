@@ -242,6 +242,17 @@ func character_update(delta: float) -> void:
 		modifier.update(self, delta)
 
 
+## Stuns are shorter on tougher enemies.
+const STUN_MULTIPLIER := {
+	EnemyType.NORMAL: 1.0, EnemyType.MAGIC: 0.85, EnemyType.RARE: 0.65,
+	EnemyType.UNIQUE: 0.45, EnemyType.BOSS: 0.25,
+}
+
+
+func get_stun_multiplier() -> float:
+	return STUN_MULTIPLIER.get(enemy_type, 1.0)
+
+
 func apply_chill(amount: float, duration: float) -> void:
 	if freeze_immune_time > 0.0 or is_frozen():
 		return  # just broke out of the ice: chill doesn't take for a while

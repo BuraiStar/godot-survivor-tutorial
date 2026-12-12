@@ -859,6 +859,17 @@ func _physics_process(delta: float) -> void:
 			frozen_time = 0.0
 			on_thaw()
 		return
+	if stun_time > 0.0:
+		# Stunned: no walking, thinking or attacking, but a shove still
+		# carries it along (Punt, Earth Wall push it, then it's dazed).
+		stun_time -= delta
+		velocity = _knockback_velocity if _knockback_time > 0.0 else Vector2.ZERO
+		move_and_slide()
+		if _knockback_time > 0.0:
+			_update_knockback(delta)
+		if animator != null:
+			animator.update(delta, Vector2.ZERO, get_facing_x())
+		return
 	if is_leaping():
 		_update_leap(delta)
 	elif _knockback_time > 0.0:
@@ -933,6 +944,29 @@ func apply_chill(amount: float, duration: float) -> void:
 
 func is_frozen() -> bool:
 	return frozen_time > 0.0
+
+
+## Stunned: can't move, think or attack (stars spin over its head).
+var stun_time := 0.0
+
+
+func is_stunned() -> bool:
+	return stun_time > 0.0
+
+
+## Stuns for duration seconds x get_stun_multiplier() (a longer stun
+## replaces a shorter one).
+func apply_stun(duration: float) -> void:
+	duration *= get_stun_multiplier()
+	if duration <= 0.0 or health <= 0.0:
+		return
+	stun_time = maxf(stun_time, duration)
+	StunStars.attach(self)
+
+
+## How long stuns last on this character (Enemy: shorter for tougher ones).
+func get_stun_multiplier() -> float:
+	return 1.0
 
 
 ## Freezes this character solid for duration seconds (a block of ice that
