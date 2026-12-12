@@ -54,6 +54,9 @@ class Eruption extends Node:
 	var fallback_damage := 5.0
 	var _time := 0.0
 	var _next := 0.15
+	## Random spires step round him by the golden angle (plus a little
+	## jitter), so a few in a row spread out instead of clumping on a side.
+	var _turn := randf() * TAU
 
 	func _physics_process(delta: float) -> void:
 		_time += delta
@@ -73,7 +76,8 @@ class Eruption extends Node:
 		for attempt in 8:
 			if at != Vector2.INF and (Arena.current == null or Arena.current.is_walkable(at, 6.0)):
 				break
-			at = centre + Vector2.RIGHT.rotated(randf() * TAU) * sqrt(randf()) * EarthenRoar.RADIUS
+			_turn += 2.39996 + randf_range(-0.35, 0.35)
+			at = centre + Vector2.RIGHT.rotated(_turn) * sqrt(randf_range(0.04, 1.0)) * EarthenRoar.RADIUS
 		if at == Vector2.INF:
 			return
 		var spire := FlameSpire.new()

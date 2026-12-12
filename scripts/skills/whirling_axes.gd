@@ -2,13 +2,14 @@ extends Weapon
 class_name WhirlingAxes
 ## Skill gem (Barbarian): AXES axes spin around him for DURATION seconds,
 ## hitting every enemy they touch (each axe hits the same enemy at most
-## every HIT_COOLDOWN seconds). Recast when they run out and an enemy is
+## every HIT_COOLDOWN seconds). Attack speed makes them spin faster and
+## hit more often. Recast when they run out and an enemy is
 ## near. Needs an axe, sword or mace.
 
 const AXES := 3
 const DURATION := 6.0
 const ORBIT_RADIUS := 40.0  # before attack size
-const ORBIT_SPEED := 4.2  # radians per second round him
+const ORBIT_SPEED := 7.5  # radians per second round him, before attack speed
 const AXE_HIT_RADIUS := 11.0
 const HIT_COOLDOWN := 0.4
 
@@ -60,6 +61,8 @@ class Orbit extends Node2D:
 	var target_groups: Array = []
 	var fallback_damage := 5.0
 	var _age := 0.0
+	var _angle := 0.0  # how far round they've gone
+	var _cooldown := WhirlingAxes.HIT_COOLDOWN
 	var _last_hit := {}  # "axe index:enemy id" -> time of last hit
 
 	func _ready() -> void:
@@ -68,6 +71,9 @@ class Orbit extends Node2D:
 
 	func _physics_process(delta: float) -> void:
 		_age += delta
+		var speed: float = weapon.get_animation_speed() if is_instance_valid(weapon) and weapon.get_wielder() != null else 1.0
+		_angle += delta * WhirlingAxes.ORBIT_SPEED * speed
+		_cooldown = WhirlingAxes.HIT_COOLDOWN / speed
 		if _age >= WhirlingAxes.DURATION + FADE or not is_instance_valid(source) or source.health <= 0.0:
 			queue_free()
 			return
@@ -82,7 +88,7 @@ class Orbit extends Node2D:
 		return r
 
 	func _axe_offset(i: int) -> Vector2:
-		var angle := _age * WhirlingAxes.ORBIT_SPEED + TAU * i / WhirlingAxes.AXES
+		var angle := _angle + TAU * i / WhirlingAxes.AXES
 		# Flattened a little: a circle on the ground seen at an angle.
 		return Vector2(cos(angle), sin(angle) * 0.75) * _current_radius()
 
@@ -92,7 +98,7 @@ class Orbit extends Node2D:
 			var at := global_position + _axe_offset(i)
 			for c in BaseCharacter.find_living_near(get_tree(), target_groups, at, hit_radius):
 				var key := "%d:%d" % [i, c.get_instance_id()]
-				if _age - float(_last_hit.get(key, -10.0)) < WhirlingAxes.HIT_COOLDOWN:
+				if _age - float(_last_hit.get(key, -10.0)) < _cooldown:
 					continue
 				_last_hit[key] = _age
 				var damage := fallback_damage
@@ -113,8 +119,8 @@ class Orbit extends Node2D:
 			var at := _axe_offset(i)
 			# A faint blur arc behind each axe.
 			for k in range(1, 4):
-				var back := Vector2(cos(_age * WhirlingAxes.ORBIT_SPEED + TAU * i / WhirlingAxes.AXES - k * 0.12),
-					sin(_age * WhirlingAxes.ORBIT_SPEED + TAU * i / WhirlingAxes.AXES - k * 0.12) * 0.75) * _current_radius()
+				var back := Vector2(cos(_angle + TAU * i / WhirlingAxes.AXES - k * 0.12),
+					sin(_angle + TAU * i / WhirlingAxes.AXES - k * 0.12) * 0.75) * _current_radius()
 				draw_circle(back, 5.0 - k, Color(0.85, 0.9, 1.0, 0.18 * alpha / k))
 			draw_set_transform(at, _age * SPIN + i, Vector2.ONE)
 			draw_texture(AXE, -size / 2.0, Color(1, 1, 1, alpha))

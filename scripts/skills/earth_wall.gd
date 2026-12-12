@@ -9,13 +9,16 @@ class_name EarthWall
 
 ## Wall size before attack size: its length (along the ground), how tall it
 ## stands (= how far it reaches when it falls) and how thick it is.
-const LENGTH := 120.0
-const HEIGHT := 86.0
-const THICKNESS := 14.0
+const LENGTH := 160.0
+const HEIGHT := 112.0
+const THICKNESS := 20.0
 ## Looks for a group within this of the target; neighbours this close count.
 const SEARCH := 130.0
-const GROUP_RADIUS := 55.0
-const PUSH := 34.0
+const GROUP_RADIUS := 65.0
+## Enemies on its foot line are thrown this far sideways, in a little hop.
+const PUSH := 46.0
+const PUSH_TIME := 0.3
+const PUSH_HOP := 16.0
 const PUSH_STUN := 1.2
 const CRUSH_STUN := 1.5
 
@@ -94,6 +97,7 @@ class Wall extends Node2D:
 	var _age := 0.0
 	var _landed := false
 	var _pushed := {}  # instance id -> true (shoved once)
+	var _hops: Array = []  # [character, seconds into its hop]
 	var _bricks: Array[Vector3] = []  # crack lines across the face: u, v, length
 
 	func _ready() -> void:
@@ -109,6 +113,7 @@ class Wall extends Node2D:
 		_age += delta
 		if _age < RISE + 0.05:
 			_shove()
+		_update_hops(delta)
 		if not _landed and _age >= RISE + STAND + FALL:
 			_landed = true
 			_crash()
@@ -119,15 +124,36 @@ class Wall extends Node2D:
 	## Anyone standing where it rises is pushed off its foot line (to
 	## whichever side they're on) and stunned.
 	func _shove() -> void:
-		var reach := thickness / 2.0 + 8.0
+		var reach := thickness / 2.0 + 14.0
 		for c in BaseCharacter.find_living_near(get_tree(), target_groups, global_position, length / 2.0 + reach):
 			var offset := c.global_position - global_position
 			if absf(offset.x) > reach or absf(offset.y) > length / 2.0 or _pushed.has(c.get_instance_id()):
 				continue
 			_pushed[c.get_instance_id()] = true
 			var away := signf(offset.x) if absf(offset.x) > 0.5 else -side
-			c.apply_knockback(Vector2(away, 0), EarthWall.PUSH, 0.0, false, 0.2)
+			c.apply_knockback(Vector2(away, 0), EarthWall.PUSH, 0.0, false, EarthWall.PUSH_TIME)
 			c.apply_stun(EarthWall.PUSH_STUN)
+			_hops.append([c, 0.0])
+			var dust := HeroAnimator.sheet_frames(DUST_SHEET)
+			VfxBurst.spawn(get_parent(), c.global_position, dust["frames"], dust["fps"], 0.35, true)
+
+	## Shoved enemies are flung up a little and land beside the wall.
+	func _update_hops(delta: float) -> void:
+		for i in range(_hops.size() - 1, -1, -1):
+			var c: BaseCharacter = _hops[i][0]
+			_hops[i][1] += delta
+			var t: float = _hops[i][1] / EarthWall.PUSH_TIME
+			if not is_instance_valid(c) or c.health <= 0.0 or t >= 1.0:
+				if is_instance_valid(c):
+					c.air_lift = 0.0
+				_hops.remove_at(i)
+				continue
+			c.air_lift = sin(PI * t) * EarthWall.PUSH_HOP
+
+	func _exit_tree() -> void:
+		for h in _hops:
+			if is_instance_valid(h[0]):
+				h[0].air_lift = 0.0
 
 	## Lands flat: everything under it is crushed and stunned.
 	func _crash() -> void:

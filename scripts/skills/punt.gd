@@ -12,7 +12,10 @@ const KICK_RANGE := 190.0
 const GROUP_RADIUS := 50.0
 ## With no group: kicked this far.
 const LONE_DISTANCE := 90.0
-const FLIGHT_TIME := 0.32
+const FLIGHT_TIME := 0.6
+## How high (px) and how much bigger (x) the kicked enemy gets at the top.
+const LIFT := 34.0
+const LIFT_SCALE := 1.45
 ## The crash's radius before attack size, and its damage next to the kick's.
 const CRASH_RADIUS := 42.0
 const CRASH_EFFECTIVENESS := 1.6
@@ -67,6 +70,7 @@ func attack(target: BaseCharacter) -> void:
 		target.apply_knockback(direction, distance, 0.0, false, FLIGHT_TIME)
 		target.apply_stun(FLIGHT_TIME + 0.1)  # no walking off mid-air
 		flight.time_left = FLIGHT_TIME
+		flight.flight_time = FLIGHT_TIME
 	flight.last_position = target.global_position
 	world.add_child(flight)
 	var look := HeroAnimator.sheet_frames(IMPACT_SHEET)
@@ -85,6 +89,7 @@ class Flight extends Node2D:
 	var target_groups: Array = []
 	var palette: SkillPalette
 	var time_left := 0.0
+	var flight_time := 0.0
 	var last_position := Vector2.ZERO
 	var _trail: Array[Vector2] = []
 
@@ -94,14 +99,37 @@ class Flight extends Node2D:
 	func _physics_process(delta: float) -> void:
 		if is_instance_valid(target) and target.health > 0.0:
 			last_position = target.global_position
-		_trail.push_front(last_position)
+			_pose(1.0 - time_left / flight_time if flight_time > 0.0 else 1.0)
+		elif is_instance_valid(target):
+			_pose(1.0)  # died mid-air: back on the ground
+		var lift: float = target.air_lift if is_instance_valid(target) else 0.0
+		_trail.push_front(last_position - Vector2(0, lift))
 		if _trail.size() > 8:
 			_trail.pop_back()
 		time_left -= delta
 		queue_redraw()
 		if time_left <= 0.0:
+			if is_instance_valid(target):
+				_pose(1.0)
 			_crash()
 			queue_free()
+
+	## Kicked up fast, hangs in the air (big, as if near the camera), then
+	## slams down. t runs 0 -> 1 over the flight.
+	func _pose(t: float) -> void:
+		var h: float
+		if t >= 1.0:
+			h = 0.0
+		elif t < 0.3:
+			var u := t / 0.3
+			h = 1.0 - (1.0 - u) * (1.0 - u)  # ease out going up
+		elif t < 0.75:
+			h = 1.0 + 0.08 * sin((t - 0.3) / 0.45 * PI)  # floating
+		else:
+			var u := (t - 0.75) / 0.25
+			h = 1.0 - u * u  # ease in coming down
+		target.air_lift = h * Punt.LIFT
+		target.air_scale = 1.0 + h * (Punt.LIFT_SCALE - 1.0)
 
 	func _crash() -> void:
 		var world := get_parent()

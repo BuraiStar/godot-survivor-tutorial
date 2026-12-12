@@ -869,6 +869,7 @@ func _physics_process(delta: float) -> void:
 			_update_knockback(delta)
 		if animator != null:
 			animator.update(delta, Vector2.ZERO, get_facing_x())
+		_animate_sprite(delta)
 		return
 	if is_leaping():
 		_update_leap(delta)
@@ -1485,6 +1486,10 @@ const DASH_TILT := 0.4       ## radians it leans while dashing
 
 var _anim_time := 0.0
 var _sprite_base_position = null  # Vector2 once known
+var _sprite_base_scale = null  # Vector2 once known
+## Thrown through the air (Punt): sprite lifted this many px and scaled up.
+var air_lift := 0.0
+var air_scale := 1.0
 var _shadow: CharacterShadow
 
 
@@ -1497,6 +1502,7 @@ func _animate_sprite(delta: float) -> void:
 		return
 	if _sprite_base_position == null:
 		_sprite_base_position = sprite.position
+		_sprite_base_scale = sprite.scale
 	if _shadow == null and sprite.texture != null:
 		_shadow = CharacterShadow.new()
 		# Sized from the visible pixels (hero art has empty space around it).
@@ -1514,6 +1520,11 @@ func _animate_sprite(delta: float) -> void:
 	var target_rotation := 0.0
 	var target_offset := 0.0
 	var follow := 1.0 - exp(-delta * 18.0)
+	sprite.scale = _sprite_base_scale * air_scale
+	if air_lift > 0.0:
+		sprite.rotation = lerpf(sprite.rotation, 0.0, follow)
+		sprite.position.y = _sprite_base_position.y - air_lift
+		return
 	if is_leaping():
 		sprite.rotation = lerpf(sprite.rotation, 0.0, follow)
 		sprite.position.y = _sprite_base_position.y - get_leap_offset()
