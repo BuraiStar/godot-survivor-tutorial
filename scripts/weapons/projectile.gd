@@ -41,6 +41,11 @@ var explode_radius := 0.0
 const RICOCHET_RANGE := 160.0
 
 var _already_hit: Array[BaseCharacter] = []
+## Skills react to their arrows: on_hit(projectile, target, damage) after each
+## hit, on_end(position, last_target_or_null) once when it stops for good.
+var on_hit := Callable()
+var on_end := Callable()
+var _last_target: BaseCharacter
 
 var _distance_travelled: float = 0.0
 
@@ -96,6 +101,9 @@ func _physics_process(delta: float) -> void:
 			source.on_hit(target, damage)
 			source.on_projectile_hit(self, target, damage)
 		_already_hit.append(target)
+		_last_target = target
+		if on_hit.is_valid():
+			on_hit.call(self, target, damage)
 		if ricochets > 0 and _bounce_from(target):
 			return
 		if pierce != 0:
@@ -119,6 +127,10 @@ func _play_hit_effect(at = null) -> void:
 
 
 func _explode() -> void:
+	if on_end.is_valid():
+		var callback := on_end
+		on_end = Callable()  # only once
+		callback.call(global_position, _last_target if is_instance_valid(_last_target) else null)
 	if explode_radius <= 0.0 or get_parent() == null:
 		return
 	var radius := explode_radius

@@ -201,6 +201,8 @@ func _draw() -> void:
 	match look:
 		"totem":
 			_draw_totem()
+		"flame_totem":
+			_draw_flame_totem()
 		"statue":
 			_draw_statue()
 		"spirit":
@@ -223,6 +225,22 @@ func _draw_totem() -> void:
 	draw_rect(Rect2(-2, -4, 4, 1), Color(0.15, 0.08, 0.05))
 	var glow := 0.5 + 0.5 * sin(_time * 4.0)
 	draw_arc(Vector2(0, 6), 7.0, 0.0, TAU, 16, Color(1.0, 0.7, 0.3, 0.25 + 0.2 * glow), 1.0)
+
+
+## A stone pillar with a burning brazier on top (Flame Totems).
+func _draw_flame_totem() -> void:
+	draw_circle(Vector2(0, 7), 5.5, Color(0, 0, 0, 0.35))
+	draw_rect(Rect2(-4, -10, 8, 17), Color(0.42, 0.38, 0.36))
+	draw_rect(Rect2(-4, -10, 8, 17), Color(0.2, 0.17, 0.16), false, 1.0)
+	draw_rect(Rect2(-3, -3, 6, 1), Color(0.95, 0.45, 0.15))  # glowing carved band
+	draw_rect(Rect2(-3, 2, 6, 1), Color(0.95, 0.45, 0.15))
+	draw_rect(Rect2(-6, -13, 12, 3), Color(0.3, 0.26, 0.25))  # the bowl
+	var flicker := sin(_time * 13.0) * 1.0
+	var flicker2 := sin(_time * 9.0 + 1.3) * 1.0
+	draw_colored_polygon(PackedVector2Array([Vector2(-5, -13), Vector2(5, -13), Vector2(1 + flicker2, -22 - flicker), Vector2(-1, -18)]),
+		Color(1.0, 0.45, 0.12, 0.9))
+	draw_colored_polygon(PackedVector2Array([Vector2(-3, -13), Vector2(3, -13), Vector2(flicker * 0.5, -18 - flicker2)]),
+		Color(1.0, 0.85, 0.4, 0.95))
 
 
 ## A small stone statue on a plinth.
