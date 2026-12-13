@@ -35,7 +35,7 @@ func _ready() -> void:
 	spacer.custom_minimum_size.y = 12
 	column.add_child(spacer)
 
-	_add_button(column, "Play", func(): SceneTransition.change_scene(RunState.HERO_SELECT_SCENE))
+	_add_button(column, "Play", func(): SceneTransition.change_scene(RunState.HUB_SCENE))
 	_add_button(column, "Ascension", func(): add_child(AscensionMenu.create()))
 	_add_button(column, "Options", func(): add_child(OptionsMenu.new()))
 	_add_button(column, "Exit", func(): get_tree().quit())

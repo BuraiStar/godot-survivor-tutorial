@@ -23,6 +23,6 @@ func _ready() -> void:
 	box.add_child(coins)
 	MenuHelpers.add_button(box, "Ascension Tree", func(): add_child(AscensionMenu.create(hero_name)))
 	MenuHelpers.add_button(box, "New Run", func():
-		SceneTransition.change_scene(RunState.HERO_SELECT_SCENE, RunState.end_run))
+		SceneTransition.change_scene(RunState.HUB_SCENE, RunState.end_run))
 	MenuHelpers.add_button(box, "Main Menu", func():
 		SceneTransition.change_scene(RunState.MAIN_MENU_SCENE, RunState.end_run))
