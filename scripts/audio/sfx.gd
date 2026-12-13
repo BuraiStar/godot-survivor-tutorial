@@ -138,9 +138,15 @@ static func skill_sound(weapon: Weapon) -> String:
 	return "cast_" + weapon.weapon_name.to_lower().replace(" ", "_").replace("'", "")
 
 
+## Bow skills that don't loose an arrow from the string (no twang).
+const NO_TWANG := ["Boomerang Glaive"]
+
+
 ## The sound of a skill or weapon attack going off. Your own skills (and
 ## your clones', totems' and minions') get their own sound; a weapon with no
-## skill sound gets a bow / melee / spell one; monsters get a quiet swing or shot.
+## skill sound gets a melee / spell one; monsters get a quiet swing or shot.
+## Every bow shot also twangs one of 8 bow strings (bow_twang_1..8); the
+## skill's own sound is its flavour on top (fire, frost, the arrow's whiz).
 static func skill(weapon: Weapon) -> void:
 	var wielder := weapon.get_wielder()
 	if wielder == null or weapon.tags.has(SkillTags.Tag.AURA):
@@ -151,16 +157,16 @@ static func skill(weapon: Weapon) -> void:
 		play_at("enemy_shot" if ranged else "enemy_attack", at, -12.0, 0.1, 0.12)
 		return
 	var volume := 0.0 if wielder.is_in_group("player") else -7.0
+	var bow := weapon.tags.has(SkillTags.Tag.BOW) and not NO_TWANG.has(weapon.weapon_name)
+	if bow:
+		play_at("bow_twang", at, volume - 2.0, 0.03, 0.05)
 	var sound := skill_sound(weapon)
 	if not has_sound(sound):
-		if weapon.tags.has(SkillTags.Tag.BOW):
-			sound = "weapon_bow"
-		elif weapon.attack_type == Weapon.AttackType.MELEE:
-			sound = "weapon_melee"
-		else:
-			sound = "weapon_spell"
+		if bow:
+			return  # a plain bow shot: the twang is the sound
+		sound = "weapon_melee" if weapon.attack_type == Weapon.AttackType.MELEE else "weapon_spell"
 		volume -= 4.0
-	play_at(sound, at, volume - 3.0, 0.05, 0.07)
+	play_at(sound, at, volume - (7.0 if bow else 3.0), 0.05, 0.07)
 
 
 ## An enemy (or you) being hit: by damage type, plus a crunch for crits.

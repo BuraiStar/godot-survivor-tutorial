@@ -290,6 +290,71 @@ def metal(freq=420, d=0.6):
                (0, butter(noise(0.02), "high", 3000) * env(0.02, 0.0005), 0.6))
 
 
+def air(d=0.35, string=150, whiz=1.0):
+    """The arrow leaving, without the string (the twang is its own sound,
+    bow_twang, played with every bow shot)."""
+    return mix(d, (0.02, whoosh(0.22, 2500, 1200, 1.5, 0.3), 0.5 * whiz))
+
+
+def bend(x, ratio_start, ratio_end):
+    """Pitch-bends a sound by resampling: playback speed glides between the ratios."""
+    speed = np.linspace(ratio_start, ratio_end, len(x))
+    pos = np.cumsum(speed)
+    pos = pos[pos < len(x) - 1]
+    return np.interp(pos, np.arange(len(x)), x)
+
+
+def twang(kind):
+    """8 bow strings. Each: a nock click, the string (Karplus-Strong), a
+    wooden body knock and the string slapping the bracer, tuned differently."""
+    click = lambda hp=2000, d=0.012: butter(noise(d), "high", hp) * env(d, 0.0005)
+    knock = lambda f=180, d=0.08: thump(d, f, f * 0.6, 8)
+    slap = lambda d=0.03: butter(noise(d), "band", (700, 3500)) * env(d, 0.0008)
+    if kind == 1:  # longbow: low, long ring
+        return mix(0.6, (0, click(), 0.5), (0, pluck(110, 0.6, 0.997) * env(0.6, 0.001, shape=2.5), 1.0), (0, knock(150), 0.4))
+    if kind == 2:  # short bow: high and quick
+        return mix(0.3, (0, click(3000), 0.5), (0, pluck(195, 0.3, 0.990) * env(0.3, 0.001, shape=4), 1.0), (0.004, slap(), 0.4))
+    if kind == 3:  # heavy war bow: deep, a creak and a thud
+        creak = svf(osc(glide(90, 60, 0.12), 0.12, "saw"), 600, 3.0, "bp") * swell(0.12, 0.7)
+        return mix(0.7, (0, creak, 0.25), (0.1, click(1500), 0.6), (0.1, pluck(92, 0.55, 0.996) * env(0.55, 0.001, shape=3), 1.0), (0.1, knock(120, 0.12), 0.7))
+    if kind == 4:  # recurve: bright and snappy, a hard slap
+        return mix(0.4, (0, click(2500), 0.6), (0, drive(pluck(150, 0.35, 0.993), 1.8) * env(0.35, 0.001, shape=4), 0.9), (0.003, slap(0.04), 0.8))
+    if kind == 5:  # composite: twangy, the pitch sags as it settles
+        return mix(0.5, (0, click(), 0.5), (0, bend(pluck(170, 0.55, 0.996), 1.12, 0.94)[:n(0.45)] * env(0.45, 0.001, shape=3), 1.0), (0, knock(200), 0.3))
+    if kind == 6:  # hunting bow: soft and muffled
+        return mix(0.4, (0, click(1200), 0.3), (0, butter(pluck(130, 0.4, 0.993), "low", 1400) * env(0.4, 0.002, shape=3), 1.2), (0, knock(140, 0.1), 0.5))
+    if kind == 7:  # tight crisp string: very short, mostly the click
+        return mix(0.22, (0, click(3500, 0.02), 0.9), (0, pluck(220, 0.22, 0.985) * env(0.22, 0.0005, shape=5), 0.8), (0.002, slap(0.02), 0.5))
+    # 8: deep twang with a buzzing string
+    buzz = pluck(100, 0.55, 0.996)
+    buzz = buzz + 0.35 * np.sign(buzz) * (np.abs(buzz) > 0.3)
+    return mix(0.55, (0, click(), 0.5), (0, butter(buzz, "low", 3500) * env(0.55, 0.001, shape=3), 0.9), (0, knock(160), 0.4))
+
+
+def blast(kind):
+    """8 explosion bodies; elemental blasts add their own layer on top."""
+    if kind == 1:  # deep boom, long rumble
+        return mix(1.4, (0, boom(1.0, 1.3, 1800), 1.0), (0.05, rumble(1.3, 34), 0.6), (0, thump(0.6, 80, 26), 0.8))
+    if kind == 2:  # sharp crack-bang, short
+        crack = butter(noise(0.05), "high", 2500) * env(0.05, 0.0003, shape=6)
+        return mix(0.7, (0, crack, 1.0), (0, boom(0.5, 0.8, 6000), 0.8), (0, thump(0.2, 180, 60), 0.6))
+    if kind == 3:  # debris: rocks and grit raining down after
+        return mix(1.5, (0, boom(0.7, 1.0, 3000), 0.9), (0.08, crackle(1.3, 110, 600, 5000, amp_env=env(1.3, 0.1, shape=2.5)), 0.8), (0.3, crackle(1.0, 40, 200, 1200, amp_env=env(1.0, 0.1, shape=2)), 0.5))
+    if kind == 4:  # double: two booms close together
+        return mix(1.1, (0, boom(0.6, 0.9, 3500), 0.8), (0.11, boom(0.9, 1.2, 2200), 1.0))
+    if kind == 5:  # muffled, far away, echoing
+        x = butter(boom(1.0, 1.2, 1200), "low", 700)
+        return echo(x, 0.18, 0.3, 2)
+    if kind == 6:  # huge, with a long tail
+        return reverb(mix(1.8, (0, boom(1.4, 1.5, 3000), 1.0), (0, thump(0.9, 70, 22), 1.0), (0.05, rumble(1.7, 30), 0.7)), 0.4, 1.2)
+    if kind == 7:  # punchy and compact
+        snap = butter(noise(0.12), "band", (900, 6000)) * env(0.12, 0.001, shape=5)
+        return mix(0.5, (0, snap, 0.9), (0, thump(0.3, 160, 55, 6), 1.0), (0, butter(noise(0.3, "brown"), "low", 900) * env(0.3, 0.002, shape=5), 0.7))
+    # 8: blast that sizzles out
+    hiss = butter(noise(1.2), "high", 3000) * swell(1.2, 0.15, 1.0)
+    return mix(1.3, (0, boom(0.7, 1.0, 4000), 1.0), (0.08, butter(hiss, "low", 7000), 0.2), (0.1, crackle(1.0, 90, 3000, 9000, amp_env=env(1.0, 0.05, shape=2)), 0.4))
+
+
 def chime(freqs, d=0.6, gap=0.05, wave="sine"):
     parts = []
     for i, f in enumerate(freqs):
@@ -405,27 +470,27 @@ def S():
     s["cast_starfall_lance"] = lambda: mix(1.4, (0, riser(0.35, 800, 3000, "tri"), 0.5), (0.3, chime([1046, 1318, 1568, 2093], 0.9, 0.03), 0.6), (0.3, boom(0.8, 0.6, 6000), 0.6), (0.3, shimmer(1.0, 3000, 9000), 0.5))
 
     # ---------------- Ranger ----------------
-    s["cast_power_shot"] = lambda: mix(0.5, (0, bow(0.45, 110, 1.4), 1.0), (0, thump(0.1, 200, 100), 0.4))
-    s["cast_split_shot"] = lambda: mix(0.5, (0, bow(0.4, 160), 0.9), (0.03, whoosh(0.18, 3000, 1500, 1.6, 0.3), 0.4), (0.05, whoosh(0.18, 2600, 1300, 1.6, 0.3), 0.4))
-    s["cast_mirror_shot"] = lambda: mix(0.5, (0, bow(0.4, 170), 0.9), (0.05, chime([1760, 2349], 0.3, 0.04), 0.3))
-    s["cast_burning_arrow"] = lambda: mix(0.6, (0, bow(0.4, 150), 0.8), (0.02, fire_burst(0.45, 500, 1500, 0.6), 0.6))
-    s["cast_arrow_barrage"] = lambda: mix(1.0, *[(i * 0.07, bow(0.3, 140 + i * 15, 0.6), 0.5) for i in range(5)], (0.3, whoosh(0.6, 3500, 1000, 1.4, 0.2), 0.5))
-    s["cast_bomb_barrage"] = lambda: mix(0.7, (0, bow(0.4, 120), 0.8), (0.05, osc(glide(500, 900, 0.4), 0.4, "tri") * env(0.4, 0.01, shape=2), 0.2), (0.03, crackle(0.5, 60, 2000, 6000), 0.3))
+    s["cast_power_shot"] = lambda: mix(0.5, (0, air(0.45, 110, 1.4), 1.0), (0, thump(0.1, 200, 100), 0.4))
+    s["cast_split_shot"] = lambda: mix(0.5, (0, air(0.4, 160), 0.9), (0.03, whoosh(0.18, 3000, 1500, 1.6, 0.3), 0.4), (0.05, whoosh(0.18, 2600, 1300, 1.6, 0.3), 0.4))
+    s["cast_mirror_shot"] = lambda: mix(0.5, (0, air(0.4, 170), 0.9), (0.05, chime([1760, 2349], 0.3, 0.04), 0.3))
+    s["cast_burning_arrow"] = lambda: mix(0.6, (0, air(0.4, 150), 0.8), (0.02, fire_burst(0.45, 500, 1500, 0.6), 0.6))
+    s["cast_arrow_barrage"] = lambda: mix(1.0, *[(i * 0.07, air(0.3, 140 + i * 15, 0.6), 0.5) for i in range(5)], (0.3, whoosh(0.6, 3500, 1000, 1.4, 0.2), 0.5))
+    s["cast_bomb_barrage"] = lambda: mix(0.7, (0, air(0.4, 120), 0.8), (0.05, osc(glide(500, 900, 0.4), 0.4, "tri") * env(0.4, 0.01, shape=2), 0.2), (0.03, crackle(0.5, 60, 2000, 6000), 0.3))
     s["cast_mines"] = lambda: mix(0.7, *[(i * 0.12, mix(0.2, (0, thwip(0.08, 1200, 500), 0.6), (0.03, metal(1100, 0.15), 0.3)), 0.8) for i in range(3)])
-    s["cast_mirror_arrow"] = lambda: mix(0.9, (0, bow(0.4, 160), 0.7), (0.1, chime([784, 1175, 1568, 2349], 0.7, 0.05), 0.5), (0.1, shimmer(0.6), 0.4))
-    s["cast_barrage"] = lambda: mix(0.5, (0, bow(0.35, 150), 0.7), (0.06, bow(0.3, 158, 0.5), 0.5), (0.12, bow(0.3, 145, 0.5), 0.5))
-    s["cast_guiding_arrow"] = lambda: mix(0.6, (0, bow(0.4, 160), 0.8), (0.05, osc(glide(1800, 2600, 0.4), 0.4) * swell(0.4, 0.3), 0.15), (0.05, shimmer(0.4), 0.3))
-    s["cast_cyclone_shot"] = lambda: mix(0.8, (0, gust(0.7, 300, 1800), 0.8), (0.1, bow(0.35, 150), 0.6))
-    s["cast_escape_shot"] = lambda: mix(0.7, (0, whoosh(0.3, 400, 1600, 1.2, 0.4), 0.7), (0.05, bow(0.35, 150), 0.7), (0.05, ice_pings(0.4, 8), 0.5))
-    s["cast_frost_cone"] = lambda: mix(0.7, (0, bow(0.35, 150), 0.6), (0.03, whoosh(0.5, 3000, 900, 0.8, 0.2), 0.7), (0.03, ice_pings(0.6, 14, 2500, 7000, 0.3), 0.5))
-    s["cast_tornado_shot"] = lambda: mix(0.9, (0, bow(0.4, 130), 0.7), (0.1, gust(0.7, 400, 2200), 0.7))
-    s["cast_lightning_shot"] = lambda: mix(0.6, (0, bow(0.35, 160), 0.7), (0.02, zap(0.3, 800, 4000), 0.6))
+    s["cast_mirror_arrow"] = lambda: mix(0.9, (0, air(0.4, 160), 0.7), (0.1, chime([784, 1175, 1568, 2349], 0.7, 0.05), 0.5), (0.1, shimmer(0.6), 0.4))
+    s["cast_barrage"] = lambda: mix(0.5, (0, air(0.35, 150), 0.7), (0.06, air(0.3, 158, 0.5), 0.5), (0.12, air(0.3, 145, 0.5), 0.5))
+    s["cast_guiding_arrow"] = lambda: mix(0.6, (0, air(0.4, 160), 0.8), (0.05, osc(glide(1800, 2600, 0.4), 0.4) * swell(0.4, 0.3), 0.15), (0.05, shimmer(0.4), 0.3))
+    s["cast_cyclone_shot"] = lambda: mix(0.8, (0, gust(0.7, 300, 1800), 0.8), (0.1, air(0.35, 150), 0.6))
+    s["cast_escape_shot"] = lambda: mix(0.7, (0, whoosh(0.3, 400, 1600, 1.2, 0.4), 0.7), (0.05, air(0.35, 150), 0.7), (0.05, ice_pings(0.4, 8), 0.5))
+    s["cast_frost_cone"] = lambda: mix(0.7, (0, air(0.35, 150), 0.6), (0.03, whoosh(0.5, 3000, 900, 0.8, 0.2), 0.7), (0.03, ice_pings(0.6, 14, 2500, 7000, 0.3), 0.5))
+    s["cast_tornado_shot"] = lambda: mix(0.9, (0, air(0.4, 130), 0.7), (0.1, gust(0.7, 400, 2200), 0.7))
+    s["cast_lightning_shot"] = lambda: mix(0.6, (0, air(0.35, 160), 0.7), (0.02, zap(0.3, 800, 4000), 0.6))
     s["cast_toxic_wave"] = lambda: mix(0.9, (0, whoosh(0.7, 300, 1200, 0.9, 0.3, "pink"), 0.8), (0.05, bubbles(0.7, 20, 250, 800), 0.6))
     s["cast_summon_companions"] = lambda: mix(1.4, (0, chime([523, 659, 784], 0.6, 0.06), 0.4), (0.1, screech(0.4), 0.4), (0.35, butter(noise(0.35), "high", 3000) * swell(0.35, 0.2), 0.4), (0.6, growl(0.7), 0.6))
     s["cast_blade_trap"] = lambda: mix(0.6, (0, thwip(0.1, 1500, 700), 0.5), (0.08, metal(1300, 0.4), 0.5), (0.1, blade(0.25), 0.5))
-    s["cast_snipe_shot"] = lambda: mix(0.8, (0, butter(noise(0.04), "high", 1500) * env(0.04, 0.0005), 1.0), (0, bow(0.5, 95, 1.8), 1.0), (0, thump(0.18, 260, 80), 0.6), (0.02, echo(whoosh(0.25, 4000, 1500, 2.0, 0.1), 0.09, 0.3, 2), 0.4))
-    s["cast_serrated_volley"] = lambda: mix(0.6, (0, bow(0.4, 170), 0.7), (0.04, blade(0.2), 0.4), (0.08, blade(0.2), 0.3))
-    s["cast_explosive_arrow"] = lambda: mix(0.6, (0, bow(0.4, 140), 0.8), (0.04, crackle(0.5, 120, 2500, 8000), 0.35))
+    s["cast_snipe_shot"] = lambda: mix(0.8, (0, butter(noise(0.04), "high", 1500) * env(0.04, 0.0005), 1.0), (0, air(0.5, 95, 1.8), 1.0), (0, thump(0.18, 260, 80), 0.6), (0.02, echo(whoosh(0.25, 4000, 1500, 2.0, 0.1), 0.09, 0.3, 2), 0.4))
+    s["cast_serrated_volley"] = lambda: mix(0.6, (0, air(0.4, 170), 0.7), (0.04, blade(0.2), 0.4), (0.08, blade(0.2), 0.3))
+    s["cast_explosive_arrow"] = lambda: mix(0.6, (0, air(0.4, 140), 0.8), (0.04, crackle(0.5, 120, 2500, 8000), 0.35))
     s["cast_boomerang_glaive"] = lambda: mix(0.9, (0, metal(700, 0.25), 0.4), (0.02, (whoosh(0.8, 600, 1800, 1.5, 0.5) * (0.5 + 0.5 * np.abs(osc(11, 0.8)))), 0.9))
 
     # ---------------- Barbarian ----------------
@@ -463,19 +528,19 @@ def S():
     s["cast_haste"] = lambda: mix(0.8, (0, whoosh(0.6, 500, 3000, 1.0, 0.7), 0.7), (0.2, chime([784, 988, 1175, 1568], 0.5, 0.04), 0.4))
 
     # ---------------- Basic weapons (no skill) ----------------
-    s["weapon_bow"] = [lambda: bow(0.3, 150, 0.6), lambda: bow(0.3, 165, 0.6), lambda: bow(0.3, 140, 0.6)]
+    s["bow_twang"] = [lambda k=k: twang(k) for k in range(1, 9)]
     s["weapon_melee"] = [lambda: swing(0.22, 350, 1500), lambda: swing(0.22, 300, 1300), lambda: swing(0.22, 400, 1700)]
     s["weapon_spell"] = [lambda: mix(0.3, (0, whoosh(0.25, 1000, 2600, 2.0, 0.3), 0.6), (0, chime([1046], 0.25, 0, "tri"), 0.3))]
 
     # ---------------- Impacts ----------------
-    s["imp_fireball"] = [lambda: mix(0.7, (0, boom(0.6, 0.6, 3500), 0.7), (0, fire_burst(0.5, 600, 2000, 1.2), 0.7)) for _ in range(2)]
+    s["imp_explosion_physical"] = [lambda k=k: blast(k) for k in range(1, 9)]
+    s["imp_explosion_fire"] = [lambda k=k: mix(1.2, (0, blast(k), 0.9), (0, fire_burst(0.7, 400, 1800, 1.3), 0.6)) for k in range(1, 9)]
+    s["imp_explosion_cold"] = [lambda k=k: mix(1.2, (0, blast(k), 0.55), (0, shatter(0.8, 24), 0.9)) for k in range(1, 9)]
+    s["imp_explosion_lightning"] = [lambda k=k: mix(1.2, (0, blast(k), 0.55), (0, zap(0.45, 600, 5000), 0.9)) for k in range(1, 9)]
+    s["imp_explosion_chaos"] = [lambda k=k: mix(1.2, (0, blast(k), 0.6), (0, chaos(0.6, 60, 0.1), 0.8), (0, bubbles(0.4, 8, 150, 400), 0.4)) for k in range(1, 9)]
+    s["imp_fireball"] = [lambda k=k: mix(1.0, (0, blast(k), 0.6), (0, fire_burst(0.5, 600, 2000, 1.2), 0.7)) for k in range(1, 9)]
     s["imp_meteor"] = [lambda: mix(1.2, (0, boom(1.1, 1.3, 2500), 1.0), (0, fire_burst(0.8, 300, 1200, 1.5), 0.6)) for _ in range(3)]
     s["imp_comet"] = lambda: mix(1.4, (0, boom(1.2, 1.4, 4000), 1.0), (0, shatter(1.0, 30), 0.8))
-    s["imp_explosion_fire"] = [lambda: mix(0.9, (0, boom(0.8, 1.0, 3500), 1.0), (0, fire_burst(0.6, 500, 1800), 0.5)) for _ in range(3)]
-    s["imp_explosion_cold"] = [lambda: mix(0.9, (0, boom(0.6, 0.7, 4500), 0.6), (0, shatter(0.8, 22), 0.9)) for _ in range(3)]
-    s["imp_explosion_lightning"] = [lambda: mix(0.8, (0, boom(0.5, 0.6, 5000), 0.6), (0, zap(0.4, 600, 5000), 0.9)) for _ in range(2)]
-    s["imp_explosion_chaos"] = [lambda: mix(0.9, (0, boom(0.6, 0.8, 2000), 0.7), (0, chaos(0.6, 60, 0.1), 0.8), (0, bubbles(0.4, 8, 150, 400), 0.4)) for _ in range(2)]
-    s["imp_explosion_physical"] = [lambda: boom(0.8, 1.0, 2500) for _ in range(3)]
     s["imp_ice_shatter"] = [lambda: shatter(0.7, 26) for _ in range(3)]
     s["imp_molten_splash"] = [lambda: mix(0.9, (0, boom(0.6, 0.7, 2000), 0.7), (0, bubbles(0.5, 14, 100, 350), 0.7), (0, fire_burst(0.7, 200, 800), 0.6)) for _ in range(2)]
     s["imp_slam"] = [lambda: mix(1.0, (0, boom(0.9, 1.3, 1500), 1.0), (0, thump(0.5, 90, 28), 0.9)) for _ in range(2)]
