@@ -50,6 +50,7 @@ func die() -> void:
 	if _broken:
 		return
 	_broken = true
+	Sfx.play_at("imp_ice_shatter", global_position, -2.0)
 	if is_instance_valid(skill) and get_parent() != null:
 		skill.shatter(global_position, get_parent())
 	super()

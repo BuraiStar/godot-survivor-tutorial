@@ -125,6 +125,7 @@ class Storm extends Node2D:
 		AscFx.bolt(world, top, at, colour, 0)
 		ChainLightning.zap_effect(world, at, palette, ChainLightning.ZAP_SCALE, true)
 		var radius := strike_radius * size
+		Sfx.play_at("imp_thunder", at, -8.0, 0.1, 0.12)
 		Lighting.flash(world, at, colour, maxf(70.0, radius * 2.5), 0.15)
 		if not aimed:
 			# The blast area: a flash and a shockwave ring.

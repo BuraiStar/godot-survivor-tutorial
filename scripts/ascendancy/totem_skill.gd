@@ -89,6 +89,7 @@ func tick(delta: float) -> void:
 			_respawn_left[i] = maxf((_respawn_left[i] if _respawn_left[i] != null else 0.0) - delta, 0.0)
 			if _respawn_left[i] <= 0.0:
 				_totems[i] = _raise(i, count, inner)
+				Sfx.skill(self)
 
 
 func _raise(index: int, count: int, inner: SkillGem) -> Ally:

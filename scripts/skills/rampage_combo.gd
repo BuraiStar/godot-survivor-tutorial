@@ -86,6 +86,7 @@ func _slam(aim: Vector2) -> void:
 	fx.radius = radius
 	fx.position = centre
 	world.add_child(fx)
+	Sfx.play_at("imp_slam", centre, -2.0)
 	Lighting.flash(world, centre, Color(1.0, 0.9, 0.7), radius * 2.2, 0.2)
 	for c in BaseCharacter.find_living_near(get_tree(), wielder.get_target_groups(), centre, radius):
 		hit(c, get_damage() * FINISHER_SHARE)

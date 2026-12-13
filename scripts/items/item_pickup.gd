@@ -38,6 +38,7 @@ func can_pick_up() -> bool:
 func pick_up(player: BaseCharacter) -> bool:
 	if not can_pick_up() or is_queued_for_deletion() or not player.inventory.add_item(item):
 		return false
+	Sfx.play("gem_pickup" if item is SkillGem else "item_pickup", -5.0)
 	queue_free()
 	return true
 

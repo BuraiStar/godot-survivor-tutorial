@@ -69,6 +69,7 @@ func raise(kind: String, corpse: Corpse) -> Ally:
 	minion.damage_multiplier = get_damage_multiplier()
 	corpse.consume()
 	wielder.get_parent().add_child(minion)
+	Sfx.skill(self)
 	AscFx.flash(wielder.get_parent(), minion.global_position, "ring", Color(0.6, 0.8, 1.0), 16.0, 0.4)
 	if not _minions.has(kind):
 		_minions[kind] = []

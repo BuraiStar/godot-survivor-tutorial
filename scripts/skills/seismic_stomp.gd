@@ -64,6 +64,7 @@ class Stomper extends Node:
 		AscFx.flash(world, at, "ring", SeismicStomp.EARTH, radius, 0.3 if not last else 0.4)
 		if last:
 			AscFx.flash(world, at, "circle", Color(SeismicStomp.EARTH, 0.3), radius, 0.25)
+		Sfx.play_at("imp_seismic_wave", at, -4.0, 0.08, 0.05)
 		Lighting.flash(world, at, SeismicStomp.EARTH, radius * 2.0, 0.2)
 		var hits: Array = []
 		for c in BaseCharacter.find_living_near(weapon.get_tree(), wielder.get_target_groups(), at, radius):

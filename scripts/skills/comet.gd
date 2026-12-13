@@ -23,6 +23,7 @@ func _init() -> void:
 
 func attack(target: BaseCharacter) -> void:
 	var impact := Explosion.new()
+	impact.sound = "imp_comet"
 	impact.delay = DELAY
 	impact.radius = BASE_RADIUS * get_attack_size()
 	impact.damage = get_damage()

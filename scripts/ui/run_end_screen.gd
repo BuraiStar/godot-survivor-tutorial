@@ -9,6 +9,7 @@ var hero_name := ""
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
+	Sfx.play("victory" if victory else "defeat", -2.0)
 	var box := MenuHelpers.build_centered_menu(self, "Victory!" if victory else "You Died")
 	var info := Label.new()
 	info.text = "Reached level %d on floor %d" % [level_reached, RunState.get_floor()]

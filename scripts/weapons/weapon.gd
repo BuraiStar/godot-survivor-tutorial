@@ -408,7 +408,8 @@ func trigger_volcano(hits: Array, guaranteed: int = 1) -> void:
 ## Opponents sorted by distance to at (nearest first): the "main" target of
 ## an area hit comes first, for trigger_volcano.
 static func sort_by_distance(hits: Array, at: Vector2) -> Array:
-	var sorted := hits.duplicate()
+	# (skips ones already freed: killed by the hit)
+	var sorted := hits.filter(func(c): return is_instance_valid(c))
 	sorted.sort_custom(func(a, b): return a.global_position.distance_squared_to(at) < b.global_position.distance_squared_to(at))
 	return sorted
 

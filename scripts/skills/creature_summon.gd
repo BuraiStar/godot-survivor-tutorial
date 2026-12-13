@@ -56,6 +56,7 @@ func summon(kind: String) -> Ally:
 	minion.max_health *= get_life_multiplier()
 	minion.damage_multiplier = get_damage_multiplier()
 	wielder.get_parent().add_child(minion)
+	Sfx.skill(self)
 	AscFx.flash(wielder.get_parent(), minion.global_position, "ring", summon_colour(), 14.0, 0.35)
 	if not _minions.has(kind):
 		_minions[kind] = []

@@ -88,6 +88,7 @@ class Strike extends Node2D:
 		fx.from = a
 		fx.to = b
 		world.add_child(fx)
+		Sfx.play_at("imp_thunder", aim_at, -5.0, 0.1, 0.1)
 		Lighting.flash(world, aim_at, LightningStrike.BOLT, length * 1.1, 0.2)
 		var look := HeroAnimator.sheet_frames(["res://assets/vfx/zap_a.json", "res://assets/vfx/zap_b.json", "res://assets/vfx/zap_c.json"].pick_random())
 		for c in BaseCharacter.find_living_near(get_tree(), source.get_target_groups(), aim_at, length / 2.0 + LightningStrike.SLICE_WIDTH):

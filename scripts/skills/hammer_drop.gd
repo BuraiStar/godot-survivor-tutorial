@@ -85,6 +85,7 @@ class Drop extends Node2D:
 			var debris := HeroAnimator.sheet_frames(DEBRIS_SHEETS.pick_random())
 			var spot := global_position + Vector2.RIGHT.rotated(TAU * i / 3.0 + randf()) * radius * 0.55
 			VfxBurst.spawn(world, spot, debris["frames"], debris["fps"], 0.6, true)
+		Sfx.play_at("imp_slam", global_position, -3.0)
 		Lighting.flash(world, global_position, Color(1.0, 0.85, 0.55), radius * 2.4, 0.35)
 		AscFx.flash(world, global_position, "ring", Color(1.0, 0.9, 0.7), radius * 1.1, 0.35)
 		for c in BaseCharacter.find_living_near(get_tree(), target_groups, global_position, radius):

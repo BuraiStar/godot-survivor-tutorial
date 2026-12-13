@@ -80,6 +80,7 @@ class Glaive extends Node2D:
 				if Arena.current != null and Arena.current.is_blocked(global_position):
 					global_position = before
 				_returning = true
+				Sfx.play_at("imp_glaive_return", global_position, -8.0)
 		else:
 			var to := wielder.global_position - global_position
 			var step := BoomerangGlaive.SPEED_BACK * delta

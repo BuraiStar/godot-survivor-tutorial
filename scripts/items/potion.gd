@@ -90,6 +90,7 @@ func drink() -> bool:
 	_rate = _left / DURATION
 	charges_changed.emit()
 	drunk.emit()
+	Sfx.play("potion", -4.0)
 	var glow := DrinkGlow.new()
 	glow.colour = Color(1.0, 0.3, 0.3) if kind == Kind.LIFE else Color(0.4, 0.65, 1.0)
 	get_parent().add_child(glow)

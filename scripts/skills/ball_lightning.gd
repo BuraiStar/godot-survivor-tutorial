@@ -115,6 +115,7 @@ class Ball extends Node2D:
 		queue_redraw()
 
 	func _zap() -> void:
+		Sfx.play_at("imp_zap", global_position, -14.0, 0.15, 0.1)
 		var near := BaseCharacter.find_living_near(get_tree(), target_groups, global_position, BallLightning.ZAP_RADIUS * size)
 		near.shuffle()
 		var world := get_parent()

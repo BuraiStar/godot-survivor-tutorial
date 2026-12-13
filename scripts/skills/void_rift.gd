@@ -109,6 +109,7 @@ class Rift extends Node2D:
 	func _collapse() -> void:
 		_burst = true
 		var world := get_parent()
+		Sfx.play_at("imp_void_collapse", global_position, -2.0)
 		Lighting.flash(world, global_position, VoidRift.EDGE, burst_radius * 3.0, 0.35)
 		AscFx.flash(world, global_position, "implode", VoidRift.EDGE, pull_radius, 0.25)
 		for c in BaseCharacter.find_living_near(get_tree(), target_groups, global_position, burst_radius):

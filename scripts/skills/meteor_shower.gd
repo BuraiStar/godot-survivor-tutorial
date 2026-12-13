@@ -123,6 +123,7 @@ class Meteor extends Node2D:
 		var look := HeroAnimator.sheet_frames(MeteorShower.BLAST_SHEETS.pick_random())
 		if not look["frames"].is_empty():
 			SkillPalette.apply(VfxBurst.spawn(world, global_position, look["frames"], look["fps"], radius / 22.0, true), palette)
+		Sfx.play_at("imp_meteor", global_position, -4.0, 0.1, 0.08)
 		Lighting.flash(world, global_position, MeteorShower.FIRE, radius * 3.0, 0.3)
 		AscFx.flash(world, global_position, "ring", MeteorShower.FIRE, radius, 0.25)
 		if not is_instance_valid(weapon) or weapon.get_wielder() == null:

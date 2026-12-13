@@ -65,6 +65,7 @@ func detonate(at: Vector2, world: Node) -> void:
 	var palette := get_palette()
 	IceFx.burst(world, FrostNova.NOVA_SHEET, at, radius * 2.0 / 96.0, palette)
 	IceFx.frost_particles(world, at, radius, palette)
+	Sfx.play_at("imp_explosion_cold", at, -4.0)
 	Lighting.flash(world, at, IceFx.FROST, radius * 2.0, 0.3)
 	for other in wielder.get_opponents():
 		if other.global_position.distance_to(at) <= radius:

@@ -116,6 +116,7 @@ class Ball extends Node2D:
 		splash.radius = radius
 		splash.position = global_position
 		world.add_child(splash)
+		Sfx.play_at("imp_molten_splash", global_position, -3.0)
 		Lighting.flash(world, global_position, MoltenBall.MAGMA, radius * 3.0, 0.4)
 		AscFx.flash(world, global_position, "ring", MoltenBall.MAGMA, radius, 0.3)
 		AscFx.flash(world, global_position, "circle", Color(1.0, 0.6, 0.2, 0.35), radius, 0.2)

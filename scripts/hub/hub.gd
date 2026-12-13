@@ -164,6 +164,8 @@ func _update_waypoint(delta: float) -> void:
 	if _popup != null:
 		return
 	if player.global_position.distance_to(WAYPOINT) <= WAYPOINT_RADIUS:
+		if _charge <= 0.0:
+			Sfx.play("waypoint_charge", -4.0, 0.0, 0.5)
 		_charge += delta / WAYPOINT_CHARGE
 		if _charge >= 1.0:
 			_start_run()
@@ -225,6 +227,7 @@ func _swap_with(npc: HubHero) -> void:
 	player.queue_free()
 	npc.set_hero(previous)
 	_spawn_player(at)
+	Sfx.play("hub_swap", -2.0)
 	Lighting.flash(self, at, Color(1.0, 0.9, 0.6), 60.0, 0.5)
 	_show_banner("Now playing as " + hero_name_of(RunState.hero_index))
 	_refresh_props()
@@ -236,6 +239,7 @@ func _next_difficulty() -> void:
 	var next: int = levels[(levels.find(RunState.difficulty) + 1) % levels.size()]
 	RunState.difficulty = next as Difficulty.Level
 	RunState.save_profile()
+	Sfx.play(["skull_normal", "skull_hard", "skull_hell"][RunState.difficulty], -2.0, 0.0, 0.0)
 	Lighting.flash(self, SKULL_SPOT + Vector2(0, -24), Difficulty.COLOURS[RunState.difficulty], 70.0, 0.5)
 	_show_banner("Difficulty: %s\n%s" % [Difficulty.NAMES[RunState.difficulty], Difficulty.describe(RunState.difficulty)])
 	_refresh_props()
@@ -243,6 +247,7 @@ func _next_difficulty() -> void:
 
 func _open_code_menu() -> void:
 	player.process_mode = Node.PROCESS_MODE_DISABLED  # typing WASD shouldn't walk
+	Sfx.play("tablet_open", -3.0)
 	_popup = CodeMenu.new()
 	$UI.add_child(_popup)
 	_popup.closed.connect(func():
@@ -256,6 +261,7 @@ func _start_run() -> void:
 	_prompt.visible = false
 	player.process_mode = Node.PROCESS_MODE_DISABLED
 	Lighting.flash(self, WAYPOINT, WAYPOINT_COLOUR, 120.0, 0.6)
+	Sfx.play("waypoint_go", -2.0)
 	RunState.start_run(RunState.hero_index, RunState.difficulty)
 	SceneTransition.change_scene(RunState.MAP_SCENE)
 

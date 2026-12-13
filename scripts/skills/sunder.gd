@@ -103,6 +103,7 @@ class Crack extends Node2D:
 	func _burst(at: Vector2, damage: float, origin: BaseCharacter) -> void:
 		_bursts.append([at - global_position, 0.0])
 		var world := get_parent()
+		Sfx.play_at("imp_seismic_wave", at, -4.0, 0.08, 0.05)
 		Lighting.flash(world, at, Sunder.ROCK, burst_radius * 2.0, 0.15)
 		for c in BaseCharacter.find_living_near(get_tree(), target_groups, at, burst_radius):
 			if c == origin:

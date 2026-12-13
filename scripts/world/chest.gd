@@ -37,6 +37,7 @@ func open(player: BaseCharacter) -> void:
 	if opened:
 		return
 	opened = true
+	Sfx.play_at("chest_open", global_position, -2.0)
 	var tween := create_tween()
 	tween.tween_property(self, "_lid_angle", -1.9, 0.35).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 	tween.tween_callback(_spill.bind(player))

@@ -58,6 +58,8 @@ var sprite_scale := 0.5
 var _anim_time := 0.0
 ## Effect played where it hits an enemy or a wall (one picked at random).
 var hit_effect_sheets: Array[String] = []
+## Sound played with the hit effect ("" = none). Set by ProjectileWeapon.
+var hit_sound := ""
 var hit_effect_scale := 0.5
 ## Chain Lightning support: jumps from each enemy hit (0 = none).
 var chain_bounces := 0
@@ -142,6 +144,8 @@ func _play_hit_effect(at = null) -> void:
 	if hit_effect_sheets.is_empty() or get_parent() == null:
 		return
 	var look := HeroAnimator.sheet_frames(hit_effect_sheets.pick_random())
+	if hit_sound != "":
+		Sfx.play_at(hit_sound, global_position if at == null else at, -6.0, 0.1, 0.06)
 	var burst := VfxBurst.spawn(get_parent(), global_position if at == null else at, look["frames"], look["fps"], hit_effect_scale, true)
 	SkillPalette.apply(burst, palette)
 

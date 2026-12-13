@@ -103,6 +103,7 @@ func _erupt(at: Vector2, main: BaseCharacter) -> void:
 	Quake.QuakeCluster.spawn(world, at, aim, randi() % 2, size)  # the two upright clusters
 	for i in 3:
 		Quake.QuakeDebris.spawn(world, at, Vector2.RIGHT.rotated(randf() * TAU))
+	Sfx.play_at("imp_slam", at, -4.0, 0.1, 0.06)
 	var burst := IceFx.burst(world, IMPACT_SHEET, at + Vector2(0, Tremor.GROUND_DROP), radius * 2.0 / 96.0, get_palette())
 	if burst != null:
 		burst.z_index = -1

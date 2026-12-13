@@ -80,6 +80,7 @@ class Fuse extends Node2D:
 			var look := HeroAnimator.sheet_frames(sheet)
 			if not look["frames"].is_empty():
 				VfxBurst.spawn(world, global_position, look["frames"], look["fps"], radius / 22.0, true)
+		Sfx.play_at("imp_explosion_fire", global_position, -3.0)
 		Lighting.flash(world, global_position, ExplosiveArrow.FIRE, radius * 3.0, 0.3)
 		AscFx.flash(world, global_position, "ring", ExplosiveArrow.FIRE, radius, 0.3)
 		if is_instance_valid(weapon) and weapon.get_wielder() != null:

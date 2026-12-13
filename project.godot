@@ -29,6 +29,7 @@ config/windows_native_icon="res://icon.ico"
 SceneTransition="*res://scripts/autoload/scene_transition.gd"
 RunState="*res://scripts/autoload/run_state.gd"
 Settings="*res://scripts/autoload/settings.gd"
+UiSounds="*res://scripts/audio/ui_sounds.gd"
 
 [debug]
 

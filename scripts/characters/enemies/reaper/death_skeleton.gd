@@ -13,7 +13,6 @@ const BLAST_RADIUS := 42.0
 const BLAST_DAMAGE := 8.0
 const BLAST_SHEET := "res://assets/vfx/death_skull_blast.json"
 const TINT := Color(0.55, 1.0, 0.6)
-const BEEP_SOUND := preload("res://assets/audio/click5.ogg")
 
 ## Seconds since it started beeping (-1 = not yet).
 var _fuse := -1.0
@@ -63,14 +62,7 @@ func _beep() -> void:
 		sprite.modulate = Color(3.0, 0.4, 0.3)
 		var tween := create_tween()
 		tween.tween_property(sprite, "modulate", TINT, 0.08)
-	var sound := AudioStreamPlayer2D.new()
-	sound.stream = BEEP_SOUND
-	sound.bus = "sfx"
-	sound.pitch_scale = 2.2
-	sound.volume_db = -4.0
-	add_child(sound)
-	sound.finished.connect(sound.queue_free)
-	sound.play()
+	Sfx.play_at("fuse_beep", global_position, -6.0, 0.0, 0.0)
 
 
 func _explode() -> void:

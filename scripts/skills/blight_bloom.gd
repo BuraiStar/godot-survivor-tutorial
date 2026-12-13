@@ -92,6 +92,7 @@ class Bloom extends Node2D:
 		queue_redraw()
 
 	func _pulse() -> void:
+		Sfx.play_at("imp_blight_puff", global_position, -13.0, 0.12, 0.15)
 		_pulse_flash = 1.0
 		var r := radius * growth
 		for i in 5:

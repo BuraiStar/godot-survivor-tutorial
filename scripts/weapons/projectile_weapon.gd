@@ -71,6 +71,9 @@ func attack(target: BaseCharacter) -> void:
 			projectile.frames_per_second = look["fps"]
 			projectile.sprite_scale = projectile_sprite_scale
 		projectile.hit_effect_sheets = hit_effect_sheets
+		var impact := "imp_" + Sfx.skill_sound(self).trim_prefix("cast_")
+		if Sfx.has_sound(impact):
+			projectile.hit_sound = impact
 		projectile.chain_bounces = get_chain_bounces()
 		var palette := get_palette()
 		if palette != null:

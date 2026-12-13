@@ -125,6 +125,7 @@ func slam(at: Vector2) -> void:
 	var ring := AscFx.flash(world, ground, "ring", Color(0.95, 0.8, 0.55), radius, 0.4)
 	if ring != null:
 		ring.on_floor = true
+	Sfx.play_at("imp_leap_land", ground, -2.0)
 	var impact := IceFx.burst(world, IMPACT_SHEET, ground, radius * 2.0 / 96.0, get_palette())
 	if impact != null:
 		impact.z_index = -1

@@ -33,6 +33,7 @@ func _physics_process(delta: float) -> void:
 
 func collect(player: BaseCharacter) -> void:
 	player.add_gold(roundi(amount * player.gold_find))
+	Sfx.play("coin", -8.0, 0.05, 0.06)
 	queue_free()
 
 

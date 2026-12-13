@@ -520,6 +520,7 @@ func _on_damage_taken(amount: float, damage_type: int, crit: bool) -> void:
 		_dot_type = damage_type
 		return
 	DamageNumber.spawn(get_parent(), global_position, amount, damage_type, crit)
+	Sfx.hit(self, damage_type, crit)
 
 
 func _show_dot_numbers(delta: float) -> void:
@@ -532,6 +533,13 @@ func _show_dot_numbers(delta: float) -> void:
 
 
 func die() -> void:
+	match enemy_type:
+		EnemyType.BOSS:
+			Sfx.play("boss_die")
+		EnemyType.RARE, EnemyType.UNIQUE:
+			Sfx.play_at("elite_die", global_position, -3.0)
+		_:
+			Sfx.play_at("enemy_die", global_position, -10.0, 0.12, 0.05)
 	var player := get_player()
 	if player != null and player.health > 0.0:
 		player.gain_exp(exp_reward)

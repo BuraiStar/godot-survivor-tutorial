@@ -48,6 +48,7 @@ func attack_at(at: Vector2) -> void:
 	wave.position = wielder.global_position + aim * 6.0
 	wielder.get_parent().add_child(wave)
 	var look := HeroAnimator.sheet_frames(DUST_SHEET)
+	Sfx.play_at("imp_slam", wave.position, -2.0)
 	SkillPalette.apply(VfxBurst.spawn(wielder.get_parent(), wave.position + Vector2(0, 2), look["frames"], look["fps"], 0.7), wave.palette)
 
 

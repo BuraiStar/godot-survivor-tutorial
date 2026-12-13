@@ -1234,6 +1234,7 @@ func modify_projectile(projectile: Projectile, weapon: Weapon) -> void:
 ## from_cast: it went off at the end of its own cast animation, so no
 ## attack animation is played on top.
 func on_skill_used(weapon: Weapon, target: BaseCharacter, from_cast: bool = false) -> void:
+	Sfx.skill(weapon)
 	if animator != null and not from_cast:
 		var interval := 1.0 / maxf(weapon.get_attacks_per_second(), 0.01)
 		var speed := weapon.get_animation_speed()
@@ -1445,6 +1446,8 @@ func _update_player_movement(delta: float) -> Vector2:
 const BLINK_INVULNERABLE := 0.1
 
 func blink(direction: Vector2) -> void:
+	if is_in_group("player"):
+		Sfx.play("blink", -4.0)
 	if direction == Vector2.ZERO:
 		direction = Vector2.RIGHT
 	var start := global_position
@@ -1754,6 +1757,7 @@ func _on_damage_taken(amount: float, _damage_type: int, crit: bool) -> void:
 		return
 	DamageNumber.spawn_text(get_parent(), global_position + Vector2(0, -10),
 		"-%d%s" % [maxi(roundi(amount), 1), "!" if crit else ""], TAKEN_COLOUR, 13 if crit else 11)
+	Sfx.play("player_hurt", -4.0, 0.06, 0.25)
 	_play_hurt()
 
 
@@ -1847,6 +1851,8 @@ func add_shield(amount: float) -> void:
 
 func die() -> void:
 	invalidate_living()  # out of everyone's target lists from now on
+	if is_in_group("player"):
+		Sfx.play("player_die")
 	if contagion_time > 0.0:
 		contagion_time = 0.0
 		_contagion_script().spread(self)
@@ -1917,6 +1923,8 @@ func is_sliding() -> bool:
 ## Coming out of a portal into a room, or dashing: the dash animation.
 ## slide_direction: which way to skid while it plays (none = no skid).
 func play_dash_animation(slide_direction: Vector2 = Vector2.ZERO) -> void:
+	if is_in_group("player"):
+		Sfx.play("dash", -6.0, 0.08, 0.1)
 	if animator == null or not animator.has_animation("dash"):
 		return
 	animator.play_action("dash")
@@ -1968,6 +1976,7 @@ func level_up_gem(location: ItemLocation) -> bool:
 	if gem == null or gem.level_up_problem(self) != "":
 		return false
 	gem.level_up()
+	Sfx.play("gem_level_up", -3.0)
 	if location.kind == ItemLocation.Kind.SKILL:
 		var slot := get_skill_slot(location.index)
 		if slot.weapon_node != null:
@@ -2007,6 +2016,8 @@ func spend_attribute_point(attribute: String) -> bool:
 
 func level_up() -> void:
 	level += 1
+	if is_in_group("player") and is_inside_tree():
+		Sfx.play("level_up", -2.0, 0.0, 0.3)
 	max_exp *= 1.2
 	add_attribute("strength", strength_per_level)
 	add_attribute("dexterity", dexterity_per_level)

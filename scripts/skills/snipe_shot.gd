@@ -46,6 +46,7 @@ func _setup_projectile(projectile: Projectile, _index: int, _count: int) -> void
 		fx.incoming = projectile.direction
 		fx.position = at
 		world.add_child(fx)
+		Sfx.play_at("imp_arrow_wall", at, -2.0)
 		Lighting.flash(world, at, SHOT, 50.0, 0.15)
 
 

@@ -34,6 +34,8 @@ var draw_shapes := true
 ## Comet: also draw a comet falling onto the spot during the warning.
 var falling_comet := false
 
+## Sound when it goes off ("" = one for its damage type; "-" = none).
+var sound := ""
 var _time := 0.0
 var _exploded := false
 
@@ -42,6 +44,10 @@ func _physics_process(delta: float) -> void:
 	_time += delta
 	if not _exploded and _time >= delay:
 		_exploded = true
+		if sound == "":
+			Sfx.explosion(global_position, damage_type, -6.0 if radius < 40.0 else -3.0)
+		elif sound != "-":
+			Sfx.play_at(sound, global_position, -2.0)
 		Lighting.flash(get_parent(), global_position, colour, radius * 2.2, 0.35)
 		if not burst_sheets.is_empty():
 			IceFx.burst(get_parent(), burst_sheets.pick_random(), global_position, burst_scale, palette)

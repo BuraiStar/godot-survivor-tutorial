@@ -93,6 +93,7 @@ class Trap extends Node2D:
 		for i in 8:
 			_blades.append([TAU * i / 8.0 + randf_range(-0.15, 0.15), randf_range(12.0, 18.0)])
 		var world := get_parent()
+		Sfx.play_at("imp_trap_snap", global_position, -4.0)
 		Lighting.flash(world, global_position, BladeTrap.STEEL, radius * 2.0, 0.15)
 		for c in BaseCharacter.find_living_near(get_tree(), target_groups, global_position, radius):
 			var damage := weapon.get_damage()

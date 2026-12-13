@@ -84,6 +84,7 @@ class Spear extends Projectile:
 			return
 		can_split = false  # one split per spear
 		corpses[0].consume("explode")
+		Sfx.play_at("imp_bone_burst", global_position, -4.0)
 		AscFx.flash(get_parent(), global_position, "ring", BoneSpear.BONE, 14.0, 0.25)
 		var left := maxf(max_distance - _distance_travelled, 80.0)
 		for i in BoneSpear.SPLIT_COUNT:

@@ -105,6 +105,7 @@ class Spike extends Node2D:
 		var world := get_parent()
 		var size := weapon.get_attack_size() if is_instance_valid(weapon) else 1.0
 		var radius := Earthshatter.SHATTER_RADIUS * size
+		Sfx.play_at("imp_spike_shatter", global_position, -5.0, 0.12, 0.04)
 		Lighting.flash(world, global_position, Earthshatter.GLOW, radius * 2.5, 0.25)
 		AscFx.flash(world, global_position, "ring", Earthshatter.GLOW, radius, 0.3)
 		if is_instance_valid(weapon) and weapon.get_wielder() != null:

@@ -198,6 +198,7 @@ func _complete_room() -> void:
 	if _room_done or player.health <= 0.0:
 		return
 	_room_done = true
+	Sfx.play("room_clear", -3.0)
 	spawner.queue_free()
 	if is_instance_valid(encounter) and encounter.state != Encounter.State.DONE:
 		encounter.queue_free()  # never started: it goes with the room
@@ -224,6 +225,7 @@ func _complete_room() -> void:
 
 ## One portal per room this one leads to, in an arc above the player.
 func _open_portals() -> void:
+	Sfx.play("portal_open", -5.0)
 	var room := RunState.current_node
 	var count := room.next.size()
 	for i in count:
@@ -239,6 +241,7 @@ func _open_portals() -> void:
 func _enter_portal(next: MapNode) -> void:
 	if SceneTransition.is_busy():
 		return
+	Sfx.play("portal_enter", -3.0)
 	# Take the player out before this scene is freed, so it survives to the next room.
 	var take_player := func(): remove_child(player)
 	if next.type in [MapNode.RoomType.MONSTER, MapNode.RoomType.ELITE, MapNode.RoomType.BOSS]:

@@ -40,6 +40,7 @@ func apply() -> void:
 		return
 	RunState.map_code = _input.text.strip_edges()
 	RunState.save_profile()
+	Sfx.play("code_accept", -3.0)
 	_show_status()
 
 
