@@ -580,7 +580,10 @@ func _add_pillars() -> void:
 ## lights. Only the far sides cast (cull mode), so a lit wall face stays lit.
 func _build_occluders() -> void:
 	light_mask = Lighting.WALL_LAYER
-	for rect in _rects:
+	for i in _rects.size():
+		if _is_rock[i] and layout == MapNode.Layout.GARDEN:
+			continue  # garden props cast from their own outline (StageProp)
+		var rect := _rects[i]
 		var area := Rect2(Vector2(rect.position * CELL) - Vector2.ONE * EXTENT, Vector2(rect.size * CELL))
 		var polygon := OccluderPolygon2D.new()
 		polygon.cull_mode = OccluderPolygon2D.CULL_COUNTER_CLOCKWISE
@@ -950,6 +953,7 @@ func _try_prop(name_: String, pos: Vector2i, direction: String, on_path: bool) -
 	_rects.append(Rect2i(pos, size))
 	_is_rock.append(true)
 	var prop := StageProp.make(name_, direction, entry[2])
+	prop.casts_shadow = true
 	prop.position = Vector2((pos.x + size.x / 2.0) * CELL - EXTENT, (pos.y + size.y) * CELL - EXTENT - 6.0)
 	_pillar_nodes.append(prop)
 	return true
