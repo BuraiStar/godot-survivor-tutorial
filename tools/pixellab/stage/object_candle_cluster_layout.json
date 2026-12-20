@@ -1,0 +1,45 @@
+{
+ "object": {
+  "id": "78a34831-a15b-4d1e-91e1-b83440ca7ae2",
+  "name": "base",
+  "prompt": "Pixel art obstacle for a dark gothic top-down action game, crisp pixels, dark outline, moody night colours, transparent background. a cluster of melting white candles of different heights on the ground, lit, warm glow",
+  "size": {
+   "width": 42,
+   "height": 42
+  },
+  "directions": 8,
+  "view": "high top-down"
+ },
+ "spritesheet": {
+  "path": "Pixel_art_obstacle_for_a_dark.png",
+  "cell_size": {
+   "width": 42,
+   "height": 42
+  },
+  "sheet_size": {
+   "width": 336,
+   "height": 42
+  },
+  "columns": 8,
+  "pivot": "cell-center",
+  "rows": [
+   {
+    "row": 0,
+    "type": "rotations",
+    "frame_count": 8,
+    "directions": [
+     "south",
+     "south-east",
+     "east",
+     "north-east",
+     "north",
+     "north-west",
+     "west",
+     "south-west"
+    ]
+   }
+  ]
+ },
+ "export_version": "1.0",
+ "export_date": "2026-12-20T18:12:04.888508+00:00"
+}

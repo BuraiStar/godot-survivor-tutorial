@@ -1,0 +1,45 @@
+{
+ "object": {
+  "id": "a1aff043-cadf-4c34-bd9a-4ef243d439ed",
+  "name": "base",
+  "prompt": "Pixel art obstacle for a dark gothic top-down action game, crisp pixels, dark outline, moody night colours, transparent background. a pile of broken stone blocks and rubble",
+  "size": {
+   "width": 48,
+   "height": 48
+  },
+  "directions": 8,
+  "view": "high top-down"
+ },
+ "spritesheet": {
+  "path": "Pixel_art_obstacle_for_a_dark.png",
+  "cell_size": {
+   "width": 48,
+   "height": 48
+  },
+  "sheet_size": {
+   "width": 384,
+   "height": 48
+  },
+  "columns": 8,
+  "pivot": "cell-center",
+  "rows": [
+   {
+    "row": 0,
+    "type": "rotations",
+    "frame_count": 8,
+    "directions": [
+     "south",
+     "south-east",
+     "east",
+     "north-east",
+     "north",
+     "north-west",
+     "west",
+     "south-west"
+    ]
+   }
+  ]
+ },
+ "export_version": "1.0",
+ "export_date": "2026-12-20T18:11:12.356858+00:00"
+}

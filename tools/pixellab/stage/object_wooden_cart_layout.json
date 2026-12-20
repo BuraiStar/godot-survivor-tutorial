@@ -1,0 +1,45 @@
+{
+ "object": {
+  "id": "17f286b8-3ef9-4ace-b271-c367dd948308",
+  "name": "base",
+  "prompt": "Pixel art obstacle for a dark gothic top-down action game, crisp pixels, dark outline, moody night colours, transparent background. an abandoned broken wooden hand cart with a missing wheel and sacks",
+  "size": {
+   "width": 68,
+   "height": 68
+  },
+  "directions": 8,
+  "view": "high top-down"
+ },
+ "spritesheet": {
+  "path": "Pixel_art_obstacle_for_a_dark.png",
+  "cell_size": {
+   "width": 68,
+   "height": 68
+  },
+  "sheet_size": {
+   "width": 544,
+   "height": 68
+  },
+  "columns": 8,
+  "pivot": "cell-center",
+  "rows": [
+   {
+    "row": 0,
+    "type": "rotations",
+    "frame_count": 8,
+    "directions": [
+     "south",
+     "south-east",
+     "east",
+     "north-east",
+     "north",
+     "north-west",
+     "west",
+     "south-west"
+    ]
+   }
+  ]
+ },
+ "export_version": "1.0",
+ "export_date": "2026-12-20T18:17:58.433964+00:00"
+}

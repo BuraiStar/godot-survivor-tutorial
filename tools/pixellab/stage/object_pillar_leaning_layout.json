@@ -1,0 +1,45 @@
+{
+ "object": {
+  "id": "cefbe47b-c361-48d9-b583-cf2ced083b25",
+  "name": "base",
+  "prompt": "Pixel art obstacle for a dark gothic top-down action game, crisp pixels, dark outline, moody night colours, transparent background. a tall weathered stone column leaning over at an angle, cracked, with ivy",
+  "size": {
+   "width": 68,
+   "height": 68
+  },
+  "directions": 8,
+  "view": "high top-down"
+ },
+ "spritesheet": {
+  "path": "Pixel_art_obstacle_for_a_dark.png",
+  "cell_size": {
+   "width": 68,
+   "height": 68
+  },
+  "sheet_size": {
+   "width": 544,
+   "height": 68
+  },
+  "columns": 8,
+  "pivot": "cell-center",
+  "rows": [
+   {
+    "row": 0,
+    "type": "rotations",
+    "frame_count": 8,
+    "directions": [
+     "south",
+     "south-east",
+     "east",
+     "north-east",
+     "north",
+     "north-west",
+     "west",
+     "south-west"
+    ]
+   }
+  ]
+ },
+ "export_version": "1.0",
+ "export_date": "2026-12-20T18:09:59.335167+00:00"
+}

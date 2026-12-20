@@ -1,0 +1,45 @@
+{
+ "object": {
+  "id": "c65efbbe-2999-4ce3-8a2c-873f4e0dd50c",
+  "name": "base",
+  "prompt": "Pixel art obstacle for a dark gothic top-down action game, crisp pixels, dark outline, moody night colours, transparent background. a round dry stone fountain basin with a small broken statue in the middle, moss",
+  "size": {
+   "width": 85,
+   "height": 85
+  },
+  "directions": 8,
+  "view": "high top-down"
+ },
+ "spritesheet": {
+  "path": "Pixel_art_obstacle_for_a_dark.png",
+  "cell_size": {
+   "width": 85,
+   "height": 85
+  },
+  "sheet_size": {
+   "width": 680,
+   "height": 85
+  },
+  "columns": 8,
+  "pivot": "cell-center",
+  "rows": [
+   {
+    "row": 0,
+    "type": "rotations",
+    "frame_count": 8,
+    "directions": [
+     "south",
+     "south-east",
+     "east",
+     "north-east",
+     "north",
+     "north-west",
+     "west",
+     "south-west"
+    ]
+   }
+  ]
+ },
+ "export_version": "1.0",
+ "export_date": "2026-12-20T18:17:42.195999+00:00"
+}

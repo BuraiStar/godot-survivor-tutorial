@@ -1,0 +1,45 @@
+{
+ "object": {
+  "id": "1ab89f74-6d8a-4661-ba87-e8459284a9ca",
+  "name": "base",
+  "prompt": "Pixel art obstacle for a dark gothic top-down action game, crisp pixels, dark outline, moody night colours, transparent background. a hooded stone statue of a praying robed figure on a square pedestal, weathered",
+  "size": {
+   "width": 85,
+   "height": 85
+  },
+  "directions": 8,
+  "view": "high top-down"
+ },
+ "spritesheet": {
+  "path": "Pixel_art_obstacle_for_a_dark.png",
+  "cell_size": {
+   "width": 85,
+   "height": 85
+  },
+  "sheet_size": {
+   "width": 680,
+   "height": 85
+  },
+  "columns": 8,
+  "pivot": "cell-center",
+  "rows": [
+   {
+    "row": 0,
+    "type": "rotations",
+    "frame_count": 8,
+    "directions": [
+     "south",
+     "south-east",
+     "east",
+     "north-east",
+     "north",
+     "north-west",
+     "west",
+     "south-west"
+    ]
+   }
+  ]
+ },
+ "export_version": "1.0",
+ "export_date": "2026-12-20T18:10:58.472757+00:00"
+}

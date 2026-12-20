@@ -1,0 +1,45 @@
+{
+ "object": {
+  "id": "9dd29fcc-a5a8-4109-8706-d16f404b65ae",
+  "name": "base",
+  "prompt": "Pixel art obstacle for a dark gothic top-down action game, crisp pixels, dark outline, moody night colours, transparent background. a section of black wrought iron gothic fence with spear-point tops between two small stone posts",
+  "size": {
+   "width": 68,
+   "height": 68
+  },
+  "directions": 8,
+  "view": "high top-down"
+ },
+ "spritesheet": {
+  "path": "Pixel_art_obstacle_for_a_dark.png",
+  "cell_size": {
+   "width": 68,
+   "height": 68
+  },
+  "sheet_size": {
+   "width": 544,
+   "height": 68
+  },
+  "columns": 8,
+  "pivot": "cell-center",
+  "rows": [
+   {
+    "row": 0,
+    "type": "rotations",
+    "frame_count": 8,
+    "directions": [
+     "south",
+     "south-east",
+     "east",
+     "north-east",
+     "north",
+     "north-west",
+     "west",
+     "south-west"
+    ]
+   }
+  ]
+ },
+ "export_version": "1.0",
+ "export_date": "2026-12-20T18:11:02.463338+00:00"
+}
