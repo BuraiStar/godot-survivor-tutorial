@@ -1031,7 +1031,8 @@ func _fenced_plot(across: int, deep: int, stones: Array, turn := 0.0, back_gate 
 	var count := stones.size()
 	for i in count:
 		var x := -w / 2.0 + w * (i + 0.5) / count
-		pieces.append(_piece(stones[i], "south", Vector2(x, -h * 0.1)))
+		# Along the back fence, leaving the middle and the gate side open.
+		pieces.append(_piece(stones[i], "south", Vector2(x, -h / 2.0 + 36.0)))
 	return _turned(pieces, turn)
 
 
@@ -1090,17 +1091,18 @@ func _big_prefab() -> Array:
 	var corners := [Vector2(-w / 2.0 - 40, -h / 2.0 - 8), Vector2(w / 2.0 + 40, -h / 2.0 - 8),
 		Vector2(-w / 2.0 - 40, h / 2.0 + 30), Vector2(w / 2.0 + 40, h / 2.0 + 30)]
 	if layout == MapNode.Layout.GRAVEYARD:
-		# Two rows of headstones each side of the walk between the gates.
-		for x: float in [-216.0, -150.0, -84.0, 84.0, 150.0, 216.0]:
-			pieces.append(_piece("gravestone", "south", Vector2(x, -110)))
-			pieces.append(_piece("tilted_tombs" if absf(x) == 150.0 else "gravestone", "south", Vector2(x, 10)))
-		pieces.append(_piece("sarcophagus", "south", Vector2(-160, 140)))
-		pieces.append(_piece("sarcophagus", "south", Vector2(160, 140)))
-		pieces.append(_piece("obelisk", "south", Vector2(0, -40)))
-		pieces.append(_piece("skull_candles", "south", Vector2(0, -16), false))
-		pieces.append(_piece("pot_clay", "south", Vector2(-250, -170)))
-		pieces.append(_piece("vase_tall", "south", Vector2(250, -170)))
-		pieces.append(_piece("chest_iron", "south", Vector2(-250, 170)))
+		# Graves line the fences, leaving the middle open to walk through:
+		# a row along the back (split by the back gate), more down each side.
+		for x: float in [-230.0, -170.0, -110.0, 110.0, 170.0, 230.0]:
+			pieces.append(_piece("tilted_tombs" if absf(x) == 170.0 else "gravestone", "south", Vector2(x, -h / 2.0 + 36.0)))
+		for side: float in [-1.0, 1.0]:
+			for y: float in [-70.0, 0.0, 70.0]:
+				pieces.append(_piece("gravestone" if y != 0.0 else "tilted_tombs", "south", Vector2(side * (w / 2.0 - 34.0), y)))
+			pieces.append(_piece("sarcophagus", "south", Vector2(side * 196.0, h / 2.0 - 30.0)))
+			pieces.append(_piece("obelisk", "south", Vector2(side * 52.0, -h / 2.0 + 30.0)))
+		pieces.append(_piece("skull_candles", "south", Vector2(0, -h / 2.0 + 60.0), false))
+		pieces.append(_piece("pot_clay", "south", Vector2(-252, h / 2.0 - 34.0)))
+		pieces.append(_piece("chest_iron", "south", Vector2(250, h / 2.0 - 34.0)))
 		for corner: Vector2 in corners:
 			pieces.append(_piece("dead_tree", "south", corner))
 	else:
