@@ -912,6 +912,7 @@ const BASES := {
 	"ruin_wall_piece": Vector2(52, 12), "sarcophagus": Vector2(46, 18), "wooden_cart": Vector2(50, 18),
 	"barrels": Vector2(36, 14), "stone_bench": Vector2(42, 10), "open_grave": Vector2(46, 22),
 	"corpse_cart": Vector2(50, 18), "crypt_ruin": Vector2(86, 40),
+	"pot_clay": 13.0, "vase_tall": 8.0, "chest_iron": Vector2(40, 16),
 }
 ## Contact shadow size per prop (default 14 x 5).
 const SHADOWS := {
@@ -919,6 +920,7 @@ const SHADOWS := {
 	"sarcophagus": Vector2(24, 7), "crypt_ruin": Vector2(46, 10), "wooden_cart": Vector2(24, 7),
 	"corpse_cart": Vector2(24, 7), "open_grave": Vector2(0, 0), "gravestone": Vector2(11, 4),
 	"urn_planter": Vector2(10, 4), "ruin_wall_piece": Vector2(26, 6), "tilted_tombs": Vector2(18, 5),
+	"pot_clay": Vector2(16, 5), "chest_iron": Vector2(22, 6), "vase_tall": Vector2(10, 4),
 }
 ## Things you walk over (no collision).
 const GARDEN_DECOR := ["candle_cluster", "bone_pile"]
@@ -930,12 +932,19 @@ const FENCE_PIECE := 46.0
 ## Prefab groups per room, how far apart they stand, and lone props/decor.
 const PREFAB_COUNT := 18
 const PREFAB_SPACING := 250.0
+## The one big prefab per room (a walled orchard or a great cemetery):
+## its size in fence pieces, and how much farther other groups keep away.
+const BIG_ACROSS := 8
+const BIG_DEEP := 6
+const BIG_SPACING := 420.0
 const SINGLE_COUNT := 14
 const DECOR_COUNT := 16
 
 ## 1 = flagstone at this square corner (vertex), (SIZE + 1)^2 values.
 var _paths := PackedByteArray()
 var _garden_plazas: Array[Vector3] = []
+## Where the room's big prefab stands (INF if it didn't fit).
+var big_prefab_centre := Vector2.INF
 ## Collision shapes for prop bases, added to the arena's body.
 var _prop_shapes: Array[CollisionShape2D] = []
 
@@ -1001,14 +1010,17 @@ func _fence(from: Vector2, to: Vector2) -> Dictionary:
 
 
 ## Fence round a plot `across` x `deep` pieces, with a gap (gate) in the
-## middle of the front side, and the plot's contents in rows inside.
-func _fenced_plot(across: int, deep: int, stones: Array) -> Array:
+## middle of the front side (and the back, if `back_gate`), and the plot's
+## contents in a row inside. `turn` swings the whole plot round its middle
+## (PI / 4 or -PI / 4: a diagonal plot, built from the slanted fence pieces).
+func _fenced_plot(across: int, deep: int, stones: Array, turn := 0.0, back_gate := false) -> Array:
 	var w := across * FENCE_PIECE
 	var h := deep * FENCE_PIECE
 	var tl := Vector2(-w / 2.0, -h / 2.0)
 	var pieces: Array = []
 	for i in across:
-		pieces.append(_fence(tl + Vector2(i * FENCE_PIECE, 0), tl + Vector2((i + 1) * FENCE_PIECE, 0)))
+		if not (back_gate and i == across / 2):
+			pieces.append(_fence(tl + Vector2(i * FENCE_PIECE, 0), tl + Vector2((i + 1) * FENCE_PIECE, 0)))
 		if i != across / 2:
 			pieces.append(_fence(tl + Vector2(i * FENCE_PIECE, h), tl + Vector2((i + 1) * FENCE_PIECE, h)))
 	for j in deep:
@@ -1018,6 +1030,77 @@ func _fenced_plot(across: int, deep: int, stones: Array) -> Array:
 	for i in count:
 		var x := -w / 2.0 + w * (i + 0.5) / count
 		pieces.append(_piece(stones[i], "south", Vector2(x, -h * 0.1)))
+	return _turned(pieces, turn)
+
+
+## The pieces swung round the prefab's middle by `turn` (props turn to
+## face the nearest of the 8 directions; fence runs pick their slant).
+func _turned(pieces: Array, turn: float) -> Array:
+	if is_zero_approx(turn):
+		return pieces
+	var steps := roundi(turn / (PI / 4.0))
+	var out: Array = []
+	for piece: Dictionary in pieces:
+		if piece.has("from"):
+			out.append(_fence((piece["from"] as Vector2).rotated(turn), (piece["to"] as Vector2).rotated(turn)))
+			continue
+		var facing := StageProp.DIRECTIONS.find(piece["direction"])
+		# A positive turn is clockwise on screen: a "south" piece's long side
+		# then runs down-right, which is the "south-east" sprite (as fences).
+		var direction: String = StageProp.DIRECTIONS[posmod(facing + steps, 8)] if facing >= 0 else piece["direction"]
+		out.append(_piece(piece["name"], direction, (piece["offset"] as Vector2).rotated(turn), piece["solid"]))
+	return out
+
+
+## Headstones in a line along `angle`, all facing the same way, an urn at
+## the end (a diagonal angle gives a slanted row).
+func _grave_row(angle: float, count: int) -> Array:
+	var along := Vector2.RIGHT.rotated(angle)
+	var pieces: Array = []
+	# Stones stand side by side, long side along the row (see _turned).
+	var facing: String = StageProp.DIRECTIONS[posmod(roundi(angle / (PI / 4.0)), 8)]
+	for i in count:
+		var name_: String = "tilted_tombs" if i % 3 == 1 else "gravestone"
+		pieces.append(_piece(name_, facing, along * (i - (count - 1) / 2.0) * 50.0))
+	pieces.append(_piece("vase_tall", "south", along * ((count + 1) / 2.0) * 50.0))
+	pieces.append(_piece("candle_cluster", "south", along * ((count + 1) / 2.0) * 50.0 + Vector2(0, 18), false))
+	return pieces
+
+
+## The room's one big prefab: a fenced square BIG_ACROSS x BIG_DEEP pieces
+## with gates front and back, filled with a grid of trees round a well
+## (garden), or rows of graves round an obelisk (graveyard).
+func _big_prefab() -> Array:
+	var w := BIG_ACROSS * FENCE_PIECE
+	var h := BIG_DEEP * FENCE_PIECE
+	var pieces := _fenced_plot(BIG_ACROSS, BIG_DEEP, [], 0.0, true)
+	var corners := [Vector2(-w / 2.0 - 34, -h / 2.0 - 10), Vector2(w / 2.0 + 34, -h / 2.0 - 10),
+		Vector2(-w / 2.0 - 34, h / 2.0 + 28), Vector2(w / 2.0 + 34, h / 2.0 + 28)]
+	if layout == MapNode.Layout.GRAVEYARD:
+		for x: float in [-140.0, -84.0, 84.0, 140.0]:
+			pieces.append(_piece("gravestone", "south", Vector2(x, -78)))
+			pieces.append(_piece("tilted_tombs" if absf(x) > 100.0 else "gravestone", "south", Vector2(x, 0)))
+		pieces.append(_piece("sarcophagus", "south", Vector2(-112, 80)))
+		pieces.append(_piece("sarcophagus", "south", Vector2(112, 80)))
+		pieces.append(_piece("obelisk", "south", Vector2(0, -6)))
+		pieces.append(_piece("skull_candles", "south", Vector2(0, 18), false))
+		for side: float in [-1.0, 1.0]:
+			pieces.append(_piece("vase_tall", "south", Vector2(side * 46, -40)))
+			pieces.append(_piece("pot_clay", "south", Vector2(side * 158, -112)))
+		pieces.append(_piece("chest_iron", "south", Vector2(-160, 110)))
+		for corner: Vector2 in corners:
+			pieces.append(_piece("dead_tree", "south", corner))
+	else:
+		for y: float in [-74.0, 64.0]:
+			for x: float in [-140.0, -76.0, 76.0, 140.0]:
+				pieces.append(_piece("dead_tree", ["south", "south-east", "south-west"].pick_random(), Vector2(x, y)))
+		pieces.append(_piece("stone_well", "south", Vector2(0, 0)))
+		pieces.append(_piece("pot_clay", "south", Vector2(-58, 34)))
+		pieces.append(_piece("pot_clay", "south", Vector2(56, -30)))
+		pieces.append(_piece("stone_bench", "south", Vector2(0, 92)))
+		pieces.append(_piece("chest_iron", "south", Vector2(150, 112)))
+		for corner: Vector2 in corners:
+			pieces.append(_piece("vase_tall", "south", corner))
 	return pieces
 
 
@@ -1061,6 +1144,18 @@ func _garden_prefabs() -> Array:
 		# A bench under two trees.
 		[_piece("stone_bench", "south", Vector2.ZERO), _piece("dead_tree", "south", Vector2(-58, -20)),
 			_piece("dead_tree", "south-west", Vector2(58, -20))],
+		# Slanted plots and a slanted row of headstones.
+		_fenced_plot(3, 2, ["gravestone", "urn_planter", "gravestone"], PI / 4.0),
+		_fenced_plot(3, 2, ["praying_statue", "gravestone", "praying_statue"], -PI / 4.0),
+		_grave_row([PI / 4.0, -PI / 4.0].pick_random(), 4),
+		# A trader's stash: a cart, a chest and pots.
+		[_piece("wooden_cart", "south-east", Vector2(-40, 0)), _piece("chest_iron", "south", Vector2(44, -14)),
+			_piece("pot_clay", "south", Vector2(30, 34)), _piece("pot_clay", "south", Vector2(72, 24)),
+			_piece("barrels", "south", Vector2(-20, -52))],
+		# Tall urns flanking a statue, pots at its feet.
+		[_piece("praying_statue", "south", Vector2.ZERO), _piece("vase_tall", "south", Vector2(-40, 4)),
+			_piece("vase_tall", "south", Vector2(40, 4)), _piece("pot_clay", "south", Vector2(-28, 44)),
+			_piece("pot_clay", "south", Vector2(28, 44))],
 	]
 
 
@@ -1087,6 +1182,15 @@ func _graveyard_prefabs() -> Array:
 		# Hooded mourners.
 		[_piece("praying_statue", "south", Vector2(-40, 0)), _piece("praying_statue", "south", Vector2(40, 0)),
 			_piece("skull_candles", "south", Vector2(0, 18), false)],
+		# Slanted plots and slanted rows of headstones.
+		_fenced_plot(3, 2, ["gravestone", "tilted_tombs", "gravestone"], PI / 4.0),
+		_fenced_plot(4, 2, ["gravestone", "vase_tall", "vase_tall", "gravestone"], -PI / 4.0),
+		_grave_row(PI / 4.0, 5),
+		_grave_row(-PI / 4.0, 4),
+		# Grave goods: a sarcophagus with a chest and pots beside it.
+		[_piece("sarcophagus", "south", Vector2.ZERO), _piece("chest_iron", "south", Vector2(64, 6)),
+			_piece("pot_clay", "south", Vector2(-56, 4)), _piece("vase_tall", "south", Vector2(-40, -30)),
+			_piece("vase_tall", "south", Vector2(40, -30))],
 	]
 
 
@@ -1095,11 +1199,21 @@ func _place_garden_props() -> void:
 	var reach := GARDEN_SPREAD * CELL
 	var prefabs := _graveyard_prefabs() if layout == MapNode.Layout.GRAVEYARD else _garden_prefabs()
 	var centres: Array[Vector2] = []
+	# The big one first, while there's room for it (others keep farther off).
+	var big := Vector2.INF
+	big_prefab_centre = Vector2.INF
+	for i in 300:
+		var spot := Vector2(randf_range(-reach, reach), randf_range(-reach, reach)) * 0.8
+		if spot.length() > COURT_CLEARANCE + 260.0 and _place_group(_big_prefab(), spot, false):
+			big = spot
+			big_prefab_centre = spot
+			centres.append(spot)
+			break
 	var tries := 0
 	while centres.size() < PREFAB_COUNT and tries < PREFAB_COUNT * 40:
 		tries += 1
 		var spot := middle + Vector2(randf_range(-reach, reach), randf_range(-reach, reach))
-		var crowded := false
+		var crowded := big.distance_to(spot) < BIG_SPACING if big != Vector2.INF else false
 		for other in centres:
 			crowded = crowded or other.distance_to(spot) < PREFAB_SPACING
 		if crowded:

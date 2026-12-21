@@ -33,6 +33,8 @@ static func make(name_: String, direction_: String, shadow: Vector2) -> StagePro
 
 func _ready() -> void:
 	var path := ROOT + prop_name + "/" + direction + ".png"
+	if not ResourceLoader.exists(path):
+		path = ROOT + prop_name + "/south.png"  # one-facing props (pots, chests)
 	var texture: Texture2D = load(path)
 	if not _bottoms.has(path):
 		var image := texture.get_image()
