@@ -1,0 +1,45 @@
+{
+ "object": {
+  "id": "f29d17f5-a840-426a-8a9f-2fefa209e140",
+  "name": "base",
+  "prompt": "Pixel art obstacle for a dark gothic top-down action game, crisp pixels, dark outline, moody night colours, transparent background. a small pile of skulls with melted white candles on top",
+  "size": {
+   "width": 42,
+   "height": 42
+  },
+  "directions": 8,
+  "view": "high top-down"
+ },
+ "spritesheet": {
+  "path": "Pixel_art_obstacle_for_a_dark.png",
+  "cell_size": {
+   "width": 42,
+   "height": 42
+  },
+  "sheet_size": {
+   "width": 336,
+   "height": 42
+  },
+  "columns": 8,
+  "pivot": "cell-center",
+  "rows": [
+   {
+    "row": 0,
+    "type": "rotations",
+    "frame_count": 8,
+    "directions": [
+     "south",
+     "south-east",
+     "east",
+     "north-east",
+     "north",
+     "north-west",
+     "west",
+     "south-west"
+    ]
+   }
+  ]
+ },
+ "export_version": "1.0",
+ "export_date": "2026-12-21T00:54:10.509002+00:00"
+}

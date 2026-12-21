@@ -6,14 +6,18 @@ class_name Arena
 ##       OPEN        - rocks scattered around
 ##       VERTICAL    - a tall corridor; HORIZONTAL - a wide one
 ##       CROSSES     - a grid of pillars: crosses joined to each other
-##       REAPER_CIRCLE - the Reaper's hall: one big round room with a stone
-##                     pillar on each diagonal near the rim (cover from his
-##                     scythes); walls are a smooth circle, not squares
+##       REAPER_CIRCLE - the Reaper's hall: one big round room with a carved
+##                     column on each diagonal and an hourglass statue on
+##                     each side near the rim (cover from his scythes);
+##                     walls are a smooth circle, not squares
 ##       GARDEN      - an overgrown night garden: a painted floor (StageFloor:
 ##                     grass with flagstone paths and plazas, the paths
 ##                     running straight and diagonally) and drawn obstacles
 ##                     (StageProp: statues, graves, fences, trees, ruins)
-##                     in place of grey rocks
+##                     in place of grey rocks. You start inside a fenced
+##                     octagon with gaps north and south
+##       GRAVEYARD   - the Zombie Lord's room: the same floor, a crypt above
+##                     the start, rows of graves, gibbets and corpse carts
 ##       DIAGONAL_DOWN / DIAGONAL_UP / DIAGONAL_X - a slanted corridor (top
 ##                     left to bottom right, top right to bottom left, or
 ##                     both crossing in an X); like the round hall its walls
@@ -52,6 +56,8 @@ const DIAGONAL_HALF_WIDTH := 380.0
 const CIRCLE_RADIUS := 400.0
 const PILLAR_RING := 300.0
 const PILLAR_RADIUS := 20.0
+## Hourglass statues on the four sides, between the columns.
+const HOURGLASS_RING := 330.0
 
 const WALL_COLOUR := Color(0.32, 0.29, 0.33)
 const ROCK_COLOUR := Color(0.42, 0.39, 0.4)
@@ -95,7 +101,7 @@ func _ready() -> void:
 	_flow.resize(SIZE * SIZE)
 	_flow.fill(-1)
 	_build_layout()
-	if layout == MapNode.Layout.GARDEN:
+	if is_painted():
 		_build_garden()
 	else:
 		_build_rocks()
@@ -161,8 +167,11 @@ func _in_corridor(point: Vector2, margin: float = 0.0) -> bool:
 func get_pillars() -> Array[Vector2]:
 	var pillars: Array[Vector2] = []
 	if layout == MapNode.Layout.REAPER_CIRCLE:
+		# Carved columns on the diagonals, hourglass statues on the sides.
 		for i in 4:
 			pillars.append(Vector2.RIGHT.rotated(TAU / 8.0 + TAU / 4.0 * i) * PILLAR_RING)
+		for i in 4:
+			pillars.append(Vector2.RIGHT.rotated(TAU / 4.0 * i) * HOURGLASS_RING)
 	return pillars
 
 
@@ -196,10 +205,58 @@ func find_open_spot(point: Vector2, radius: float = 8.0) -> Vector2:
 
 ## True if nothing blocks the straight line from a to b.
 func has_line_of_sight(a: Vector2, b: Vector2) -> bool:
+	if layout != MapNode.Layout.REAPER_CIRCLE and not is_diagonal():
+		return _grid_line_of_sight(a, b)
 	var distance := a.distance_to(b)
 	var steps := ceili(distance / (CELL / 2.0))
 	for i in range(1, steps + 1):
 		if is_blocked(a.lerp(b, float(i) / steps)):
+			return false
+	return true
+
+
+## Square rooms: walks every square the line passes through (no samples
+## to slip between, so a diagonal run of fence squares that only touch at
+## their corners still blocks the view). Passing exactly through a corner
+## counts both squares beside it.
+func _grid_line_of_sight(a: Vector2, b: Vector2) -> bool:
+	var cell := world_to_cell(a)
+	var last := world_to_cell(b)
+	var delta := b - a
+	var step := Vector2i(signi(int(signf(delta.x))), signi(int(signf(delta.y))))
+	var origin := Vector2(cell * CELL) - Vector2.ONE * EXTENT
+	# Distance along the line (0..1) to the next vertical / horizontal grid line.
+	var next_x := INF
+	var next_y := INF
+	var each_x := INF
+	var each_y := INF
+	if delta.x != 0.0:
+		var edge := origin.x + (CELL if step.x > 0 else 0)
+		next_x = (edge - a.x) / delta.x
+		each_x = CELL / absf(delta.x)
+	if delta.y != 0.0:
+		var edge := origin.y + (CELL if step.y > 0 else 0)
+		next_y = (edge - a.y) / delta.y
+		each_y = CELL / absf(delta.y)
+	var guard := SIZE * 4
+	while cell != last and guard > 0:
+		guard -= 1
+		if is_equal_approx(next_x, next_y):
+			if is_cell_blocked(cell + Vector2i(step.x, 0)) or is_cell_blocked(cell + Vector2i(0, step.y)):
+				return false
+			cell += step
+			next_x += each_x
+			next_y += each_y
+		elif next_x < next_y:
+			cell.x += step.x
+			next_x += each_x
+		else:
+			cell.y += step.y
+			next_y += each_y
+		if next_x > 1.0 and next_y > 1.0 and cell != last:
+			# Rounding: the end square is beside us; check it and stop.
+			return not is_cell_blocked(cell) and not is_cell_blocked(last)
+		if is_cell_blocked(cell):
 			return false
 	return true
 
@@ -520,9 +577,9 @@ func _diagonal_faces() -> Array:
 	return faces
 
 
-## The round hall: a ring of wall segments and a circle per pillar. The
-## pillars themselves are drawn by ArenaPillar nodes (so they sort with
-## the characters: you can stand behind one).
+## The round hall: a ring of wall segments and a circle per pillar or
+## statue. They're drawn by StageProp sprites (so they sort with the
+## characters: you can stand behind one); none of them block light.
 const CIRCLE_SEGMENTS := 96
 
 func _build_circle_body() -> void:
@@ -546,20 +603,23 @@ func _build_circle_body() -> void:
 		shape.shape = circle
 		shape.position = pillar
 		body.add_child(shape)
-		# Pillars cast shadows (an octagon around the base).
-		var polygon := OccluderPolygon2D.new()
-		polygon.cull_mode = OccluderPolygon2D.CULL_COUNTER_CLOCKWISE
-		var octagon := PackedVector2Array()
-		for k in 8:
-			octagon.append(pillar + Vector2.RIGHT.rotated(TAU * k / 8.0) * PILLAR_RADIUS * 0.9)
-		polygon.polygon = octagon
-		var occluder := LightOccluder2D.new()
-		occluder.occluder = polygon
-		add_child(occluder)
-		var column := ArenaPillar.new()
-		column.position = pillar
-		column.radius = PILLAR_RADIUS
-		_pillar_nodes.append(column)
+		var statue := StageProp.make("reaper_pillar" if pillar.length() < HOURGLASS_RING - 1.0 else "hourglass_statue", "south", Vector2(22, 7))
+		statue.position = pillar + Vector2(0, PILLAR_RADIUS * 0.5)
+		_pillar_nodes.append(statue)
+	# Round the rim (walk-over decoration): soul braziers by the hourglasses,
+	# coffins and skull candles between them.
+	for i in 4:
+		var side := Vector2.RIGHT.rotated(TAU / 4.0 * i)
+		for k in [-1, 1]:
+			var brazier := StageProp.make("soul_brazier", "south", Vector2(10, 3))
+			brazier.position = side * (HOURGLASS_RING + 12.0) + side.orthogonal() * 44.0 * k
+			_pillar_nodes.append(brazier)
+		for angle in [TAU / 8.0 - 0.22, TAU / 8.0 + 0.22]:
+			var spot := side.rotated(angle) * (CIRCLE_RADIUS - 34.0)
+			var name_ := "open_coffin" if randf() < 0.5 else "skull_candles"
+			var prop := StageProp.make(name_, StageProp.DIRECTIONS.pick_random(), Vector2(14, 4))
+			prop.position = spot
+			_pillar_nodes.append(prop)
 	add_child(body)
 	_add_pillars.call_deferred()
 	queue_redraw()
@@ -581,8 +641,8 @@ func _add_pillars() -> void:
 func _build_occluders() -> void:
 	light_mask = Lighting.WALL_LAYER
 	for i in _rects.size():
-		if _is_rock[i] and layout == MapNode.Layout.GARDEN:
-			continue  # garden props cast from their own outline (StageProp)
+		if _is_rock[i] and is_painted():
+			continue  # garden props don't block light
 		var rect := _rects[i]
 		var area := Rect2(Vector2(rect.position * CELL) - Vector2.ONE * EXTENT, Vector2(rect.size * CELL))
 		var polygon := OccluderPolygon2D.new()
@@ -608,7 +668,7 @@ func place_torches() -> Array[Torch]:
 		for i in 8:
 			var brazier := Torch.new()
 			brazier.brazier = true
-			brazier.position = Vector2.RIGHT.rotated(TAU * i / 8.0) * (CIRCLE_RADIUS - 28.0)
+			brazier.position = Vector2.RIGHT.rotated(TAU * i / 8.0 + TAU / 16.0) * (CIRCLE_RADIUS - 28.0)  # between the statues
 			torches.append(brazier)
 		for x in [-90.0, 90.0]:
 			var brazier := Torch.new()
@@ -744,7 +804,7 @@ func _draw() -> void:
 		_draw_diagonal_walls()
 	for i in _rects.size():
 		var rect := Rect2(Vector2(_rects[i].position * CELL) - Vector2.ONE * EXTENT, Vector2(_rects[i].size * CELL))
-		if _is_rock[i] and layout == MapNode.Layout.GARDEN:
+		if _is_rock[i] and is_painted():
 			continue  # props draw themselves
 		var colour := ROCK_COLOUR if _is_rock[i] else WALL_COLOUR
 		draw_rect(rect, colour)
@@ -770,7 +830,18 @@ func _draw_diagonal_walls() -> void:
 		draw_line(from, to, WALL_COLOUR.darkened(0.45), 1.0)
 
 
-# --- GARDEN -------------------------------------------------------------------
+# --- GARDEN / GRAVEYARD --------------------------------------------------------
+## Painted rooms: a tile floor (StageFloor) and sprite props (StageProp)
+## standing on blocked squares, instead of grey rocks.
+##   GARDEN    - you start in a fenced octagonal courtyard with an opening
+##               north and south: enemies walk round to the gaps to reach
+##               you. Paths lead out of the gaps into an overgrown garden.
+##   GRAVEYARD - the Zombie Lord's room: a ruined crypt north of the start,
+##               rows of graves, gibbets and corpse carts.
+
+func is_painted() -> bool:
+	return layout == MapNode.Layout.GARDEN or layout == MapNode.Layout.GRAVEYARD
+
 
 const GARDEN_TILESET := "gloom_path"
 ## Squares from the middle that get props.
@@ -780,8 +851,16 @@ const GARDEN_DECOR_COUNT := 40
 const PLAZA_RADIUS := 4.5
 const PATH_HALF_WIDTH := 1.0
 
+## The courtyard (pixels): the octagon's inradius, fence pieces per side,
+## and which pieces the north and south sides leave out (the openings).
+const COURT_RADIUS := 224.0
+const COURT_PIECES := 4
+const COURT_GAP := [1, 2]
+## No props this close to the courtyard's middle (pixels).
+const COURT_CLEARANCE := COURT_RADIUS * 1.08 + 64.0
+
 ## name -> [footprint (squares, facing south), keeps its footprint when
-## turned (round things), shadow size, weight].
+## turned (round things), contact shadow size, weight].
 const GARDEN_PROPS := {
 	"dead_tree": [Vector2i(2, 1), true, Vector2(22, 7), 6],
 	"gravestone": [Vector2i(1, 1), true, Vector2(12, 4), 10],
@@ -790,7 +869,7 @@ const GARDEN_PROPS := {
 	"pillar_broken": [Vector2i(1, 1), true, Vector2(14, 5), 5],
 	"pillar_leaning": [Vector2i(1, 1), true, Vector2(14, 5), 3],
 	"ruin_wall_piece": [Vector2i(2, 1), false, Vector2(26, 6), 5],
-	"iron_fence": [Vector2i(3, 1), false, Vector2(34, 6), 4],
+	"iron_fence": [Vector2i(2, 1), false, Vector2(30, 5), 3],
 	"broken_arch": [Vector2i(3, 1), false, Vector2(30, 6), 2],
 	"obelisk": [Vector2i(1, 1), true, Vector2(14, 5), 2],
 	"sarcophagus": [Vector2i(2, 1), false, Vector2(24, 7), 3],
@@ -802,60 +881,159 @@ const GARDEN_PROPS := {
 	"wooden_cart": [Vector2i(2, 1), false, Vector2(24, 7), 1],
 	"barrels": [Vector2i(2, 1), true, Vector2(20, 6), 1],
 }
-## Small things you walk over (no collision).
+const GRAVEYARD_PROPS := {
+	"open_grave": [Vector2i(2, 1), false, Vector2(22, 6), 8],
+	"tilted_tombs": [Vector2i(2, 1), true, Vector2(18, 6), 8],
+	"gravestone": [Vector2i(1, 1), true, Vector2(12, 4), 10],
+	"gibbet_cage": [Vector2i(1, 1), true, Vector2(14, 5), 4],
+	"corpse_cart": [Vector2i(2, 1), false, Vector2(24, 7), 3],
+	"dead_tree": [Vector2i(2, 1), true, Vector2(22, 7), 6],
+	"sarcophagus": [Vector2i(2, 1), false, Vector2(24, 7), 3],
+	"praying_statue": [Vector2i(1, 1), true, Vector2(16, 5), 2],
+	"rubble": [Vector2i(1, 1), true, Vector2(14, 5), 3],
+	"iron_fence": [Vector2i(2, 1), false, Vector2(30, 5), 2],
+}
+## Things you walk over (no collision).
 const GARDEN_DECOR := ["candle_cluster", "bone_pile"]
+const GRAVEYARD_DECOR := ["bone_pile", "skull_candles", "candle_cluster"]
+## GRAVEYARD: the crypt the Zombie Lord comes out of (squares above the start).
+const CRYPT_DISTANCE := 11
 
 ## 1 = flagstone at this square corner (vertex), (SIZE + 1)^2 values.
 var _paths := PackedByteArray()
+var _garden_plazas: Array[Vector3] = []
+
+
+func _props() -> Dictionary:
+	return GRAVEYARD_PROPS if layout == MapNode.Layout.GRAVEYARD else GARDEN_PROPS
 
 
 func _build_garden() -> void:
 	_paint_garden_paths()
 	var floor_layer := StageFloor.new()
 	floor_layer.name = "Floor"
-	floor_layer.z_index = -5  # the arena's own layer is -5: draw under its walls
-	floor_layer.z_as_relative = false
 	floor_layer.light_mask = 1
+	floor_layer.show_behind_parent = true  # under the arena's own walls
 	floor_layer.paint(GARDEN_TILESET, _paths, SIZE, SIZE, -Vector2.ONE * EXTENT)
-	floor_layer.show_behind_parent = true
 	add_child(floor_layer)
+	if layout == MapNode.Layout.GARDEN:
+		_build_court()
+	else:
+		var crypt := Vector2i(SIZE / 2 - 1, SIZE / 2 - CRYPT_DISTANCE)
+		_try_prop("crypt_ruin", crypt, "south", true, {"crypt_ruin": [Vector2i(3, 2), true, Vector2(40, 9), 1]})
 	_place_garden_props()
 	_add_pillars.call_deferred()
 
 
-## A round plaza where you start, then winding paths out of it: four
-## diagonal ones and two straight, each with a small plaza along the way.
+## The octagon's corners (pixels), flat sides facing up, down, left, right.
+func _court_corners() -> Array[Vector2]:
+	var corners: Array[Vector2] = []
+	var reach := COURT_RADIUS / cos(PI / 8.0)
+	for k in 8:
+		corners.append(Vector2.RIGHT.rotated(PI / 8.0 + k * PI / 4.0) * reach)
+	return corners
+
+
+## GARDEN: fence pieces round the octagon (sprites facing along each side,
+## posts shared between neighbours) on blocked squares. A diagonal run of
+## squares is joined edge to edge, so nothing slips through at the corners.
+func _build_court() -> void:
+	var corners := _court_corners()
+	for k in 8:
+		var a := corners[k]
+		var b := corners[(k + 1) % 8]
+		var along := b - a
+		var direction := "south"
+		if absf(along.x) < 1.0:
+			direction = "east"
+		elif absf(along.y) > 1.0:
+			direction = "south-east" if along.x * along.y > 0.0 else "north-east"
+		for i in COURT_PIECES:
+			if direction == "south" and i in COURT_GAP:
+				continue  # the openings
+			var from := a + along * (float(i) / COURT_PIECES)
+			var to := a + along * (float(i + 1) / COURT_PIECES)
+			var piece := StageProp.make("iron_fence", direction, Vector2.ZERO)
+			piece.anchor_middle = true
+			piece.position = (from + to) / 2.0
+			_pillar_nodes.append(piece)
+			_block_run(from, to)
+
+
+## Blocks the squares along a line (4-connected: diagonal steps get a
+## square in the corner too). Each counts as a 1x1 prop square.
+func _block_run(from: Vector2, to: Vector2) -> void:
+	var steps := ceili(from.distance_to(to) / 4.0)
+	var last := Vector2i(-1, -1)
+	for i in steps + 1:
+		var cell := world_to_cell(from.lerp(to, float(i) / steps))
+		if last != Vector2i(-1, -1) and cell.x != last.x and cell.y != last.y:
+			_block_prop_cell(Vector2i(cell.x, last.y))
+		_block_prop_cell(cell)
+		last = cell
+
+
+func _block_prop_cell(cell: Vector2i) -> void:
+	if _rock_cells.has(cell):
+		return
+	_set_blocked(cell)
+	_rock_cells[cell] = true
+	_rects.append(Rect2i(cell, Vector2i.ONE))
+	_is_rock.append(true)
+
+
+## Flagstones: GARDEN paves the courtyard and runs paths out of both
+## openings (straight on and diagonally, with small plazas); GRAVEYARD has
+## a plaza at the start and paths winding off in all directions.
 func _paint_garden_paths() -> void:
 	var row := SIZE + 1
 	_paths.resize(row * row)
 	var middle := Vector2(SIZE / 2, SIZE / 2)
-	var plazas: Array[Vector3] = [Vector3(middle.x, middle.y, PLAZA_RADIUS)]
+	var plazas: Array[Vector3] = []
 	var lines: Array[PackedVector2Array] = []
-	var angles := [45.0, 135.0, 225.0, 315.0, randf_range(-20, 20), 180.0 + randf_range(-20, 20)]
-	for angle: float in angles:
-		var direction := Vector2.RIGHT.rotated(deg_to_rad(angle))
-		var line := PackedVector2Array([middle])
-		var point := middle
-		var length := randf_range(30.0, 46.0)
+	var starts: Array = []  # [start vertex, angle]
+	if layout == MapNode.Layout.GARDEN:
+		var gap := COURT_RADIUS / CELL
+		for angle: float in [270.0, 225.0, 315.0]:
+			starts.append([middle + Vector2(0, -gap), angle])
+		for angle: float in [90.0, 45.0, 135.0]:
+			starts.append([middle + Vector2(0, gap), angle])
+	else:
+		plazas.append(Vector3(middle.x, middle.y, 3.0))
+		# Three paths off into the graves (the crypt is to the north).
+		for angle: float in [90.0 + randf_range(-15, 15), 45.0, 135.0]:
+			starts.append([middle, angle])
+		# The yard in front of the crypt.
+		plazas.append(Vector3(middle.x, middle.y - CRYPT_DISTANCE + 3, 2.5))
+	for start: Array in starts:
+		var point: Vector2 = start[0]
+		var direction := Vector2.RIGHT.rotated(deg_to_rad(start[1]))
+		var line := PackedVector2Array([point])
+		var length := randf_range(26.0, 42.0)
 		var travelled := 0.0
 		while travelled < length:
 			var step := randf_range(5.0, 9.0)
 			# Mostly straight; now and then a 45-degree kink and back.
-			var turn := 0.0 if randf() < 0.6 else (PI / 4.0 if randf() < 0.5 else -PI / 4.0)
+			var turn := 0.0 if randf() < 0.6 or travelled < 4.0 else (PI / 4.0 if randf() < 0.5 else -PI / 4.0)
 			point += direction.rotated(turn) * step
 			line.append(point)
 			travelled += step
 		lines.append(line)
 		var stop := line[randi_range(2, line.size() - 1)]
 		plazas.append(Vector3(stop.x, stop.y, randf_range(2.5, 3.6)))
+	var court := _court_corners()
 	for y in row:
 		for x in row:
 			var v := Vector2(x, y)
 			var on := false
-			for plaza in plazas:
-				if v.distance_to(Vector2(plaza.x, plaza.y)) <= plaza.z:
-					on = true
-					break
+			if layout == MapNode.Layout.GARDEN:
+				var world := (v - middle) * CELL
+				on = _in_octagon(world, COURT_RADIUS - 6.0)
+			if not on:
+				for plaza in plazas:
+					if v.distance_to(Vector2(plaza.x, plaza.y)) <= plaza.z:
+						on = true
+						break
 			if not on:
 				for line in lines:
 					for i in line.size() - 1:
@@ -868,7 +1046,9 @@ func _paint_garden_paths() -> void:
 	_garden_plazas = plazas
 
 
-var _garden_plazas: Array[Vector3] = []
+func _in_octagon(point: Vector2, inradius: float) -> bool:
+	return absf(point.x) <= inradius and absf(point.y) <= inradius \
+		and absf(point.x) + absf(point.y) <= inradius * sqrt(2.0)
 
 
 func _on_path(cell: Vector2i) -> bool:
@@ -882,19 +1062,27 @@ func _on_path(cell: Vector2i) -> bool:
 	return false
 
 
+## Too close to the start for props (the courtyard, or room to fight).
+func _near_start(cell: Vector2i) -> bool:
+	var spot := cell_to_world(cell)
+	if layout == MapNode.Layout.GARDEN:
+		return spot.length() < COURT_CLEARANCE
+	return spot.length() < (SAFE_RADIUS + 1) * CELL
+
+
 func _place_garden_props() -> void:
 	var middle := SIZE / 2
-	# Four hooded statues watch the starting plaza from its diagonals.
-	for corner in [Vector2(-1, -1), Vector2(1, -1), Vector2(-1, 1), Vector2(1, 1)]:
-		var spot := Vector2i(Vector2(middle, middle) + corner * (PLAZA_RADIUS * 0.72 + 1.6))
-		_try_prop("praying_statue", spot, "south" if corner.y > 0 else "north", false)
-	# A fountain or well on some of the small plazas.
+	var table := _props()
+	# A well or a brazier on some of the small plazas.
 	for i in range(1, _garden_plazas.size()):
 		if randf() < 0.5:
 			var plaza := _garden_plazas[i]
-			_try_prop("stone_well" if randf() < 0.5 else "brazier", Vector2i(int(plaza.x) - 1, int(plaza.y) - 1), "south", true)
+			var pick := "stone_well" if randf() < 0.5 else "brazier"
+			if layout == MapNode.Layout.GRAVEYARD:
+				pick = "gibbet_cage"
+			_try_prop(pick, Vector2i(int(plaza.x) - 1, int(plaza.y) - 1), "south", true, GARDEN_PROPS.merged(GRAVEYARD_PROPS))
 	var total := 0
-	for entry: Array in GARDEN_PROPS.values():
+	for entry: Array in table.values():
 		total += int(entry[3])
 	var placed := 0
 	var tries := 0
@@ -902,32 +1090,37 @@ func _place_garden_props() -> void:
 		tries += 1
 		var roll := randi_range(1, total)
 		var pick := ""
-		for name_: String in GARDEN_PROPS:
-			roll -= int(GARDEN_PROPS[name_][3])
+		for name_: String in table:
+			roll -= int(table[name_][3])
 			if roll <= 0:
 				pick = name_
 				break
 		var spot := Vector2i(middle + randi_range(-GARDEN_SPREAD, GARDEN_SPREAD), middle + randi_range(-GARDEN_SPREAD, GARDEN_SPREAD))
-		if _try_prop(pick, spot, StageProp.DIRECTIONS.pick_random(), false):
+		var direction: String = StageProp.DIRECTIONS.pick_random()
+		if _try_prop(pick, spot, direction, false, table):
 			placed += 1
-			# Graves come in rows.
-			if pick == "gravestone":
+			# Graves come in rows, all facing the same way.
+			if pick in ["gravestone", "open_grave", "tilted_tombs"]:
+				var width: int = table[pick][0].x + 1
 				for k in randi_range(1, 3):
-					_try_prop("gravestone", spot + Vector2i(2 * (k + 1), 0), "south", false)
-	# Candles and bones: decoration only.
+					_try_prop(pick, spot + Vector2i(width * (k + 1), 0), "south", false, table)
+	# Candles, bones and skulls: decoration only.
+	var decor: Array = GRAVEYARD_DECOR if layout == MapNode.Layout.GRAVEYARD else GARDEN_DECOR
 	for i in GARDEN_DECOR_COUNT:
 		var cell := Vector2i(middle + randi_range(-GARDEN_SPREAD, GARDEN_SPREAD), middle + randi_range(-GARDEN_SPREAD, GARDEN_SPREAD))
-		if is_cell_blocked(cell) or Vector2(cell - Vector2i(middle, middle)).length() < SAFE_RADIUS:
+		if is_cell_blocked(cell) or _near_start(cell):
 			continue
-		var prop := StageProp.make(GARDEN_DECOR.pick_random(), StageProp.DIRECTIONS.pick_random(), Vector2(9, 3))
+		var prop := StageProp.make(decor.pick_random(), StageProp.DIRECTIONS.pick_random(), Vector2(9, 3))
 		prop.position = cell_to_world(cell) + Vector2(randf_range(-8, 8), randf_range(0, 10))
 		_pillar_nodes.append(prop)
 
 
 ## Places a prop if its squares (and a ring of 1 around them, so paths stay
 ## open) are free and off the flagstones. `on_path` lets it stand on a plaza.
-func _try_prop(name_: String, pos: Vector2i, direction: String, on_path: bool) -> bool:
-	var entry: Array = GARDEN_PROPS[name_]
+func _try_prop(name_: String, pos: Vector2i, direction: String, on_path: bool, table: Dictionary) -> bool:
+	if not table.has(name_):
+		return false
+	var entry: Array = table[name_]
 	var size: Vector2i = entry[0]
 	if not entry[1]:
 		if direction in ["east", "west"]:
@@ -935,8 +1128,7 @@ func _try_prop(name_: String, pos: Vector2i, direction: String, on_path: bool) -
 		elif direction.contains("-"):
 			var side := ceili((size.x + size.y) / 2.0)
 			size = Vector2i(side, side)
-	var middle := SIZE / 2
-	if Vector2(pos - Vector2i(middle, middle)).length() < SAFE_RADIUS + 1 and name_ != "praying_statue":
+	if not on_path and _near_start(pos):
 		return false
 	for y in range(pos.y - 1, pos.y + size.y + 1):
 		for x in range(pos.x - 1, pos.x + size.x + 1):
@@ -944,7 +1136,7 @@ func _try_prop(name_: String, pos: Vector2i, direction: String, on_path: bool) -
 			if is_cell_blocked(cell):
 				return false
 			var inside := x >= pos.x and x < pos.x + size.x and y >= pos.y and y < pos.y + size.y
-			if inside and not on_path and _on_path(cell):
+			if inside and not on_path and (_on_path(cell) or _near_start(cell)):
 				return false
 	for y in range(pos.y, pos.y + size.y):
 		for x in range(pos.x, pos.x + size.x):
@@ -953,7 +1145,6 @@ func _try_prop(name_: String, pos: Vector2i, direction: String, on_path: bool) -
 	_rects.append(Rect2i(pos, size))
 	_is_rock.append(true)
 	var prop := StageProp.make(name_, direction, entry[2])
-	prop.casts_shadow = true
 	prop.position = Vector2((pos.x + size.x / 2.0) * CELL - EXTENT, (pos.y + size.y) * CELL - EXTENT - 6.0)
 	_pillar_nodes.append(prop)
 	return true

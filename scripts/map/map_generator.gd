@@ -131,7 +131,7 @@ static func get_rosters() -> Array:
 static func get_bosses() -> Array:
 	return [
 		["Reaper", Reaper, "The Reaper alone", [], MapNode.Layout.REAPER_CIRCLE],
-		["Zombie Lord", ZombieLord, "The Zombie Lord and the zombies he raises", []],
+		["Zombie Lord", ZombieLord, "The Zombie Lord and the zombies he raises", [], MapNode.Layout.GRAVEYARD],
 		["Bone King", Skeleton, "The Bone King's archers", [[Skeleton, 6], [Zombie, 4]]],
 		["Rotting Matriarch", Zombie, "The Matriarch's brood", [[Zombie, 9], [Skeleton, 1]]],
 	]

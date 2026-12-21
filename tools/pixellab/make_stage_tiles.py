@@ -139,6 +139,17 @@ OBJECTS = {
     "crate_stack": (OBJ + "a stack of three old wooden crates, one broken open", 48),
     "stone_bench": (OBJ + "a weathered carved stone bench with ivy", 48),
     "cauldron": (OBJ + "a black iron witch cauldron on a small fire, green bubbling liquid", 48),
+    # Boss rooms: the Reaper's round hall and the Zombie Lord's graveyard.
+    "reaper_pillar": (OBJ + "a tall round gothic stone column carved with skulls and a scythe relief, cracked square base", 80),
+    "hourglass_statue": (OBJ + "a stone pedestal holding a large cracked hourglass with faintly glowing green sand", 64),
+    "soul_brazier": (OBJ + "a black iron brazier burning with ghostly pale green flames", 48),
+    "open_coffin": (OBJ + "an open wooden coffin lying on the ground, lid pushed aside, bones inside", 64),
+    "skull_candles": (OBJ + "a small pile of skulls with melted white candles on top", 40),
+    "open_grave": (OBJ + "a freshly dug open grave with a mound of dirt and a shovel stuck in it", 64),
+    "gibbet_cage": (OBJ + "a rusted iron gibbet cage with bones inside hanging from a wooden post", 64),
+    "corpse_cart": (OBJ + "a rickety wooden cart piled with shrouded bodies", 64),
+    "crypt_ruin": (OBJ + "a small ruined stone crypt with a broken door and a cracked roof, moss", 80),
+    "tilted_tombs": (OBJ + "three tilted cracked tombstones close together in a clump of dead grass", 48),
 }
 
 

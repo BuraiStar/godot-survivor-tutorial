@@ -8,7 +8,7 @@ enum RoomType { START, MONSTER, ELITE, EVENT, BOSS, SHOP }
 ## The room's shape (see Arena). Monster and elite rooms sometimes get a
 ## special one (MapGenerator.LAYOUT_CHANCE); the rest are open fields with rocks.
 ## Some bosses have their own room (REAPER_CIRCLE: a round hall with 4 pillars).
-enum Layout { OPEN, VERTICAL, HORIZONTAL, CROSSES, REAPER_CIRCLE, DIAGONAL_DOWN, DIAGONAL_UP, DIAGONAL_X, GARDEN }
+enum Layout { OPEN, VERTICAL, HORIZONTAL, CROSSES, REAPER_CIRCLE, DIAGONAL_DOWN, DIAGONAL_UP, DIAGONAL_X, GARDEN, GRAVEYARD }
 const LAYOUT_NAMES := {
 	Layout.OPEN: "Open Field",
 	Layout.VERTICAL: "Long Hall (vertical)",
@@ -19,6 +19,7 @@ const LAYOUT_NAMES := {
 	Layout.DIAGONAL_UP: "Slanted Pass (top right to bottom left)",
 	Layout.DIAGONAL_X: "Crossed Passes",
 	Layout.GARDEN: "Moonlit Garden",
+	Layout.GRAVEYARD: "Forgotten Graveyard",
 }
 
 ## Seconds to survive in monster / elite rooms.
