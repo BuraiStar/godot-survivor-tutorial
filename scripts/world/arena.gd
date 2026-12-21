@@ -266,7 +266,19 @@ func _grid_line_of_sight(a: Vector2, b: Vector2) -> bool:
 func get_flow_direction(point: Vector2) -> Vector2:
 	var cell := world_to_cell(point)
 	if is_cell_blocked(cell):
-		return Vector2.ZERO
+		# Pressed into a prop's square (only its base is solid): step out to
+		# the open neighbour nearest the player.
+		var best_steps := 1 << 30
+		var out := Vector2i(-1, -1)
+		for dir in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]:
+			var next: Vector2i = cell + dir
+			if is_cell_blocked(next):
+				continue
+			var steps := _flow[next.y * SIZE + next.x]
+			if steps >= 0 and steps < best_steps:
+				best_steps = steps
+				out = next
+		return Vector2.ZERO if out.x < 0 else point.direction_to(cell_to_world(out))
 	var here := _flow[cell.y * SIZE + cell.x]
 	if here <= 0:
 		return Vector2.ZERO
@@ -290,6 +302,21 @@ func get_flow_direction(point: Vector2) -> Vector2:
 
 
 # --- Flow field --------------------------------------------------------------
+
+## The open square next to `cell` closest to `point` (-1, -1 if none).
+func _open_neighbour(cell: Vector2i, point: Vector2) -> Vector2i:
+	var best := Vector2i(-1, -1)
+	var best_distance := INF
+	for dir in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1),
+			Vector2i(1, 1), Vector2i(1, -1), Vector2i(-1, 1), Vector2i(-1, -1)]:
+		var next: Vector2i = cell + dir
+		if not is_cell_blocked(next):
+			var distance := cell_to_world(next).distance_squared_to(point)
+			if distance < best_distance:
+				best_distance = distance
+				best = next
+	return best
+
 
 func _physics_process(delta: float) -> void:
 	_repath_left -= delta
@@ -315,7 +342,11 @@ func _update_flow(start: Vector2i) -> void:
 	_flow_from = start
 	_flow.fill(-1)
 	if is_cell_blocked(start):
-		return
+		# Standing against a prop's base (its square is blocked for paths,
+		# but only the base is solid): work out from the nearest open square.
+		start = _open_neighbour(start, _target.global_position if _target != null else cell_to_world(start))
+		if start.x < 0:
+			return
 	var flow := _flow  # (packed arrays are copy-on-write: written back below)
 	var blocked := _blocked
 	var first := start.y * SIZE + start.x
@@ -471,13 +502,19 @@ func _build_body() -> void:
 	var body := StaticBody2D.new()
 	body.collision_layer = 1 << 0  # "Terrain": you and enemies collide with it
 	body.collision_mask = 0
-	for rect in _rects:
+	for i in _rects.size():
+		if _is_rock[i] and is_painted():
+			continue  # props collide with their bases (_prop_shapes), not their squares
+		var rect := _rects[i]
 		var shape := CollisionShape2D.new()
 		var box := RectangleShape2D.new()
 		box.size = Vector2(rect.size * CELL)
 		shape.shape = box
 		shape.position = Vector2(rect.position * CELL) - Vector2.ONE * EXTENT + box.size / 2.0
 		body.add_child(shape)
+	for shape in _prop_shapes:
+		body.add_child(shape)
+	_prop_shapes.clear()
 	add_child(body)
 	_build_occluders()
 	queue_redraw()
@@ -515,13 +552,19 @@ func _build_diagonal_body() -> void:
 		segment.b = square[(i + 1) % 4] * (1.0 - float(CELL) / EXTENT)
 		edge.shape = segment
 		body.add_child(edge)
-	for rect in _rects:
+	for i in _rects.size():
+		if _is_rock[i] and is_painted():
+			continue  # props collide with their bases (_prop_shapes), not their squares
+		var rect := _rects[i]
 		var shape := CollisionShape2D.new()
 		var box := RectangleShape2D.new()
 		box.size = Vector2(rect.size * CELL)
 		shape.shape = box
 		shape.position = Vector2(rect.position * CELL) - Vector2.ONE * EXTENT + box.size / 2.0
 		body.add_child(shape)
+	for shape in _prop_shapes:
+		body.add_child(shape)
+	_prop_shapes.clear()
 	add_child(body)
 	_build_occluders()
 	for polygon in _wall_polygons:
@@ -846,8 +889,6 @@ func is_painted() -> bool:
 const GARDEN_TILESET := "gloom_path"
 ## Squares from the middle that get props.
 const GARDEN_SPREAD := 34
-const GARDEN_PROP_COUNT := 75
-const GARDEN_DECOR_COUNT := 40
 const PLAZA_RADIUS := 4.5
 const PATH_HALF_WIDTH := 1.0
 
@@ -859,53 +900,44 @@ const COURT_GAP := [1, 2]
 ## No props this close to the courtyard's middle (pixels).
 const COURT_CLEARANCE := COURT_RADIUS * 1.08 + 64.0
 
-## name -> [footprint (squares, facing south), keeps its footprint when
-## turned (round things), contact shadow size, weight].
-const GARDEN_PROPS := {
-	"dead_tree": [Vector2i(2, 1), true, Vector2(22, 7), 6],
-	"gravestone": [Vector2i(1, 1), true, Vector2(12, 4), 10],
-	"praying_statue": [Vector2i(1, 1), true, Vector2(16, 5), 4],
-	"lion_statue": [Vector2i(2, 1), true, Vector2(18, 6), 3],
-	"pillar_broken": [Vector2i(1, 1), true, Vector2(14, 5), 5],
-	"pillar_leaning": [Vector2i(1, 1), true, Vector2(14, 5), 3],
-	"ruin_wall_piece": [Vector2i(2, 1), false, Vector2(26, 6), 5],
-	"iron_fence": [Vector2i(2, 1), false, Vector2(30, 5), 3],
-	"broken_arch": [Vector2i(3, 1), false, Vector2(30, 6), 2],
-	"obelisk": [Vector2i(1, 1), true, Vector2(14, 5), 2],
-	"sarcophagus": [Vector2i(2, 1), false, Vector2(24, 7), 3],
-	"stone_well": [Vector2i(2, 2), true, Vector2(24, 8), 1],
-	"stone_bench": [Vector2i(2, 1), false, Vector2(20, 5), 2],
-	"urn_planter": [Vector2i(1, 1), true, Vector2(12, 4), 4],
-	"rubble": [Vector2i(1, 1), true, Vector2(14, 5), 4],
-	"brazier": [Vector2i(1, 1), true, Vector2(12, 4), 1],
-	"wooden_cart": [Vector2i(2, 1), false, Vector2(24, 7), 1],
-	"barrels": [Vector2i(2, 1), true, Vector2(20, 6), 1],
+## Base of each solid prop (pixels, facing south): a number is a round
+## base's radius, a Vector2 a rectangle (width along the prop, depth).
+## Only the base is solid, so you can stand behind a tree or a statue (in
+## the y-sorted world it then hides you), like the Reaper's pillars.
+const BASES := {
+	"dead_tree": 11.0, "praying_statue": 12.0, "pillar_broken": 12.0, "pillar_leaning": 12.0,
+	"obelisk": 12.0, "stone_well": 22.0, "urn_planter": 9.0, "rubble": 12.0, "brazier": 9.0,
+	"crate_stack": 12.0, "gibbet_cage": 9.0, "hourglass_statue": 16.0,
+	"gravestone": Vector2(20, 8), "tilted_tombs": Vector2(34, 10), "lion_statue": Vector2(36, 14),
+	"ruin_wall_piece": Vector2(52, 12), "sarcophagus": Vector2(46, 18), "wooden_cart": Vector2(50, 18),
+	"barrels": Vector2(36, 14), "stone_bench": Vector2(42, 10), "open_grave": Vector2(46, 22),
+	"corpse_cart": Vector2(50, 18), "crypt_ruin": Vector2(86, 40),
 }
-const GRAVEYARD_PROPS := {
-	"open_grave": [Vector2i(2, 1), false, Vector2(22, 6), 8],
-	"tilted_tombs": [Vector2i(2, 1), true, Vector2(18, 6), 8],
-	"gravestone": [Vector2i(1, 1), true, Vector2(12, 4), 10],
-	"gibbet_cage": [Vector2i(1, 1), true, Vector2(14, 5), 4],
-	"corpse_cart": [Vector2i(2, 1), false, Vector2(24, 7), 3],
-	"dead_tree": [Vector2i(2, 1), true, Vector2(22, 7), 6],
-	"sarcophagus": [Vector2i(2, 1), false, Vector2(24, 7), 3],
-	"praying_statue": [Vector2i(1, 1), true, Vector2(16, 5), 2],
-	"rubble": [Vector2i(1, 1), true, Vector2(14, 5), 3],
-	"iron_fence": [Vector2i(2, 1), false, Vector2(30, 5), 2],
+## Contact shadow size per prop (default 14 x 5).
+const SHADOWS := {
+	"dead_tree": Vector2(22, 7), "stone_well": Vector2(24, 8), "lion_statue": Vector2(20, 6),
+	"sarcophagus": Vector2(24, 7), "crypt_ruin": Vector2(46, 10), "wooden_cart": Vector2(24, 7),
+	"corpse_cart": Vector2(24, 7), "open_grave": Vector2(0, 0), "gravestone": Vector2(11, 4),
+	"urn_planter": Vector2(10, 4), "ruin_wall_piece": Vector2(26, 6), "tilted_tombs": Vector2(18, 5),
 }
 ## Things you walk over (no collision).
 const GARDEN_DECOR := ["candle_cluster", "bone_pile"]
 const GRAVEYARD_DECOR := ["bone_pile", "skull_candles", "candle_cluster"]
 ## GRAVEYARD: the crypt the Zombie Lord comes out of (squares above the start).
 const CRYPT_DISTANCE := 11
+## Fence piece length (post to post, pixels) for plots and the courtyard.
+const FENCE_PIECE := 46.0
+## Prefab groups per room, how far apart they stand, and lone props/decor.
+const PREFAB_COUNT := 18
+const PREFAB_SPACING := 250.0
+const SINGLE_COUNT := 14
+const DECOR_COUNT := 16
 
 ## 1 = flagstone at this square corner (vertex), (SIZE + 1)^2 values.
 var _paths := PackedByteArray()
 var _garden_plazas: Array[Vector3] = []
-
-
-func _props() -> Dictionary:
-	return GRAVEYARD_PROPS if layout == MapNode.Layout.GRAVEYARD else GARDEN_PROPS
+## Collision shapes for prop bases, added to the arena's body.
+var _prop_shapes: Array[CollisionShape2D] = []
 
 
 func _build_garden() -> void:
@@ -919,8 +951,7 @@ func _build_garden() -> void:
 	if layout == MapNode.Layout.GARDEN:
 		_build_court()
 	else:
-		var crypt := Vector2i(SIZE / 2 - 1, SIZE / 2 - CRYPT_DISTANCE)
-		_try_prop("crypt_ruin", crypt, "south", true, {"crypt_ruin": [Vector2i(3, 2), true, Vector2(40, 9), 1]})
+		_place_group([_piece("crypt_ruin", "south", Vector2.ZERO)], Vector2(0, -CRYPT_DISTANCE * CELL + 40.0), true)
 	_place_garden_props()
 	_add_pillars.call_deferred()
 
@@ -934,43 +965,291 @@ func _court_corners() -> Array[Vector2]:
 	return corners
 
 
-## GARDEN: fence pieces round the octagon (sprites facing along each side,
-## posts shared between neighbours) on blocked squares. A diagonal run of
-## squares is joined edge to edge, so nothing slips through at the corners.
+## GARDEN: fence pieces round the octagon with gaps north and south.
 func _build_court() -> void:
 	var corners := _court_corners()
+	var pieces: Array = []
 	for k in 8:
 		var a := corners[k]
 		var b := corners[(k + 1) % 8]
-		var along := b - a
-		var direction := "south"
-		if absf(along.x) < 1.0:
-			direction = "east"
-		elif absf(along.y) > 1.0:
-			direction = "south-east" if along.x * along.y > 0.0 else "north-east"
 		for i in COURT_PIECES:
-			if direction == "south" and i in COURT_GAP:
+			if absf(b.y - a.y) < 1.0 and i in COURT_GAP:
 				continue  # the openings
-			var from := a + along * (float(i) / COURT_PIECES)
-			var to := a + along * (float(i + 1) / COURT_PIECES)
-			var piece := StageProp.make("iron_fence", direction, Vector2.ZERO)
-			piece.anchor_middle = true
-			piece.position = (from + to) / 2.0
-			_pillar_nodes.append(piece)
-			_block_run(from, to)
+			pieces.append(_fence(a.lerp(b, float(i) / COURT_PIECES), a.lerp(b, float(i + 1) / COURT_PIECES)))
+	_place_group(pieces, Vector2.ZERO, true)
 
 
-## Blocks the squares along a line (4-connected: diagonal steps get a
-## square in the corner too). Each counts as a 1x1 prop square.
-func _block_run(from: Vector2, to: Vector2) -> void:
-	var steps := ceili(from.distance_to(to) / 4.0)
-	var last := Vector2i(-1, -1)
-	for i in steps + 1:
-		var cell := world_to_cell(from.lerp(to, float(i) / steps))
-		if last != Vector2i(-1, -1) and cell.x != last.x and cell.y != last.y:
-			_block_prop_cell(Vector2i(cell.x, last.y))
-		_block_prop_cell(cell)
-		last = cell
+# --- Prefabs ------------------------------------------------------------------
+## A prefab is a list of pieces placed round a middle point: props (name,
+## facing, offset of the base from the middle, solid or not) and fence
+## runs (from, to). It's placed whole or not at all.
+
+func _piece(name_: String, direction: String, offset: Vector2, solid := true) -> Dictionary:
+	return {"name": name_, "direction": direction, "offset": offset, "solid": solid}
+
+
+## A fence piece between two points (its sprite is picked by the slope).
+func _fence(from: Vector2, to: Vector2) -> Dictionary:
+	var along := to - from
+	var direction := "south"
+	if absf(along.x) < 1.0:
+		direction = "east"
+	elif absf(along.y) > 1.0:
+		direction = "south-east" if along.x * along.y > 0.0 else "north-east"
+	return {"name": "iron_fence", "direction": direction, "offset": (from + to) / 2.0, "solid": true,
+		"from": from, "to": to}
+
+
+## Fence round a plot `across` x `deep` pieces, with a gap (gate) in the
+## middle of the front side, and the plot's contents in rows inside.
+func _fenced_plot(across: int, deep: int, stones: Array) -> Array:
+	var w := across * FENCE_PIECE
+	var h := deep * FENCE_PIECE
+	var tl := Vector2(-w / 2.0, -h / 2.0)
+	var pieces: Array = []
+	for i in across:
+		pieces.append(_fence(tl + Vector2(i * FENCE_PIECE, 0), tl + Vector2((i + 1) * FENCE_PIECE, 0)))
+		if i != across / 2:
+			pieces.append(_fence(tl + Vector2(i * FENCE_PIECE, h), tl + Vector2((i + 1) * FENCE_PIECE, h)))
+	for j in deep:
+		pieces.append(_fence(tl + Vector2(0, j * FENCE_PIECE), tl + Vector2(0, (j + 1) * FENCE_PIECE)))
+		pieces.append(_fence(tl + Vector2(w, j * FENCE_PIECE), tl + Vector2(w, (j + 1) * FENCE_PIECE)))
+	var count := stones.size()
+	for i in count:
+		var x := -w / 2.0 + w * (i + 0.5) / count
+		pieces.append(_piece(stones[i], "south", Vector2(x, -h * 0.1)))
+	return pieces
+
+
+## Two parallel rows of trees along `angle` (an avenue to walk down).
+func _tree_avenue(angle: float, per_row: int) -> Array:
+	var along := Vector2.RIGHT.rotated(angle)
+	var across := along.orthogonal()
+	var pieces: Array = []
+	for side: float in [-1.0, 1.0]:
+		for i in per_row:
+			var spot := along * (i - (per_row - 1) / 2.0) * 76.0 + across * side * 64.0
+			pieces.append(_piece("dead_tree", ["south", "south-east", "south-west"].pick_random(), spot))
+	return pieces
+
+
+func _garden_prefabs() -> Array:
+	var angle: float = [0.0, PI / 2.0, PI / 4.0, -PI / 4.0].pick_random()
+	return [
+		_fenced_plot(3, 2, ["gravestone", "gravestone", "gravestone"]),
+		_fenced_plot(4, 2, ["gravestone", "praying_statue", "praying_statue", "gravestone"]),
+		_tree_avenue(angle, 4),
+		_tree_avenue(angle, 3),
+		# A row of hooded statues with candles at their feet.
+		[_piece("praying_statue", "south", Vector2(-60, 0)), _piece("praying_statue", "south", Vector2(0, -8)),
+			_piece("praying_statue", "south", Vector2(60, 0)), _piece("candle_cluster", "south", Vector2(-60, 20), false),
+			_piece("candle_cluster", "south", Vector2(60, 20), false)],
+		# A shrine: an obelisk ringed by urns.
+		[_piece("obelisk", "south", Vector2.ZERO), _piece("urn_planter", "south", Vector2(-46, -36)),
+			_piece("urn_planter", "south", Vector2(46, -36)), _piece("urn_planter", "south", Vector2(-46, 36)),
+			_piece("urn_planter", "south", Vector2(46, 36)), _piece("candle_cluster", "south", Vector2(0, 26), false)],
+		# A ruined corner: two wall pieces in an L, a broken column, rubble.
+		[_piece("ruin_wall_piece", "south", Vector2(-26, 0)), _piece("ruin_wall_piece", "east", Vector2(6, 56)),
+			_piece("pillar_broken", "south", Vector2(-76, 4)), _piece("rubble", "south", Vector2(44, 24)),
+			_piece("pillar_leaning", "south-west", Vector2(-40, 70))],
+		# Two lions guarding a way through.
+		[_piece("lion_statue", "east", Vector2(-58, 0)), _piece("lion_statue", "west", Vector2(58, 0)),
+			_piece("urn_planter", "south", Vector2(-58, -48)), _piece("urn_planter", "south", Vector2(58, -48))],
+		# A well with barrels and a cart.
+		[_piece("stone_well", "south", Vector2.ZERO), _piece("barrels", "south", Vector2(60, -16)),
+			_piece("wooden_cart", "south-west", Vector2(-70, 18)), _piece("crate_stack", "south", Vector2(46, 34))],
+		# A bench under two trees.
+		[_piece("stone_bench", "south", Vector2.ZERO), _piece("dead_tree", "south", Vector2(-58, -20)),
+			_piece("dead_tree", "south-west", Vector2(58, -20))],
+	]
+
+
+func _graveyard_prefabs() -> Array:
+	var angle: float = [0.0, PI / 2.0, PI / 4.0, -PI / 4.0].pick_random()
+	return [
+		_fenced_plot(3, 2, ["tilted_tombs", "gravestone", "tilted_tombs"]),
+		_fenced_plot(4, 2, ["gravestone", "gravestone", "gravestone", "gravestone"]),
+		_fenced_plot(3, 3, ["open_grave", "open_grave"]),
+		_tree_avenue(angle, 3),
+		# Freshly dug graves in a row, a gibbet at the end.
+		[_piece("open_grave", "south", Vector2(-64, 0)), _piece("open_grave", "south", Vector2(0, 0)),
+			_piece("open_grave", "south", Vector2(64, 0)), _piece("gibbet_cage", "south", Vector2(118, -6))],
+		# A corpse cart left by a heap of rubble.
+		[_piece("corpse_cart", "south-east", Vector2.ZERO), _piece("rubble", "south", Vector2(60, 10)),
+			_piece("bone_pile", "south", Vector2(-40, 30), false)],
+		# Two sarcophagi side by side, candles in front.
+		[_piece("sarcophagus", "south", Vector2(-36, 0)), _piece("sarcophagus", "south", Vector2(36, 0)),
+			_piece("skull_candles", "south", Vector2(0, 26), false)],
+		# Rows of headstones.
+		[_piece("gravestone", "south", Vector2(-56, -30)), _piece("gravestone", "south", Vector2(0, -30)),
+			_piece("gravestone", "south", Vector2(56, -30)), _piece("tilted_tombs", "south", Vector2(-28, 30)),
+			_piece("tilted_tombs", "south", Vector2(28, 30))],
+		# Hooded mourners.
+		[_piece("praying_statue", "south", Vector2(-40, 0)), _piece("praying_statue", "south", Vector2(40, 0)),
+			_piece("skull_candles", "south", Vector2(0, 18), false)],
+	]
+
+
+func _place_garden_props() -> void:
+	var middle := Vector2.ZERO
+	var reach := GARDEN_SPREAD * CELL
+	var prefabs := _graveyard_prefabs() if layout == MapNode.Layout.GRAVEYARD else _garden_prefabs()
+	var centres: Array[Vector2] = []
+	var tries := 0
+	while centres.size() < PREFAB_COUNT and tries < PREFAB_COUNT * 40:
+		tries += 1
+		var spot := middle + Vector2(randf_range(-reach, reach), randf_range(-reach, reach))
+		var crowded := false
+		for other in centres:
+			crowded = crowded or other.distance_to(spot) < PREFAB_SPACING
+		if crowded:
+			continue
+		# Mostly a different prefab each time (tree avenues get a new heading).
+		if tries % 5 == 0:
+			prefabs = _graveyard_prefabs() if layout == MapNode.Layout.GRAVEYARD else _garden_prefabs()
+		if _place_group(prefabs.pick_random(), spot, false):
+			centres.append(spot)
+	# A few lone props and some decoration between the groups.
+	var singles := ["dead_tree", "rubble", "gravestone", "urn_planter", "pillar_broken"]
+	if layout == MapNode.Layout.GRAVEYARD:
+		singles = ["dead_tree", "rubble", "gravestone", "tilted_tombs", "gibbet_cage"]
+	var decor: Array = GRAVEYARD_DECOR if layout == MapNode.Layout.GRAVEYARD else GARDEN_DECOR
+	var singles_left := SINGLE_COUNT
+	for i in SINGLE_COUNT * 6:
+		if singles_left <= 0:
+			break
+		var spot := Vector2(randf_range(-reach, reach), randf_range(-reach, reach))
+		var crowded := false
+		for other in centres:
+			crowded = crowded or other.distance_to(spot) < PREFAB_SPACING * 0.5
+		if not crowded and _place_group([_piece(singles.pick_random(), StageProp.DIRECTIONS.pick_random(), Vector2.ZERO)], spot, false):
+			centres.append(spot)
+			singles_left -= 1
+	for i in DECOR_COUNT:
+		var spot := Vector2(randf_range(-reach, reach), randf_range(-reach, reach))
+		_place_group([_piece(decor.pick_random(), StageProp.DIRECTIONS.pick_random(), Vector2.ZERO, false)], spot, false)
+
+
+## Places a prefab (all its pieces) round `centre` if every solid piece's
+## squares and a ring of 1 round them are free, off the flagstones and
+## away from the start. `forced` skips the checks (the courtyard, crypt).
+func _place_group(pieces: Array, centre: Vector2, forced: bool) -> bool:
+	var cells_per_piece: Array = []
+	for piece: Dictionary in pieces:
+		var cells := _piece_cells(piece, centre)
+		cells_per_piece.append(cells)
+		if forced:
+			continue
+		for cell: Vector2i in cells:
+			if _on_path(cell) or _near_start(cell):
+				return false
+			for dy in range(-1, 2):
+				for dx in range(-1, 2):
+					if is_cell_blocked(cell + Vector2i(dx, dy)):
+						return false
+		if cells.is_empty() and (is_cell_blocked(world_to_cell(centre + piece["offset"])) or _near_start(world_to_cell(centre + piece["offset"]))):
+			return false
+	for i in pieces.size():
+		var piece: Dictionary = pieces[i]
+		var name_: String = piece["name"]
+		var prop := StageProp.make(name_, piece["direction"], SHADOWS.get(name_, Vector2(14, 5) if piece["solid"] else Vector2(9, 3)))
+		prop.position = centre + piece["offset"]
+		if piece.has("from"):
+			prop.anchor_middle = true
+			prop.shadow_size = Vector2.ZERO
+		_pillar_nodes.append(prop)
+		for cell: Vector2i in cells_per_piece[i]:
+			_block_prop_cell(cell)
+		if piece["solid"]:
+			_prop_shapes.append(_base_shape(piece, centre))
+	return true
+
+
+## Squares a solid piece blocks for paths and projectiles: every square its
+## base touches (fence runs: squares along the run, joined edge to edge).
+func _piece_cells(piece: Dictionary, centre: Vector2) -> Array[Vector2i]:
+	var cells: Array[Vector2i] = []
+	if not piece["solid"]:
+		return cells
+	if piece.has("from"):
+		var from: Vector2 = centre + piece["from"]
+		var to: Vector2 = centre + piece["to"]
+		var steps := ceili(from.distance_to(to) / 4.0)
+		var last := Vector2i(-1, -1)
+		for i in steps + 1:
+			var cell := world_to_cell(from.lerp(to, float(i) / steps))
+			if last.x >= 0 and cell.x != last.x and cell.y != last.y and not Vector2i(cell.x, last.y) in cells:
+				cells.append(Vector2i(cell.x, last.y))
+			if not cell in cells:
+				cells.append(cell)
+			last = cell
+		return cells
+	var shape := _base_shape(piece, centre)
+	var reach := 48.0
+	var foot: Vector2 = centre + piece["offset"]
+	var first := world_to_cell(foot - Vector2.ONE * reach)
+	var last_cell := world_to_cell(foot + Vector2.ONE * reach)
+	for y in range(first.y, last_cell.y + 1):
+		for x in range(first.x, last_cell.x + 1):
+			if _shape_touches_cell(shape, Vector2i(x, y)):
+				cells.append(Vector2i(x, y))
+	var own := world_to_cell(foot - Vector2(0, 4))
+	if not own in cells:
+		cells.append(own)
+	return cells
+
+
+## The solid base of a piece: a circle, or a rectangle turned to the
+## prop's facing; fence runs are thin bars along the run.
+func _base_shape(piece: Dictionary, centre: Vector2) -> CollisionShape2D:
+	var shape := CollisionShape2D.new()
+	var foot: Vector2 = centre + piece["offset"]
+	if piece.has("from"):
+		var from: Vector2 = centre + piece["from"]
+		var to: Vector2 = centre + piece["to"]
+		var bar := RectangleShape2D.new()
+		bar.size = Vector2(from.distance_to(to) + 6.0, 10.0)
+		shape.shape = bar
+		shape.position = (from + to) / 2.0
+		shape.rotation = from.angle_to_point(to)
+		return shape
+	var base: Variant = BASES.get(piece["name"], 10.0)
+	if base is float:
+		var circle := CircleShape2D.new()
+		circle.radius = base
+		shape.shape = circle
+		shape.position = foot - Vector2(0, base * 0.5)
+		return shape
+	var size: Vector2 = base
+	var box := RectangleShape2D.new()
+	box.size = size
+	shape.shape = box
+	match piece["direction"]:
+		"east", "west":
+			shape.rotation = PI / 2.0
+		"south-east", "north-west":
+			shape.rotation = PI / 4.0
+		"north-east", "south-west":
+			shape.rotation = -PI / 4.0
+	# The base sits just above the foot point, its long side facing you.
+	var depth := size.y if absf(shape.rotation) < 0.1 else (size.x if absf(absf(shape.rotation) - PI / 2.0) < 0.1 else (size.x + size.y) / 2.0)
+	shape.position = foot - Vector2(0, depth * 0.5)
+	return shape
+
+
+func _shape_touches_cell(shape: CollisionShape2D, cell: Vector2i) -> bool:
+	# The square's middle, and points 10 px in from its corners.
+	var middle := cell_to_world(cell)
+	for corner in [Vector2.ZERO, Vector2(-6, -6), Vector2(6, -6), Vector2(-6, 6), Vector2(6, 6)]:
+		var local: Vector2 = (middle + corner - shape.position).rotated(-shape.rotation)
+		if shape.shape is CircleShape2D:
+			if local.length() <= (shape.shape as CircleShape2D).radius:
+				return true
+		else:
+			var half: Vector2 = (shape.shape as RectangleShape2D).size / 2.0
+			if absf(local.x) <= half.x and absf(local.y) <= half.y:
+				return true
+	return false
 
 
 func _block_prop_cell(cell: Vector2i) -> void:
@@ -1068,83 +1347,3 @@ func _near_start(cell: Vector2i) -> bool:
 	if layout == MapNode.Layout.GARDEN:
 		return spot.length() < COURT_CLEARANCE
 	return spot.length() < (SAFE_RADIUS + 1) * CELL
-
-
-func _place_garden_props() -> void:
-	var middle := SIZE / 2
-	var table := _props()
-	# A well or a brazier on some of the small plazas.
-	for i in range(1, _garden_plazas.size()):
-		if randf() < 0.5:
-			var plaza := _garden_plazas[i]
-			var pick := "stone_well" if randf() < 0.5 else "brazier"
-			if layout == MapNode.Layout.GRAVEYARD:
-				pick = "gibbet_cage"
-			_try_prop(pick, Vector2i(int(plaza.x) - 1, int(plaza.y) - 1), "south", true, GARDEN_PROPS.merged(GRAVEYARD_PROPS))
-	var total := 0
-	for entry: Array in table.values():
-		total += int(entry[3])
-	var placed := 0
-	var tries := 0
-	while placed < GARDEN_PROP_COUNT and tries < GARDEN_PROP_COUNT * 30:
-		tries += 1
-		var roll := randi_range(1, total)
-		var pick := ""
-		for name_: String in table:
-			roll -= int(table[name_][3])
-			if roll <= 0:
-				pick = name_
-				break
-		var spot := Vector2i(middle + randi_range(-GARDEN_SPREAD, GARDEN_SPREAD), middle + randi_range(-GARDEN_SPREAD, GARDEN_SPREAD))
-		var direction: String = StageProp.DIRECTIONS.pick_random()
-		if _try_prop(pick, spot, direction, false, table):
-			placed += 1
-			# Graves come in rows, all facing the same way.
-			if pick in ["gravestone", "open_grave", "tilted_tombs"]:
-				var width: int = table[pick][0].x + 1
-				for k in randi_range(1, 3):
-					_try_prop(pick, spot + Vector2i(width * (k + 1), 0), "south", false, table)
-	# Candles, bones and skulls: decoration only.
-	var decor: Array = GRAVEYARD_DECOR if layout == MapNode.Layout.GRAVEYARD else GARDEN_DECOR
-	for i in GARDEN_DECOR_COUNT:
-		var cell := Vector2i(middle + randi_range(-GARDEN_SPREAD, GARDEN_SPREAD), middle + randi_range(-GARDEN_SPREAD, GARDEN_SPREAD))
-		if is_cell_blocked(cell) or _near_start(cell):
-			continue
-		var prop := StageProp.make(decor.pick_random(), StageProp.DIRECTIONS.pick_random(), Vector2(9, 3))
-		prop.position = cell_to_world(cell) + Vector2(randf_range(-8, 8), randf_range(0, 10))
-		_pillar_nodes.append(prop)
-
-
-## Places a prop if its squares (and a ring of 1 around them, so paths stay
-## open) are free and off the flagstones. `on_path` lets it stand on a plaza.
-func _try_prop(name_: String, pos: Vector2i, direction: String, on_path: bool, table: Dictionary) -> bool:
-	if not table.has(name_):
-		return false
-	var entry: Array = table[name_]
-	var size: Vector2i = entry[0]
-	if not entry[1]:
-		if direction in ["east", "west"]:
-			size = Vector2i(size.y, size.x)
-		elif direction.contains("-"):
-			var side := ceili((size.x + size.y) / 2.0)
-			size = Vector2i(side, side)
-	if not on_path and _near_start(pos):
-		return false
-	for y in range(pos.y - 1, pos.y + size.y + 1):
-		for x in range(pos.x - 1, pos.x + size.x + 1):
-			var cell := Vector2i(x, y)
-			if is_cell_blocked(cell):
-				return false
-			var inside := x >= pos.x and x < pos.x + size.x and y >= pos.y and y < pos.y + size.y
-			if inside and not on_path and (_on_path(cell) or _near_start(cell)):
-				return false
-	for y in range(pos.y, pos.y + size.y):
-		for x in range(pos.x, pos.x + size.x):
-			_set_blocked(Vector2i(x, y))
-			_rock_cells[Vector2i(x, y)] = true
-	_rects.append(Rect2i(pos, size))
-	_is_rock.append(true)
-	var prop := StageProp.make(name_, direction, entry[2])
-	prop.position = Vector2((pos.x + size.x / 2.0) * CELL - EXTENT, (pos.y + size.y) * CELL - EXTENT - 6.0)
-	_pillar_nodes.append(prop)
-	return true
