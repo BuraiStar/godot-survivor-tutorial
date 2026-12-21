@@ -928,21 +928,23 @@ const GRAVEYARD_DECOR := ["bone_pile", "skull_candles", "candle_cluster"]
 ## GRAVEYARD: the crypt the Zombie Lord comes out of (squares above the start).
 const CRYPT_DISTANCE := 11
 ## Fence piece length (post to post, pixels) for plots and the courtyard.
-const FENCE_PIECE := 46.0
+const FENCE_PIECE := 52.0
 ## Prefab groups per room, how far apart they stand, and lone props/decor.
 const PREFAB_COUNT := 18
 const PREFAB_SPACING := 250.0
 ## The one big prefab per room (a walled orchard or a great cemetery):
 ## its size in fence pieces, and how much farther other groups keep away.
-const BIG_ACROSS := 8
-const BIG_DEEP := 6
-const BIG_SPACING := 420.0
+const BIG_ACROSS := 11
+const BIG_DEEP := 8
+const BIG_SPACING := 560.0
 const SINGLE_COUNT := 14
 const DECOR_COUNT := 16
 
 ## 1 = flagstone at this square corner (vertex), (SIZE + 1)^2 values.
 var _paths := PackedByteArray()
 var _garden_plazas: Array[Vector3] = []
+## Fence posts already standing (rounded points), shared by runs that meet.
+var _fence_posts := {}
 ## Where the room's big prefab stands (INF if it didn't fit).
 var big_prefab_centre := Vector2.INF
 ## Collision shapes for prop bases, added to the arena's body.
@@ -1074,31 +1076,33 @@ func _big_prefab() -> Array:
 	var w := BIG_ACROSS * FENCE_PIECE
 	var h := BIG_DEEP * FENCE_PIECE
 	var pieces := _fenced_plot(BIG_ACROSS, BIG_DEEP, [], 0.0, true)
-	var corners := [Vector2(-w / 2.0 - 34, -h / 2.0 - 10), Vector2(w / 2.0 + 34, -h / 2.0 - 10),
-		Vector2(-w / 2.0 - 34, h / 2.0 + 28), Vector2(w / 2.0 + 34, h / 2.0 + 28)]
+	var corners := [Vector2(-w / 2.0 - 40, -h / 2.0 - 8), Vector2(w / 2.0 + 40, -h / 2.0 - 8),
+		Vector2(-w / 2.0 - 40, h / 2.0 + 30), Vector2(w / 2.0 + 40, h / 2.0 + 30)]
 	if layout == MapNode.Layout.GRAVEYARD:
-		for x: float in [-140.0, -84.0, 84.0, 140.0]:
-			pieces.append(_piece("gravestone", "south", Vector2(x, -78)))
-			pieces.append(_piece("tilted_tombs" if absf(x) > 100.0 else "gravestone", "south", Vector2(x, 0)))
-		pieces.append(_piece("sarcophagus", "south", Vector2(-112, 80)))
-		pieces.append(_piece("sarcophagus", "south", Vector2(112, 80)))
-		pieces.append(_piece("obelisk", "south", Vector2(0, -6)))
-		pieces.append(_piece("skull_candles", "south", Vector2(0, 18), false))
-		for side: float in [-1.0, 1.0]:
-			pieces.append(_piece("vase_tall", "south", Vector2(side * 46, -40)))
-			pieces.append(_piece("pot_clay", "south", Vector2(side * 158, -112)))
-		pieces.append(_piece("chest_iron", "south", Vector2(-160, 110)))
+		# Two rows of headstones each side of the walk between the gates.
+		for x: float in [-216.0, -150.0, -84.0, 84.0, 150.0, 216.0]:
+			pieces.append(_piece("gravestone", "south", Vector2(x, -110)))
+			pieces.append(_piece("tilted_tombs" if absf(x) == 150.0 else "gravestone", "south", Vector2(x, 10)))
+		pieces.append(_piece("sarcophagus", "south", Vector2(-160, 140)))
+		pieces.append(_piece("sarcophagus", "south", Vector2(160, 140)))
+		pieces.append(_piece("obelisk", "south", Vector2(0, -40)))
+		pieces.append(_piece("skull_candles", "south", Vector2(0, -16), false))
+		pieces.append(_piece("pot_clay", "south", Vector2(-250, -170)))
+		pieces.append(_piece("vase_tall", "south", Vector2(250, -170)))
+		pieces.append(_piece("chest_iron", "south", Vector2(-250, 170)))
 		for corner: Vector2 in corners:
 			pieces.append(_piece("dead_tree", "south", corner))
 	else:
-		for y: float in [-74.0, 64.0]:
-			for x: float in [-140.0, -76.0, 76.0, 140.0]:
+		# An orchard: trees in the four quarters round a well.
+		for y: float in [-120.0, 110.0]:
+			for x: float in [-210.0, -110.0, 110.0, 210.0]:
 				pieces.append(_piece("dead_tree", ["south", "south-east", "south-west"].pick_random(), Vector2(x, y)))
-		pieces.append(_piece("stone_well", "south", Vector2(0, 0)))
-		pieces.append(_piece("pot_clay", "south", Vector2(-58, 34)))
-		pieces.append(_piece("pot_clay", "south", Vector2(56, -30)))
-		pieces.append(_piece("stone_bench", "south", Vector2(0, 92)))
-		pieces.append(_piece("chest_iron", "south", Vector2(150, 112)))
+		pieces.append(_piece("stone_well", "south", Vector2(0, -10)))
+		pieces.append(_piece("pot_clay", "south", Vector2(-60, 20)))
+		pieces.append(_piece("pot_clay", "south", Vector2(60, -30)))
+		pieces.append(_piece("stone_bench", "south", Vector2(-170, 0)))
+		pieces.append(_piece("stone_bench", "south", Vector2(170, 0)))
+		pieces.append(_piece("chest_iron", "south", Vector2(250, 172)))
 		for corner: Vector2 in corners:
 			pieces.append(_piece("vase_tall", "south", corner))
 	return pieces
@@ -1119,8 +1123,8 @@ func _tree_avenue(angle: float, per_row: int) -> Array:
 func _garden_prefabs() -> Array:
 	var angle: float = [0.0, PI / 2.0, PI / 4.0, -PI / 4.0].pick_random()
 	return [
-		_fenced_plot(3, 2, ["gravestone", "gravestone", "gravestone"]),
-		_fenced_plot(4, 2, ["gravestone", "praying_statue", "praying_statue", "gravestone"]),
+		_fenced_plot(4, 3, ["gravestone", "gravestone", "gravestone"]),
+		_fenced_plot(5, 3, ["gravestone", "praying_statue", "praying_statue", "gravestone"]),
 		_tree_avenue(angle, 4),
 		_tree_avenue(angle, 3),
 		# A row of hooded statues with candles at their feet.
@@ -1145,8 +1149,8 @@ func _garden_prefabs() -> Array:
 		[_piece("stone_bench", "south", Vector2.ZERO), _piece("dead_tree", "south", Vector2(-58, -20)),
 			_piece("dead_tree", "south-west", Vector2(58, -20))],
 		# Slanted plots and a slanted row of headstones.
-		_fenced_plot(3, 2, ["gravestone", "urn_planter", "gravestone"], PI / 4.0),
-		_fenced_plot(3, 2, ["praying_statue", "gravestone", "praying_statue"], -PI / 4.0),
+		_fenced_plot(4, 3, ["gravestone", "urn_planter", "gravestone"], PI / 4.0),
+		_fenced_plot(4, 3, ["praying_statue", "gravestone", "praying_statue"], -PI / 4.0),
 		_grave_row([PI / 4.0, -PI / 4.0].pick_random(), 4),
 		# A trader's stash: a cart, a chest and pots.
 		[_piece("wooden_cart", "south-east", Vector2(-40, 0)), _piece("chest_iron", "south", Vector2(44, -14)),
@@ -1162,8 +1166,8 @@ func _garden_prefabs() -> Array:
 func _graveyard_prefabs() -> Array:
 	var angle: float = [0.0, PI / 2.0, PI / 4.0, -PI / 4.0].pick_random()
 	return [
-		_fenced_plot(3, 2, ["tilted_tombs", "gravestone", "tilted_tombs"]),
-		_fenced_plot(4, 2, ["gravestone", "gravestone", "gravestone", "gravestone"]),
+		_fenced_plot(4, 3, ["tilted_tombs", "gravestone", "tilted_tombs"]),
+		_fenced_plot(5, 3, ["gravestone", "gravestone", "gravestone", "gravestone"]),
 		_fenced_plot(3, 3, ["open_grave", "open_grave"]),
 		_tree_avenue(angle, 3),
 		# Freshly dug graves in a row, a gibbet at the end.
@@ -1183,8 +1187,8 @@ func _graveyard_prefabs() -> Array:
 		[_piece("praying_statue", "south", Vector2(-40, 0)), _piece("praying_statue", "south", Vector2(40, 0)),
 			_piece("skull_candles", "south", Vector2(0, 18), false)],
 		# Slanted plots and slanted rows of headstones.
-		_fenced_plot(3, 2, ["gravestone", "tilted_tombs", "gravestone"], PI / 4.0),
-		_fenced_plot(4, 2, ["gravestone", "vase_tall", "vase_tall", "gravestone"], -PI / 4.0),
+		_fenced_plot(4, 3, ["gravestone", "tilted_tombs", "gravestone"], PI / 4.0),
+		_fenced_plot(5, 3, ["gravestone", "vase_tall", "vase_tall", "gravestone"], -PI / 4.0),
 		_grave_row(PI / 4.0, 5),
 		_grave_row(-PI / 4.0, 4),
 		# Grave goods: a sarcophagus with a chest and pots beside it.
@@ -1204,7 +1208,7 @@ func _place_garden_props() -> void:
 	big_prefab_centre = Vector2.INF
 	for i in 300:
 		var spot := Vector2(randf_range(-reach, reach), randf_range(-reach, reach)) * 0.8
-		if spot.length() > COURT_CLEARANCE + 260.0 and _place_group(_big_prefab(), spot, false):
+		if spot.length() > COURT_CLEARANCE + 360.0 and _place_group(_big_prefab(), spot, false):
 			big = spot
 			big_prefab_centre = spot
 			centres.append(spot)
@@ -1266,11 +1270,14 @@ func _place_group(pieces: Array, centre: Vector2, forced: bool) -> bool:
 	for i in pieces.size():
 		var piece: Dictionary = pieces[i]
 		var name_: String = piece["name"]
+		if piece.has("from"):
+			_pillar_nodes.append_array(Fence.build(centre + piece["from"], centre + piece["to"], _fence_posts))
+			for cell: Vector2i in cells_per_piece[i]:
+				_block_prop_cell(cell)
+			_prop_shapes.append(_base_shape(piece, centre))
+			continue
 		var prop := StageProp.make(name_, piece["direction"], SHADOWS.get(name_, Vector2(14, 5) if piece["solid"] else Vector2(9, 3)))
 		prop.position = centre + piece["offset"]
-		if piece.has("from"):
-			prop.anchor_middle = true
-			prop.shadow_size = Vector2.ZERO
 		_pillar_nodes.append(prop)
 		for cell: Vector2i in cells_per_piece[i]:
 			_block_prop_cell(cell)

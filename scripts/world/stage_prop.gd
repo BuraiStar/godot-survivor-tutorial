@@ -18,9 +18,6 @@ static var _used := {}
 var prop_name := ""
 var direction := "south"
 var shadow_size := Vector2(14, 5)
-## Fence pieces: the position is the middle of the fence line on the
-## ground (between its two posts), not the bottom of the sprite.
-var anchor_middle := false
 
 
 static func make(name_: String, direction_: String, shadow: Vector2) -> StageProp:
@@ -46,14 +43,6 @@ func _ready() -> void:
 	sprite.texture = texture
 	sprite.centered = false
 	sprite.offset = Vector2(-texture.get_width() / 2.0, -float(_bottoms[path]) + 2.0)
-	if anchor_middle:
-		# The posts stand about 24 px tall; the fence's foot runs 6 px
-		# above the sprite's bottom edge.
-		var used: Rect2i = _used[path]
-		var foot := Vector2(used.get_center().x, used.end.y - 6.0)
-		if direction != "south" and direction != "north":
-			foot.y = (used.position.y + 24.0 + used.end.y - 6.0) / 2.0
-		sprite.offset = -foot
 	add_child(sprite)
 	queue_redraw()
 
