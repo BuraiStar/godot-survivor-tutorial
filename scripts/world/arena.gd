@@ -1035,9 +1035,21 @@ func _fenced_plot(across: int, deep: int, stones: Array, turn := 0.0, back_gate 
 	return _turned(pieces, turn)
 
 
+## The way a facing name looks (a unit vector on screen: south is down).
+func _facing_vector(direction: String) -> Vector2:
+	var index := StageProp.DIRECTIONS.find(direction)
+	return Vector2.DOWN.rotated(-index * PI / 4.0) if index >= 0 else Vector2.DOWN
+
+
+## The facing name nearest to a screen direction.
+func _facing_name(way: Vector2) -> String:
+	var index := roundi(-Vector2.DOWN.angle_to(way) / (PI / 4.0))
+	return StageProp.DIRECTIONS[posmod(index, 8)]
+
+
 ## The pieces swung round the prefab's middle by `turn` (props turn to
 ## face the nearest of the 8 directions; fence runs pick their slant).
-func _turned(pieces: Array, turn: float) -> Array:
+func _turned(pieces: Array, turn: float, face_gate := true) -> Array:
 	if is_zero_approx(turn):
 		return pieces
 	var steps := roundi(turn / (PI / 4.0))
@@ -1046,10 +1058,8 @@ func _turned(pieces: Array, turn: float) -> Array:
 		if piece.has("from"):
 			out.append(_fence((piece["from"] as Vector2).rotated(turn), (piece["to"] as Vector2).rotated(turn)))
 			continue
-		var facing := StageProp.DIRECTIONS.find(piece["direction"])
-		# A positive turn is clockwise on screen: a "south" piece's long side
-		# then runs down-right, which is the "south-east" sprite (as fences).
-		var direction: String = StageProp.DIRECTIONS[posmod(facing + steps, 8)] if facing >= 0 else piece["direction"]
+		# Props in a turned plot face its gate (the front side, turned).
+		var direction: String = _facing_name(Vector2.DOWN.rotated(turn)) if face_gate else _facing_name(_facing_vector(piece["direction"]).rotated(turn))
 		out.append(_piece(piece["name"], direction, (piece["offset"] as Vector2).rotated(turn), piece["solid"]))
 	return out
 
@@ -1059,8 +1069,9 @@ func _turned(pieces: Array, turn: float) -> Array:
 func _grave_row(angle: float, count: int) -> Array:
 	var along := Vector2.RIGHT.rotated(angle)
 	var pieces: Array = []
-	# Stones stand side by side, long side along the row (see _turned).
-	var facing: String = StageProp.DIRECTIONS[posmod(roundi(angle / (PI / 4.0)), 8)]
+	# Stones stand side by side, facing out of the row on the near side.
+	var out := along.orthogonal()
+	var facing := _facing_name(out if out.y > 0.0 else -out)
 	for i in count:
 		var name_: String = "tilted_tombs" if i % 3 == 1 else "gravestone"
 		pieces.append(_piece(name_, facing, along * (i - (count - 1) / 2.0) * 50.0))
@@ -1348,10 +1359,11 @@ func _base_shape(piece: Dictionary, centre: Vector2) -> CollisionShape2D:
 	match piece["direction"]:
 		"east", "west":
 			shape.rotation = PI / 2.0
+		# A prop facing south-east is seen turned: its long side runs up-right.
 		"south-east", "north-west":
-			shape.rotation = PI / 4.0
-		"north-east", "south-west":
 			shape.rotation = -PI / 4.0
+		"north-east", "south-west":
+			shape.rotation = PI / 4.0
 	# The base sits just above the foot point, its long side facing you.
 	var depth := size.y if absf(shape.rotation) < 0.1 else (size.x if absf(absf(shape.rotation) - PI / 2.0) < 0.1 else (size.x + size.y) / 2.0)
 	shape.position = foot - Vector2(0, depth * 0.5)

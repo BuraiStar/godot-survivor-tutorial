@@ -78,14 +78,20 @@ func _draw() -> void:
 		var top := minf(a.y, b.y)
 		var bottom := maxf(a.y, b.y)
 		var x := roundf(a.x)
-		draw_rect(Rect2(x - 1, top - 34, 3, bottom - top), IRON)
+		var span := bottom - top
+		# Iron: a band of bars seen end-on, rails as light lines, tips on top.
+		draw_rect(Rect2(x - 3, top - 34, 7, span + 1), OUTLINE)
+		draw_rect(Rect2(x - 2, top - 33, 5, span), IRON)
+		draw_rect(Rect2(x - 1, top - 33, 1, span), IRON_TIP)
 		var y := top - 34.0
 		while y < bottom - 34.0:
-			draw_rect(Rect2(x, y, 1, 1), IRON_TIP)
-			y += 5.0
-		draw_rect(Rect2(x - 3, top - 10, 7, bottom - top + 7), OUTLINE)
-		draw_rect(Rect2(x - 2, top - 9, 5, bottom - top + 5), STONE)
-		draw_rect(Rect2(x - 1, top - 9, 2, bottom - top + 5), STONE_TOP)
+			draw_rect(Rect2(x - 2, y, 5, 1), IRON_TIP)
+			y += 4.0
+		# The stone plinth along the bottom, its top face lit.
+		draw_rect(Rect2(x - 5, top - 11, 11, span + 9), OUTLINE)
+		draw_rect(Rect2(x - 4, top - 10, 9, span + 7), STONE)
+		draw_rect(Rect2(x - 3, top - 10, 6, span + 4), STONE_TOP)
+		draw_rect(Rect2(x - 3, top - 10, 1, span + 4), STONE)
 		return
 	# Sheared rail art: x runs along the fence, y stays straight up.
 	draw_set_transform_matrix(Transform2D(along.normalized(), Vector2(0, 1), a))
