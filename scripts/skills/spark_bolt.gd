@@ -12,6 +12,8 @@ const TRAIL_POINTS := 6
 
 var direction := Vector2.RIGHT
 ## Chain Lightning support: jumps from each enemy hit (0 = none).
+## The skill that made it (supports react to its hits).
+var skill: Weapon
 var chain_bounces := 0
 var chain_damage_share := 0.5
 ## Alt colour (SkillPalette) for its chains; null = original.
@@ -73,7 +75,7 @@ func _physics_process(delta: float) -> void:
 		if chain_bounces > 0 and is_instance_valid(source):
 			ChainLightning.start(get_parent(), source, target, damage * chain_damage_share, chain_bounces, crit, palette)
 		if is_instance_valid(source) and source.health > 0.0:
-			source.on_hit(target, damage)
+			source.on_hit(target, damage, skill if is_instance_valid(skill) else null, crit)
 	queue_redraw()
 
 

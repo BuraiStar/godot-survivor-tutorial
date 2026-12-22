@@ -81,6 +81,7 @@ func fire_shard(from: Vector2, direction: Vector2, palette: SkillPalette) -> voi
 	shard.hit_effect_sheets = ["res://assets/vfx/ice_spike.json"]
 	shard.hit_effect_scale = 0.35
 	shard.source = wielder
+	shard.skill = self
 	shard.skill_tags = tags
 	if palette != null:
 		shard.palette = palette

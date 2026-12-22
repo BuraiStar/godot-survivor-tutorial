@@ -77,6 +77,7 @@ func _blast(world: Node, at: Vector2, radius: float, delay: float, share: float)
 	blast.damage_type = get_main_damage_type()
 	blast.target_groups = get_wielder().get_target_groups()
 	blast.source = get_wielder()
+	blast.skill = self
 	blast.colour = Color(1.0, 0.6, 0.25)
 	blast.chain_bounces = get_chain_bounces()
 	blast.chain_damage_share = CHAIN_DAMAGE_SHARE

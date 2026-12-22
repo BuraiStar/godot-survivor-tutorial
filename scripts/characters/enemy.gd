@@ -196,7 +196,7 @@ func get_hover_radius() -> float:
 	return 8.0 * _size
 
 
-func on_hit(target: BaseCharacter, damage: float) -> void:
+func on_hit(target: BaseCharacter, damage: float, _skill: Weapon = null, _crit: bool = false) -> void:
 	for modifier in modifiers:
 		modifier.on_hit(self, target, damage)
 

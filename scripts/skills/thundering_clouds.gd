@@ -141,7 +141,7 @@ class Storm extends Node2D:
 				c.take_damage(damage, damage_type, crit)
 				Weapon.apply_ailments(c, damage, elements, crit)
 				if is_instance_valid(source) and source.health > 0.0:
-					source.on_hit(c, damage)
+					source.on_hit(c, damage, weapon if is_instance_valid(weapon) else null, crit)
 					if chain_bounces > 0:
 						ChainLightning.start(world, source, c, damage * Weapon.CHAIN_DAMAGE_SHARE, chain_bounces, crit, palette)
 

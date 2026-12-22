@@ -60,6 +60,7 @@ func detonate(at: Vector2, world: Node) -> void:
 	blast.damage_type = get_main_damage_type()
 	blast.target_groups = get_wielder().get_target_groups()
 	blast.source = get_wielder()
+	blast.skill = self
 	blast.colour = IceFx.FROST
 	blast.chain_bounces = get_chain_bounces()
 	blast.chain_damage_share = CHAIN_DAMAGE_SHARE

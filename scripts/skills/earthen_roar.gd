@@ -151,7 +151,7 @@ class FlameSpire extends Node2D:
 			c.take_damage(damage, SkillTags.Tag.FIRE, crit)
 			Weapon.apply_ailments(c, damage, elements, crit)
 			if is_instance_valid(source) and source.health > 0.0:
-				source.on_hit(c, damage)
+				source.on_hit(c, damage, weapon if is_instance_valid(weapon) else null, crit)
 
 	func _frame_now() -> int:
 		if _age < WARN:

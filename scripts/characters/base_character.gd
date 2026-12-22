@@ -1210,12 +1210,17 @@ func _update_status_effects(delta: float) -> void:
 
 
 ## Called after one of this character's weapons hits target (enemies use it
-## for modifiers like Frost). Does nothing by default.
-func on_hit(target: BaseCharacter, damage: float) -> void:
+## for modifiers like Frost). skill: the skill that hit (null if unknown:
+## chains, bursts), so its supports react; crit: whether the hit crit.
+func on_hit(target: BaseCharacter, damage: float, skill: Weapon = null, crit: bool = false) -> void:
 	for relic in relics:
 		relic.on_hit(self, target, damage)
 	if ascendancy != null:
 		ascendancy.on_hit(target, damage)
+	if skill != null:
+		SupportFx.on_hit(self, skill, target, damage, crit)
+	if has_meta("trigger_skills"):
+		TriggerSkill.on_owner_hit(self, target, crit)
 
 
 ## A projectile fired by this character hit target (after on_hit).
@@ -1609,6 +1614,8 @@ func take_damage(amount: float, damage_type: int = SkillTags.Tag.PHYSICAL, crit:
 		# "When hit" effects: real hits only, not burning or floor damage.
 		if ascendancy != null and not is_ground_damage:
 			ascendancy.on_hit_taken(amount)
+		if has_meta("trigger_skills") and not is_ground_damage:
+			TriggerSkill.on_owner_damaged(self)
 	amount *= damage_taken_multiplier
 	if next_hit_multiplier != 1.0 and not is_damage_over_time:
 		amount *= next_hit_multiplier

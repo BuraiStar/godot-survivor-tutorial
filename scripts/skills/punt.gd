@@ -153,7 +153,7 @@ class Flight extends Node2D:
 			Weapon.apply_ailments(c, damage, weapon.get_elements() if is_instance_valid(weapon) else [], crit)
 			c.apply_stun(Punt.CRASH_STUN)
 			if is_instance_valid(source) and source.health > 0.0:
-				source.on_hit(c, damage)
+				source.on_hit(c, damage, weapon if is_instance_valid(weapon) else null, crit)
 
 	func _draw() -> void:
 		# Puffs of dust where it flew.

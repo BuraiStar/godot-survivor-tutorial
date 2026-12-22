@@ -53,6 +53,7 @@ func attack(target: BaseCharacter) -> void:
 		spark.hit_radius = 7.0 * get_attack_size()
 		spark.colour = projectile_color
 		spark.source = wielder
+		spark.skill = self
 		spark.chain_bounces = get_chain_bounces()
 		spark.palette = get_palette()
 		if spark.palette != null:

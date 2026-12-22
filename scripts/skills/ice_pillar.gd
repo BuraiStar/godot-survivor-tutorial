@@ -86,6 +86,7 @@ func shatter(at: Vector2, world: Node) -> void:
 	blast.damage_type = get_main_damage_type()
 	blast.target_groups = ["enemy"]
 	blast.source = wielder
+	blast.skill = self
 	blast.colour = IceFx.FROST
 	blast.chain_bounces = get_chain_bounces()
 	blast.chain_damage_share = CHAIN_DAMAGE_SHARE
@@ -115,6 +116,7 @@ func shatter(at: Vector2, world: Node) -> void:
 		spike.frames_per_second = look["fps"]
 		spike.sprite_scale = 0.7
 		spike.source = wielder
+		spike.skill = self
 		spike.skill_tags = tags
 		spike.chain_bounces = get_chain_bounces()
 		spike.chain_damage_share = CHAIN_DAMAGE_SHARE

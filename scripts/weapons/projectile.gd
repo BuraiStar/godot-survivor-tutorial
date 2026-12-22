@@ -15,6 +15,8 @@ var max_distance: float = 300.0
 var color := Color.WHITE
 ## Who fired it, told about hits for on-hit effects (may be dead by then).
 var source: BaseCharacter
+## The skill that fired it (its supports react to its hits; may be gone).
+var skill: Weapon
 ## Elements of the hit (fire / cold / lightning) for ailments, and whether it crit.
 var elements: Array = []
 var crit := false
@@ -120,7 +122,7 @@ func _physics_process(delta: float) -> void:
 			ChainLightning.start(get_parent(), source, target, damage * chain_damage_share, chain_bounces, crit, palette)
 		Weapon.apply_ailments(target, damage, elements, crit, ignite_chance, ignite_dps)
 		if is_instance_valid(source) and source.health > 0.0:
-			source.on_hit(target, damage)
+			source.on_hit(target, damage, skill if is_instance_valid(skill) else null, crit)
 			source.on_projectile_hit(self, target, damage)
 		_already_hit.append(target)
 		_last_target = target

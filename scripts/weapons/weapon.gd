@@ -158,7 +158,25 @@ func get_total_damage_multiplier() -> float:
 	var wielder := get_wielder()
 	return wielder.damage_multiplier * wielder.get_tag_damage_multiplier(tags) \
 		* wielder.get_conditional_damage_multiplier(self) \
-		* get_gem_level_multiplier() * _support_product("damage_multiplier")
+		* get_gem_level_multiplier() * _support_product("damage_multiplier") \
+		* (1.0 + get_added_damage_share())
+
+
+## Added damage supports (Added Fire Damage...): extra damage on every hit
+## as a share of it.
+func get_added_damage_share() -> float:
+	var total := 0.0
+	for key in ["added_fire", "added_cold", "added_lightning", "added_chaos", "added_physical"]:
+		total += support_sum(key)
+	return total
+
+
+## Total of a generic support effect (SupportGem.effects) on this skill.
+func support_sum(key: String) -> float:
+	var total := 0.0
+	for gem in support_gems:
+		total += gem.effects.get(key, 0.0)
+	return total
 
 
 func get_wielder() -> BaseCharacter:
@@ -189,12 +207,16 @@ func tick(delta: float) -> void:
 	if cost > 0.0 and not (wielder.has_mana(cost) if casts else wielder.spend_mana(cost)):
 		_cooldown_left = 0.0
 		return
+	# Arcane Surge: a chance to get the mana back.
+	if cost > 0.0 and not casts and randf() < support_sum("mana_refund"):
+		wielder.restore_mana(cost)
 
 	if casts:
 		wielder.begin_cast(self, target)  # goes off later, in release_cast()
 	else:
 		attack(target)
 		wielder.on_skill_used(self, target)
+		maybe_echo(target)
 	trigger_ancestral_slam(target)
 	# += (not =) keeps leftover time, so the attack rate stays accurate.
 	_cooldown_left = maxf(_cooldown_left + 1.0 / get_attacks_per_second(), 0.0)
@@ -205,10 +227,66 @@ func tick(delta: float) -> void:
 func get_damage() -> float:
 	var base := _base_damage()
 	var damage := randf_range(base.x, base.y) * get_total_damage_multiplier()
-	_last_roll_crit = randf() < get_crit_chance()
+	var chance := get_crit_chance()
+	_last_roll_crit = randf() < chance
+	# Lucky Strikes: a chance to roll the crit twice.
+	if not _last_roll_crit and randf() < support_sum("lucky"):
+		_last_roll_crit = randf() < chance
 	if _last_roll_crit:
-		damage *= crit_multiplier
+		damage *= get_crit_multiplier()
 	return damage
+
+
+## How much a critical strike multiplies the hit (1.5 = +50%).
+func get_crit_multiplier() -> float:
+	return crit_multiplier + support_sum("crit_multi")
+
+
+## Fire hits: chance to ignite and the burn's strength, with supports.
+func get_ignite_chance() -> float:
+	return ignite_chance + support_sum("ignite_add")
+
+
+func get_ignite_dps() -> float:
+	return ignite_dps * (1.0 + support_sum("burn_damage"))
+
+
+## Spell Echo / Multistrike / Aftershock: after the skill is used, a chance
+## to use it again ECHO_DELAY seconds later (free); Spell Cascade's goes at
+## another enemy. Not for skills that play out in full (Leap Slam) or hold
+## another skill.
+const ECHO_DELAY := 0.18
+
+
+func maybe_echo(target: BaseCharacter) -> void:
+	if plays_out_in_full or tags.has(SkillTags.Tag.MODIFIABLE) or has_meta("echoing"):
+		return
+	var same := support_sum("echo_chance")
+	var other := support_sum("echo_other")
+	if same <= 0.0 and other <= 0.0:
+		return
+	var roll := randf()
+	if roll < same:
+		get_tree().create_timer(ECHO_DELAY, false).timeout.connect(_echo.bind(target, false))
+	elif roll < same + other:
+		get_tree().create_timer(ECHO_DELAY, false).timeout.connect(_echo.bind(target, true))
+
+
+func _echo(target: BaseCharacter, elsewhere: bool) -> void:
+	if not is_instance_valid(self) or get_wielder() == null or get_wielder().health <= 0.0:
+		return
+	if elsewhere and is_instance_valid(target):
+		var other := _find_other_target(target)
+		if other != null:
+			target = other
+	if not is_instance_valid(target) or target.health <= 0.0:
+		target = find_target()
+	if target == null:
+		return
+	set_meta("echoing", true)  # an echo doesn't echo again
+	get_damage()
+	attack(target)
+	remove_meta("echoing")
 
 
 ## The weapon's own chance, or for attack skills the equipped weapon's,
@@ -217,7 +295,7 @@ func get_crit_chance() -> float:
 	var source := get_source_weapon()
 	var chance := source.crit_chance if source != null else crit_chance
 	var wielder := get_wielder()
-	return chance + (wielder.crit_chance_bonus if wielder != null else 0.0)
+	return chance + (wielder.crit_chance_bonus if wielder != null else 0.0) + support_sum("crit_chance")
 
 
 ## (min, max) of this weapon's own hit: base damage plus added elemental damage.
@@ -262,6 +340,11 @@ func get_elements() -> Array[SkillTags.Tag]:
 		result.append(SkillTags.Tag.COLD)
 	if damage_source.added_lightning_damage > 0.0 and not result.has(SkillTags.Tag.LIGHTNING):
 		result.append(SkillTags.Tag.LIGHTNING)
+	# Added elemental damage supports make the hits that element too.
+	for pair in [["added_fire", SkillTags.Tag.FIRE], ["added_cold", SkillTags.Tag.COLD],
+			["added_lightning", SkillTags.Tag.LIGHTNING]]:
+		if support_sum(pair[0]) > 0.0 and not result.has(pair[1]):
+			result.append(pair[1])
 	return result
 
 
@@ -281,7 +364,7 @@ func _base_damage() -> Vector2:
 
 
 func get_attack_range() -> float:
-	return attack_range * get_wielder().attack_range_multiplier
+	return attack_range * get_wielder().attack_range_multiplier * (1.0 + support_sum("range"))
 
 
 func get_attack_size() -> float:
@@ -522,6 +605,8 @@ func release_cast(target: BaseCharacter, at: Vector2) -> void:
 	else:
 		attack_at(at)
 	get_wielder().on_skill_used(self, target, true)
+	if target != null:
+		maybe_echo(target)
 
 
 ## Like attack(), for a spot instead of a target (the target died during
@@ -540,10 +625,10 @@ func attack(target: BaseCharacter) -> void:
 func hit(target: BaseCharacter, damage: float) -> void:
 	var crit := _last_roll_crit
 	target.take_damage(damage, get_main_damage_type(), crit)
-	apply_ailments(target, damage, get_elements(), crit, ignite_chance, ignite_dps)
+	apply_ailments(target, damage, get_elements(), crit, get_ignite_chance(), get_ignite_dps())
 	var wielder := get_wielder()
 	if wielder != null:
-		wielder.on_hit(target, damage)
+		wielder.on_hit(target, damage, self, crit)
 	chain_from(target, damage, crit)
 
 

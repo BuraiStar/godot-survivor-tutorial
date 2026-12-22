@@ -55,7 +55,7 @@ func attack(target: BaseCharacter) -> void:
 			offset = 0.0 if count == 1 else -cone_degrees / 2.0 + cone_degrees * i / (count - 1)
 		var projectile := Projectile.new()
 		projectile.direction = base_direction.rotated(deg_to_rad(offset))
-		projectile.speed = projectile_speed
+		projectile.speed = projectile_speed * (1.0 + support_sum("projectile_speed"))
 		projectile.damage = get_damage()  # rolled per projectile
 		projectile.crit = _last_roll_crit
 		projectile.elements = get_elements()
@@ -83,9 +83,15 @@ func attack(target: BaseCharacter) -> void:
 		projectile.chain_damage_share = CHAIN_DAMAGE_SHARE
 		projectile.hit_effect_scale = hit_effect_scale * get_attack_size()
 		projectile.source = wielder
-		projectile.ricochets = ricochets
-		projectile.ignite_chance = ignite_chance
-		projectile.ignite_dps = ignite_dps
+		projectile.skill = self
+		projectile.ricochets = ricochets + roundi(support_sum("ricochets"))
+		projectile.ignite_chance = get_ignite_chance()
+		projectile.ignite_dps = get_ignite_dps()
+		# Pierce, Seeker, Explosive Tips supports.
+		if projectile.pierce >= 0:
+			projectile.pierce += roundi(support_sum("pierce"))
+		projectile.homing += support_sum("homing")
+		projectile.explode_radius = maxf(projectile.explode_radius, support_sum("explode"))
 		projectile.skill_tags = tags
 		_setup_projectile(projectile, i, count)
 		wielder.modify_projectile(projectile, self)

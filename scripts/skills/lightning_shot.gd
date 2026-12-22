@@ -48,7 +48,7 @@ func _setup_projectile(projectile: Projectile, _index: int, _count: int) -> void
 			c.take_damage(damage, SkillTags.Tag.LIGHTNING, p.crit)
 			Weapon.apply_ailments(c, damage, p.elements, p.crit)
 			if is_instance_valid(p.source) and p.source.health > 0.0:
-				p.source.on_hit(c, damage)
+				p.source.on_hit(c, damage, p.skill if is_instance_valid(p.skill) else null, p.crit)
 			AscFx.bolt(p.get_parent(), origin, c.global_position, SPARK if palette == null else palette.get_colour(), 1)
 
 

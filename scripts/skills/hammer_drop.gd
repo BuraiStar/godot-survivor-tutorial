@@ -93,7 +93,7 @@ class Drop extends Node2D:
 			Weapon.apply_ailments(c, damage, elements, crit)
 			c.apply_stun(HammerDrop.STUN)
 			if is_instance_valid(source) and source.health > 0.0:
-				source.on_hit(c, damage)
+				source.on_hit(c, damage, weapon if is_instance_valid(weapon) else null, crit)
 
 	func _draw() -> void:
 		var fall := clampf(_age / HammerDrop.FALL_TIME, 0.0, 1.0)

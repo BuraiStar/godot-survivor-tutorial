@@ -78,6 +78,11 @@ const SKILLS := [
 	["Frost Aura", "res://scripts/skills/frost_aura.gd", "Chills (slows) enemies around you.", ""],
 	["Storm Aura", "res://scripts/skills/storm_aura.gd", "Lightning around you that can shock\nenemies (they take more damage).", ""],
 	["Haste", "res://scripts/skills/haste_aura.gd", "+15% attack and cast speed,\n+10% movement speed.", ""],
+	["Cast on Crit", "res://scripts/skills/cast_on_crit.gd", "Put a skill gem in its FIRST socket.\nEach critical strike you land adds 34%\ncharge; at 100% it casts that skill at\nonce, for free, with no wind-up.\nOther supports in the slot go on it.", ""],
+	["Cast on Hit", "res://scripts/skills/cast_on_hit.gd", "Put a skill gem in its FIRST socket.\nEach hit you land adds 8% charge; at\n100% it casts that skill at once, for\nfree, with no wind-up.", ""],
+	["Cast on Ailment", "res://scripts/skills/cast_on_ailment.gd", "Put a skill gem in its FIRST socket.\nEach hit on an enemy with an ailment\n(burning, chilled, shocked, frozen,\nbleeding, poisoned, infected) adds 15%\ncharge; at 100% it casts that skill at\nonce, for free, with no wind-up.", ""],
+	["Cast on Poison", "res://scripts/skills/cast_on_poison.gd", "Put a skill gem in its FIRST socket.\nEach hit on a poisoned enemy adds 20%\ncharge; at 100% it casts that skill at\nonce, for free, with no wind-up.", ""],
+	["Cast on Being Damaged", "res://scripts/skills/cast_on_damage.gd", "Put a skill gem in its FIRST socket.\nEach time an enemy hurts you adds 25%\ncharge; at 100% it casts that skill at\nonce, for free, with no wind-up.", ""],
 ]
 
 
@@ -135,6 +140,114 @@ const SUPPORTS := [
 	["Super Slam", [T.SLAM], {"super_slam_damage": 0.8, "mana_cost_multiplier": 1.2}],
 	["Ancestral Slam", [T.SLAM], {"ancestral_damage": 0.6, "mana_cost_multiplier": 1.3}],
 	["Volcano Eruption", [T.SLAM], {"volcano_damage": 0.35, "mana_cost_multiplier": 1.25}],
+	# --- Any skill: added damage, crits, leech, ailments, conditions ---------
+	["Added Fire Damage", [], {"added_fire": 0.25}],
+	["Added Cold Damage", [], {"added_cold": 0.25}],
+	["Added Lightning Damage", [], {"added_lightning": 0.25}],
+	["Added Chaos Damage", [], {"added_chaos": 0.2, "poison_chance": 0.1}],
+	["Increased Critical Strikes", [], {"crit_chance": 0.06}],
+	["Increased Critical Damage", [], {"crit_multi": 0.5}],
+	["Lucky Strikes", [], {"lucky": 0.5}],
+	["Power Charge on Critical", [], {"crit_power": 0.03}],
+	["Critical Leech", [], {"crit_leech": 0.06, "crit_chance": 0.02}],
+	["Life Leech", [], {"life_leech": 0.02}],
+	["Mana Leech", [], {"mana_leech": 0.02}],
+	["Energy Leech", [], {"es_leech": 0.03}],
+	["Culling Strike", [], {"cull": 0.1}],
+	["Elite Hunter", [], {"vs_elite": 0.35}],
+	["Giant Slayer", [], {"vs_boss": 0.3}],
+	["Immolate", [], {"vs_burning": 0.3}],
+	["Shatter Point", [], {"vs_chilled": 0.3}],
+	["Static Charge", [], {"vs_shocked": 0.3}],
+	["Open Wounds", [], {"vs_bleeding": 0.3}],
+	["Venom Feast", [], {"vs_poisoned": 0.3}],
+	["Kick While Down", [], {"vs_stunned": 0.4}],
+	["First Blood", [], {"vs_full_life": 0.5}],
+	["Executioner", [], {"vs_low_life": 0.4}],
+	["Chance to Bleed", [], {"bleed_chance": 0.25}],
+	["Chance to Poison", [], {"poison_chance": 0.25}],
+	["Chance to Ignite", [], {"ignite_add": 0.2, "added_fire": 0.05}],
+	["Chance to Shock", [], {"shock_add": 0.2}],
+	["Chance to Chill", [], {"chill_add": 0.3}],
+	["Knockback", [], {"knockback_chance": 0.25}],
+	["Stun", [], {"stun_chance": 0.15}],
+	["Onslaught", [], {"kill_onslaught": 0.5}],
+	["Feeding Frenzy", [], {"kill_life": 0.03}],
+	["Soul Siphon", [], {"kill_mana": 0.05}],
+	["Exploding Corpses", [], {"kill_explode": 0.2}],
+	["Death Spark", [], {"kill_chain": 3.0}],
+	["Bloodthirst", [], {"kill_damage": 0.06}],
+	["Fortify", [], {"hit_shield": 0.05}],
+	["Combustion", [], {"fire_burst": 0.12}],
+	["Frostburst", [], {"cold_burst": 0.12}],
+	["Arc Discharge", [], {"lightning_burst": 0.12}],
+	# --- Area, elements, durations ------------------------------------------
+	["Concentrated Effect", [T.AREA], {"damage_multiplier": 1.35, "attack_size_multiplier": 0.75}],
+	["Increased Area", [T.AREA], {"attack_size_multiplier": 1.3}],
+	["Elemental Focus", [T.FIRE, T.COLD, T.LIGHTNING], {"damage_multiplier": 1.3, "ignite_add": -0.1}],
+	["Elemental Proliferation", [T.FIRE, T.COLD, T.LIGHTNING], {"proliferate": 0.35, "damage_multiplier": 0.9}],
+	["Burning Damage", [T.FIRE], {"burn_damage": 0.5, "ignite_add": 0.05}],
+	["Fire Penetration", [T.FIRE], {"damage_multiplier": 1.2, "vs_burning": 0.1}],
+	["Hypothermia", [T.COLD], {"damage_multiplier": 1.2, "freeze_chance": 0.04}],
+	["Chance to Freeze", [T.COLD], {"freeze_chance": 0.08}],
+	["Ice Bite", [T.COLD], {"vs_frozen": 0.5, "vs_chilled": 0.1}],
+	["Overcharge", [T.LIGHTNING], {"shock_add": 0.3, "vs_shocked": 0.15}],
+	["Innervate", [T.LIGHTNING], {"kill_damage": 0.05, "kill_onslaught": 0.2}],
+	["Void Manipulation", [T.CHAOS], {"damage_multiplier": 1.35}],
+	["Decay", [T.CHAOS], {"poison_chance": 0.3, "vs_poisoned": 0.2}],
+	["Efficacy", [T.DURATION], {"damage_multiplier": 1.25}],
+	["Infused Channelling", [T.CHANNELLING], {"damage_multiplier": 1.3, "hit_shield": 0.02}],
+	# --- Spells (mostly the Witch's) -----------------------------------------
+	["Spell Echo", [T.SPELL], {"echo_chance": 0.3, "damage_multiplier": 0.9}],
+	["Spell Cascade", [T.SPELL], {"echo_other": 0.35, "damage_multiplier": 0.85}],
+	["Unleash", [T.SPELL], {"echo_chance": 0.5, "damage_multiplier": 0.75, "mana_cost_multiplier": 1.2}],
+	["Controlled Destruction", [T.SPELL], {"damage_multiplier": 1.35, "crit_chance": -0.03}],
+	["Inspiration", [T.SPELL], {"mana_cost_multiplier": 0.7, "crit_chance": 0.03}],
+	["Arcane Surge", [T.SPELL], {"mana_refund": 0.3}],
+	["Archmage", [T.SPELL], {"added_lightning": 0.35, "mana_cost_multiplier": 1.4}],
+	["Iron Will", [T.SPELL], {"damage_multiplier": 1.25, "hit_shield": 0.04}],
+	["Critical Surge", [T.SPELL], {"crit_chance": 0.05, "crit_multi": 0.3, "mana_cost_multiplier": 1.15}],
+	# --- Attacks and projectiles (mostly the Ranger's) -----------------------
+	["Deliberation", [T.ATTACK], {"damage_multiplier": 1.3, "attack_speed_multiplier": 0.9}],
+	["Added Physical Damage", [T.ATTACK], {"added_physical": 0.25}],
+	["Pierce", [T.PROJECTILE], {"pierce": 2.0}],
+	["Ricochet", [T.PROJECTILE], {"ricochets": 2.0, "damage_multiplier": 0.9}],
+	["Faster Projectiles", [T.PROJECTILE], {"projectile_speed": 0.4, "damage_multiplier": 1.1}],
+	["Slower Projectiles", [T.PROJECTILE], {"projectile_speed": -0.25, "damage_multiplier": 1.25}],
+	["Seeker", [T.PROJECTILE], {"homing": 3.0}],
+	["Explosive Tips", [T.PROJECTILE], {"explode": 26.0, "damage_multiplier": 0.9}],
+	["Greater Volley", [T.PROJECTILE], {"added_projectiles": 4, "damage_multiplier": 0.6, "mana_cost_multiplier": 1.3}],
+	["Point Blank", [T.PROJECTILE], {"vs_close": 0.4}],
+	["Far Shot", [T.PROJECTILE], {"vs_far": 0.4}],
+	["Hunter's Mark", [T.BOW], {"vs_elite": 0.25, "crit_chance": 0.04}],
+	["Barbed Arrows", [T.BOW], {"bleed_chance": 0.3, "crit_multi": 0.2}],
+	["Steady Aim", [T.BOW], {"crit_chance": 0.08, "attack_speed_multiplier": 0.9}],
+	["Quick Draw", [T.BOW], {"attack_speed_multiplier": 1.3, "damage_multiplier": 0.9}],
+	["Venom Tips", [T.BOW], {"poison_chance": 0.4, "added_chaos": 0.1}],
+	["Gale Arrows", [T.BOW], {"projectile_speed": 0.5, "knockback_chance": 0.2}],
+	["Long Range", [T.BOW], {"range": 0.3, "vs_far": 0.2}],
+	["Sharpshooter", [T.BOW], {"lucky": 0.5, "crit_multi": 0.25}],
+	["Cluster Bombs", [T.AERIAL], {"damage_multiplier": 1.3, "attack_size_multiplier": 1.1}],
+	# --- Melee and slams (mostly the Barbarian's) ----------------------------
+	["Melee Physical Damage", [T.MELEE], {"damage_multiplier": 1.35, "attack_speed_multiplier": 0.95}],
+	["Multistrike", [T.MELEE], {"echo_chance": 0.3, "attack_speed_multiplier": 1.1}],
+	["Ruthless Blows", [T.MELEE], {"stun_chance": 0.25, "damage_multiplier": 1.15}],
+	["Brute Force", [T.STRIKE, T.SLAM], {"knockback_chance": 0.35, "damage_multiplier": 1.15}],
+	["Blood Rage", [T.MELEE], {"life_leech": 0.03, "hit_rage": 0.02}],
+	["Aftershock", [T.SLAM], {"echo_chance": 0.25}],
+	["Earthbreaker", [T.SLAM], {"attack_size_multiplier": 1.3, "damage_multiplier": 1.1}],
+	["Pulverise", [T.SLAM], {"stun_chance": 0.3, "attack_size_multiplier": 1.15}],
+	["Impale", [T.MELEE], {"vs_bleeding": 0.4, "bleed_chance": 0.15}],
+	["Close Combat", [T.MELEE], {"vs_close": 0.4}],
+	["Endurance Charge", [T.MELEE], {"hit_shield": 0.08}],
+	["Warlord's Mark", [T.MELEE, T.ATTACK], {"life_leech": 0.015, "mana_leech": 0.015, "stun_chance": 0.1}],
+	["Melee Splash", [T.STRIKE, T.MELEE], {"splash": 0.4, "damage_multiplier": 0.9}],
+	["Ancestral Call", [T.STRIKE], {"call_targets": 2.0}],
+	["Infernal Blow", [T.MELEE], {"kill_explode": 0.25, "added_fire": 0.15}],
+	["Bloodlust", [T.MELEE], {"vs_bleeding": 0.35, "life_leech": 0.01}],
+	["Far Reach", [T.MELEE], {"range": 0.25, "attack_size_multiplier": 1.15}],
+	# --- Minions --------------------------------------------------------------
+	["Minion Fury", [T.MINION], {"minion_damage_multiplier": 1.25, "minion_life_multiplier": 1.2}],
 ]
 const ALL_TIERS: Array = [SupportGem.Tier.LESSER, SupportGem.Tier.NORMAL, SupportGem.Tier.GREATER]
 ## How strong each tier's effects are next to the normal version's: every
@@ -164,6 +277,10 @@ static func make_tier(row: Array, tier: SupportGem.Tier) -> SupportGem:
 		var value = row[2][property]
 		if value is int:
 			effects[property] = maxi(roundi(value * strength), 1)
+		elif property in ["pierce", "ricochets", "call_targets", "kill_chain"]:
+			effects[property] = maxf(roundf(value * strength), 1.0)
+		elif property in ["homing", "explode"]:
+			effects[property] = value * (0.5 + 0.5 * strength)  # 75% / 100% / 125%
 		elif property.ends_with("_multiplier"):
 			effects[property] = 1.0 + (value - 1.0) * strength
 		else:
@@ -193,5 +310,15 @@ static func _support(name: String, supported_tags: Array, effects: Dictionary) -
 	gem.item_name = name
 	gem.supported_tags.assign(supported_tags)
 	for property in effects:
-		gem.set(property, effects[property])
+		if property in SUPPORT_PROPERTIES:
+			gem.set(property, effects[property])
+		else:
+			gem.effects[property] = effects[property]
 	return gem
+
+
+## Effects that are SupportGem properties; every other one is a generic
+## effect (SupportGem.effects).
+const SUPPORT_PROPERTIES := ["damage_multiplier", "attack_speed_multiplier", "attack_size_multiplier",
+	"mana_cost_multiplier", "added_projectiles", "chain_bounces", "minion_life_multiplier",
+	"minion_damage_multiplier", "super_slam_damage", "ancestral_damage", "volcano_damage"]

@@ -19,6 +19,8 @@ var crit := false
 var damage_type: int = SkillTags.Tag.PHYSICAL
 ## Who made it, told about hits (on-hit effects). null for monster blasts.
 var source: BaseCharacter
+## The skill that made it (its supports react to its hits; may be gone).
+var skill: Weapon
 ## Chain Lightning support: jumps from each enemy hit (0 = none).
 var chain_bounces := 0
 var chain_damage_share := 0.5
@@ -60,7 +62,7 @@ func _physics_process(delta: float) -> void:
 				target.is_ground_damage = false
 				Weapon.apply_ailments(target, damage, elements, crit)
 				if is_instance_valid(source) and source.health > 0.0:
-					source.on_hit(target, damage)
+					source.on_hit(target, damage, skill if is_instance_valid(skill) else null, crit)
 					if chain_bounces > 0:
 						ChainLightning.start(get_parent(), source, target, damage * chain_damage_share, chain_bounces, crit, palette)
 	if _time >= delay + FLASH_TIME:

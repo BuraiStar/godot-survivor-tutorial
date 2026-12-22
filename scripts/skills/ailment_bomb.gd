@@ -108,13 +108,13 @@ func attack(target: BaseCharacter) -> void:
 	world.add_child(fx)
 	Lighting.flash(world, at, COLOURS[kinds[0]], radius * 2.2, 0.3)
 	target.take_damage(damage, damage_type, crit)
-	wielder.on_hit(target, damage)
+	wielder.on_hit(target, damage, self, crit)
 	for c in BaseCharacter.find_living_near(get_tree(), wielder.get_target_groups(), at, radius):
 		if c == target:
 			continue
 		var share := damage * NEIGHBOUR_SHARE
 		c.take_damage(share, damage_type, crit)
-		wielder.on_hit(c, share)
+		wielder.on_hit(c, share, self, crit)
 		if c.health <= 0.0:
 			continue
 		for kind in kinds:

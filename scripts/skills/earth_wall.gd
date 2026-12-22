@@ -167,7 +167,7 @@ class Wall extends Node2D:
 			Weapon.apply_ailments(c, damage, elements, crit)
 			c.apply_stun(EarthWall.CRUSH_STUN)
 			if is_instance_valid(source) and source.health > 0.0:
-				source.on_hit(c, damage)
+				source.on_hit(c, damage, weapon if is_instance_valid(weapon) else null, crit)
 		var look := HeroAnimator.sheet_frames(DUST_SHEET)
 		for i in 3:
 			var at := area.get_center() + Vector2(0, (i - 1) * length * 0.33)
