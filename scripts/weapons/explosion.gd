@@ -55,8 +55,9 @@ func _physics_process(delta: float) -> void:
 			IceFx.burst(get_parent(), burst_sheets.pick_random(), global_position, burst_scale, palette)
 		if frost_particles:
 			IceFx.frost_particles(get_parent(), global_position, radius, palette)
-		for target in BaseCharacter.find_living(get_tree(), target_groups):
-			if global_position.distance_to(target.global_position) <= radius:
+		# (through the grid of nearby characters: big fights set off dozens a second)
+		for target in BaseCharacter.find_living_near(get_tree(), target_groups, global_position, radius):
+			if is_instance_valid(target) and target.health > 0.0:
 				target.is_ground_damage = true  # "when hit" effects ignore it
 				target.take_damage(damage, damage_type, crit)
 				target.is_ground_damage = false

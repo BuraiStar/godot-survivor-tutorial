@@ -92,7 +92,37 @@ static func sheet_frames(json_path: String, tag: String = "") -> Dictionary:
 
 
 ## Loads the animations from an Aseprite JSON (with the sheet next to it).
+## Sheets already read: path -> a loaded animator whose frames and tags
+## new ones share (an enemy wave used to read and parse the JSON and cut
+## new frame textures for every single monster).
+static var _sheet_cache := {}
+
+
 static func load_from(json_path: String) -> HeroAnimator:
+	var template: HeroAnimator = _sheet_cache.get(json_path)
+	if template == null:
+		template = _read_sheet(json_path)
+		if template == null:
+			return null
+		_sheet_cache[json_path] = template
+	var animator := HeroAnimator.new()
+	animator.faces_left = template.faces_left
+	animator.fps = template.fps
+	# Shared, read-only after loading.
+	animator._frames = template._frames
+	animator._tags = template._tags
+	animator._interruptible = template._interruptible
+	animator._tag_fps = template._tag_fps
+	animator._blocks = template._blocks
+	animator._priority = template._priority
+	animator._reversed = template._reversed
+	animator._holds = template._holds
+	animator._frame_lists = template._frame_lists
+	animator._tag_data = template._tag_data
+	return animator
+
+
+static func _read_sheet(json_path: String) -> HeroAnimator:
 	var file := FileAccess.open(json_path, FileAccess.READ)
 	if file == null:
 		return null

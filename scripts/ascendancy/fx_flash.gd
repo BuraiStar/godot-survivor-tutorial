@@ -21,6 +21,7 @@ var _points := PackedVector2Array()
 var _branches: Array[PackedVector2Array] = []
 ## Lightning bolts on screen right now (chains skip drawing past a budget).
 static var bolts_playing := 0
+static var _add_material: CanvasItemMaterial
 
 
 var _counted := false
@@ -33,6 +34,9 @@ func count_bolt() -> void:
 
 
 func _exit_tree() -> void:
+	if _flash_counted:
+		flashes_playing -= 1
+		_flash_counted = false
 	if _counted:
 		bolts_playing -= 1
 		_counted = false
@@ -42,13 +46,29 @@ func _exit_tree() -> void:
 var on_floor := false
 
 
+## Budget for rings, circles and cones (bolts have ChainLightning's): past
+## it new ones are dropped, so huge fights don't drown in them. Set by the
+## Graphics quality option.
+static var max_flashes := 120
+static var flashes_playing := 0
+var _flash_counted := false
+
+
 func _ready() -> void:
 	z_index = -1 if on_floor else 6
+	if kind != "bolt" and not _counted:
+		if flashes_playing >= max_flashes:
+			queue_free()
+			set_process(false)
+			return
+		flashes_playing += 1
+		_flash_counted = true
 	if kind == "bolt":
 		# Added on top of what's below, so the lightning glows.
-		var glow := CanvasItemMaterial.new()
-		glow.blend_mode = CanvasItemMaterial.BLEND_MODE_ADD
-		material = glow
+		if _add_material == null:
+			_add_material = CanvasItemMaterial.new()
+			_add_material.blend_mode = CanvasItemMaterial.BLEND_MODE_ADD
+		material = _add_material  # one shared material for every bolt
 		var steps := maxi(int(target.length() / 10.0), 2)
 		var side := target.orthogonal().normalized()
 		for i in steps + 1:

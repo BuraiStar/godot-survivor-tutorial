@@ -15,6 +15,17 @@ func _ready() -> void:
 	fullscreen.toggled.connect(_on_fullscreen_toggled)
 	box.add_child(fullscreen)
 
+	var quality_label := Label.new()
+	quality_label.text = "Graphics quality"
+	box.add_child(quality_label)
+	var quality := OptionButton.new()
+	for name in GameSettings.QUALITY_NAMES:
+		quality.add_item(name)
+	quality.selected = GameSettings.graphics_quality
+	quality.tooltip_text = "Lower = fewer damage numbers, hit sparks, glows and\ntorch lights / shadows, for slower computers and huge\nfights. Fights play the same."
+	quality.item_selected.connect(func(index: int): GameSettings.set_value("graphics_quality", index))
+	box.add_child(quality)
+
 	_add_volume_slider(box, "Music", "music_volume")
 	_add_volume_slider(box, "Sound effects", "sfx_volume")
 

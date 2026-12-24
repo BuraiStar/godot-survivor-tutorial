@@ -272,14 +272,16 @@ func maybe_echo(target: BaseCharacter) -> void:
 		get_tree().create_timer(ECHO_DELAY, false).timeout.connect(_echo.bind(target, true))
 
 
-func _echo(target: BaseCharacter, elsewhere: bool) -> void:
-	if not is_instance_valid(self) or get_wielder() == null or get_wielder().health <= 0.0:
+## (target is untyped: it may have died and been freed during the delay.)
+func _echo(first, elsewhere: bool) -> void:
+	if get_wielder() == null or get_wielder().health <= 0.0:
 		return
-	if elsewhere and is_instance_valid(target):
+	var target: BaseCharacter = first if is_instance_valid(first) else null
+	if elsewhere and target != null:
 		var other := _find_other_target(target)
 		if other != null:
 			target = other
-	if not is_instance_valid(target) or target.health <= 0.0:
+	if target == null or target.health <= 0.0:
 		target = find_target()
 	if target == null:
 		return

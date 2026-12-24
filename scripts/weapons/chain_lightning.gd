@@ -17,7 +17,7 @@ const ZAP_SCALE := 0.6
 const BOLT_COLOUR := Color(0.7, 0.85, 1.0)
 ## Effects budget: arcs aren't drawn while this many are on screen (the
 ## jumps still happen and still hit).
-const MAX_BOLTS := 50
+static var MAX_BOLTS := 50  # set by the Graphics quality option
 
 ## Chain Lightning support limit: each character can start at most this many
 ## support chains a second (it saves up to that many; Zap's own jumps don't

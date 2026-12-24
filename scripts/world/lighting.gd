@@ -15,11 +15,14 @@ const PLAYER_LIGHT := Color(1.0, 0.92, 0.78)
 ## room counts. Past the limit lights drop out at random (flicker), so we
 ## keep the total under it: your light + at most MAX_TORCH_LIGHTS torches
 ## (the MAX_TORCHES nearest + ones fading out) + MAX_GLOWS spell glows = 14.
-const MAX_TORCHES := 7
+## (Set by the Graphics quality option, GameSettings.apply_quality.)
+static var MAX_TORCHES := 7
 ## Torch lights on at once, counting ones still fading out.
-const MAX_TORCH_LIGHTS := 10
+static var MAX_TORCH_LIGHTS := 10
 const TORCH_RANGE := 520.0
-const MAX_GLOWS := 3
+static var MAX_GLOWS := 3
+## Torches cast wall shadows (off on Low: shadows are the dearest lights).
+static var torch_shadows := true
 
 static var _texture: Texture2D
 static var glows := 0

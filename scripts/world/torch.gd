@@ -74,7 +74,7 @@ func _ready() -> void:
 	front.draw.connect(_draw_layer.bind(front, sheet["front"]))
 
 	var tip := _to_local_art(Vector2(_meta["tip"][0], _meta["tip"][1]), mirror)
-	_light = Lighting.make_light(COLOUR, _radius(), 1.0, true)
+	_light = Lighting.make_light(COLOUR, _radius(), 1.0, Lighting.torch_shadows)
 	# Wall torches: a little in front of the wall so the wall doesn't block it.
 	_light.position = tip + Vector2(0, 4) + (facing * 5.0 if not brazier else Vector2.ZERO)
 	_light.enabled = false
@@ -92,6 +92,7 @@ func _ready() -> void:
 
 
 func _set_particles(on: bool) -> void:
+	on = on and GameSettings.torch_particles
 	for child in get_children():
 		if child is GPUParticles2D:
 			child.emitting = on

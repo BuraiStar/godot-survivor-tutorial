@@ -9,7 +9,7 @@ class_name Sfx
 ##   Sfx.skill(weapon)                      # the sound for a skill going off
 
 const FOLDER := "res://assets/audio/sfx/"
-const MAX_VOICES := 28
+static var MAX_VOICES := 28  # set by the Graphics quality option
 ## Seconds between two plays of the same sound, unless given.
 const DEFAULT_GAP := 0.05
 ## Beyond this distance from the camera a world sound is silent.

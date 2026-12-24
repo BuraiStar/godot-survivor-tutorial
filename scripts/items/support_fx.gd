@@ -189,16 +189,71 @@ static func _area_effects(owner: BaseCharacter, skill: Weapon, target: BaseChara
 				other.take_damage(damage * CALL_SHARE, type, crit)
 
 
+## Corpse blasts and death sparks set off in one physics frame; past it the
+## rest wait for the next frames (a mass kill would otherwise set off
+## dozens at once and stall the game for a moment).
+const KILL_EFFECTS_PER_FRAME := 8
+static var _kill_queue: Array[Callable] = []
+static var _kill_frame := -1
+static var _kill_count := 0
+static var _flushing := false
+static var _flush_call: Callable
+
+
+static func _run_kill_effect(tree: SceneTree, effect: Callable) -> void:
+	var frame := Engine.get_physics_frames()
+	if frame != _kill_frame:
+		_kill_frame = frame
+		_kill_count = 0
+	if _kill_count < KILL_EFFECTS_PER_FRAME and _kill_queue.is_empty():
+		_kill_count += 1
+		effect.call()
+		return
+	_kill_queue.append(effect)
+	if not _flushing:
+		_flushing = true
+		_flush_call = _flush_kill_effects.bind(tree)
+		tree.physics_frame.connect(_flush_call)
+
+
+static func _flush_kill_effects(tree: SceneTree) -> void:
+	_kill_frame = Engine.get_physics_frames()
+	_kill_count = 0
+	while not _kill_queue.is_empty() and _kill_count < KILL_EFFECTS_PER_FRAME:
+		var effect: Callable = _kill_queue.pop_front()
+		_kill_count += 1
+		if effect.is_valid():
+			effect.call()
+	if _kill_queue.is_empty():
+		_flushing = false
+		if tree.physics_frame.is_connected(_flush_call):
+			tree.physics_frame.disconnect(_flush_call)
+
+
+static func _corpse_blast(owner: BaseCharacter, at: Vector2, damage: float) -> void:
+	if is_instance_valid(owner) and owner.health > 0.0:
+		blast(owner, null, at, 44.0, damage, SkillTags.Tag.FIRE, Color(1.0, 0.45, 0.2), false)
+
+
+static func _death_spark(owner: BaseCharacter, at: Vector2, damage: float, bounces: int, crit: bool,
+		palette) -> void:
+	if not is_instance_valid(owner) or owner.health <= 0.0 or owner.get_parent() == null:
+		return
+	# From the corpse to the enemies around it.
+	var near := BaseCharacter.find_living_near(owner.get_tree(), owner.get_target_groups(), at, 160.0)
+	if not near.is_empty():
+		ChainLightning.start(owner.get_parent(), owner, near[0], damage, bounces, crit, palette)
+
+
 static func _on_kill(owner: BaseCharacter, skill: Weapon, target: BaseCharacter, damage: float, crit: bool) -> void:
+	var tree := owner.get_tree()
 	var boom := sum(skill, "kill_explode")
 	if boom > 0.0:
-		blast(owner, null, target.global_position, 44.0, target.max_health * boom, SkillTags.Tag.FIRE, Color(1.0, 0.45, 0.2), false)
+		_run_kill_effect(tree, _corpse_blast.bind(owner, target.global_position, target.max_health * boom))
 	var spark := int(round(sum(skill, "kill_chain")))
-	if spark > 0 and owner.get_parent() != null:
-		# From the corpse to the enemies around it.
-		var near := BaseCharacter.find_living_near(owner.get_tree(), owner.get_target_groups(), target.global_position, 160.0)
-		if not near.is_empty():
-			ChainLightning.start(owner.get_parent(), owner, near[0], damage * 0.5, spark - 1, crit, skill.get_palette())
+	if spark > 0:
+		_run_kill_effect(tree, _death_spark.bind(owner, target.global_position, damage * 0.5, spark - 1, crit,
+			skill.get_palette()))
 	if sum(skill, "kill_life") > 0.0:
 		owner.heal(owner.max_health * sum(skill, "kill_life"))
 	if sum(skill, "kill_mana") > 0.0:

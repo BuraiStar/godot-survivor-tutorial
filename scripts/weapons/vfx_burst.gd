@@ -17,7 +17,7 @@ var _time := 0.0
 ## Effects budget: "optional" effects (the many small hit sparks and zaps)
 ## are skipped while this many effects are already playing, so huge fights
 ## don't drown in them. Big effects (explosions, novas) always play.
-const MAX_OPTIONAL := 50
+static var MAX_OPTIONAL := 50  # set by the Graphics quality option
 static var playing := 0
 
 
