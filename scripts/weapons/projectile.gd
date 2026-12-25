@@ -77,6 +77,18 @@ var fire_walls: Array = []
 var wall_bounces := 0
 
 
+## Projectiles in the world right now (for the Developer stats overlay).
+static var alive := 0
+
+
+func _enter_tree() -> void:
+	alive += 1
+
+
+func _exit_tree() -> void:
+	alive -= 1
+
+
 func _ready() -> void:
 	rotation = direction.angle()
 	# Spells (fire, cold, lightning) glow and light up what they fly past.

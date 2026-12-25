@@ -26,6 +26,20 @@ func _ready() -> void:
 	quality.item_selected.connect(func(index: int): GameSettings.set_value("graphics_quality", index))
 	box.add_child(quality)
 
+	var fps := CheckButton.new()
+	fps.text = "Show FPS"
+	fps.tooltip_text = "Frames per second in the top-right corner, with the\nslowest frame of the last half second and the enemy count."
+	fps.button_pressed = GameSettings.show_fps
+	fps.toggled.connect(func(on: bool): GameSettings.set_value("show_fps", on))
+	box.add_child(fps)
+
+	var dev := CheckButton.new()
+	dev.text = "Developer stats"
+	dev.tooltip_text = "A panel of timings and counts: script / physics time,\ndraw calls, nodes, memory, enemies, projectiles,\neffects, damage numbers, lights and sounds."
+	dev.button_pressed = GameSettings.dev_stats
+	dev.toggled.connect(func(on: bool): GameSettings.set_value("dev_stats", on))
+	box.add_child(dev)
+
 	_add_volume_slider(box, "Music", "music_volume")
 	_add_volume_slider(box, "Sound effects", "sfx_volume")
 

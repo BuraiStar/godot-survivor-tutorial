@@ -22,6 +22,10 @@ static var fullscreen: Variant = null
 ## lights, play fewer sounds at once and drop torch shadows and embers,
 ## for slower computers and huge fights. The fights themselves don't change.
 static var graphics_quality := 2
+## FPS counter in the top-right corner (see FpsCounter). Off by default.
+static var show_fps := false
+## Developer stats: the FPS counter grows into a panel of timings and counts.
+static var dev_stats := false
 static var torch_particles := true
 const QUALITY_NAMES := ["Low", "Medium", "High"]
 ## Per quality: damage numbers, optional hit effects, lightning bolts,
@@ -48,6 +52,8 @@ static func load_from_disk() -> void:
 		music_volume = config.get_value("audio", "music", music_volume)
 		sfx_volume = config.get_value("audio", "sfx", sfx_volume)
 		graphics_quality = clampi(config.get_value("display", "graphics_quality", graphics_quality), 0, 2)
+		show_fps = config.get_value("display", "show_fps", show_fps)
+		dev_stats = config.get_value("display", "dev_stats", dev_stats)
 		if config.has_section_key("display", "fullscreen"):
 			fullscreen = config.get_value("display", "fullscreen")
 	# Run from the Godot editor: keep the editor's windowed debug mode so the
@@ -71,6 +77,10 @@ static func set_value(setting: String, value: Variant) -> void:
 			fullscreen = value
 		"graphics_quality":
 			graphics_quality = clampi(value, 0, 2)
+		"show_fps":
+			show_fps = value
+		"dev_stats":
+			dev_stats = value
 	apply()
 	save()
 
@@ -87,6 +97,10 @@ static func get_value(setting: String) -> Variant:
 			return sfx_volume
 		"graphics_quality":
 			return graphics_quality
+		"show_fps":
+			return show_fps
+		"dev_stats":
+			return dev_stats
 	return fullscreen
 
 
@@ -97,6 +111,8 @@ static func save() -> void:
 	config.set_value("audio", "music", music_volume)
 	config.set_value("audio", "sfx", sfx_volume)
 	config.set_value("display", "graphics_quality", graphics_quality)
+	config.set_value("display", "show_fps", show_fps)
+	config.set_value("display", "dev_stats", dev_stats)
 	if fullscreen != null:
 		config.set_value("display", "fullscreen", fullscreen)
 	config.save(PATH)
@@ -104,6 +120,7 @@ static func save() -> void:
 
 static func apply(apply_window := true) -> void:
 	apply_quality()
+	_apply_fps_counter()
 	_set_bus_volume("music", music_volume)
 	_set_bus_volume("sfx", sfx_volume)
 	if apply_window and fullscreen != null and DisplayServer.get_name() != "headless":
@@ -126,6 +143,26 @@ static func apply_quality() -> void:
 	Lighting.torch_shadows = q["torch_shadows"]
 	torch_particles = q["torch_particles"]
 	Sfx.MAX_VOICES = q["voices"]
+
+
+## Shows or hides the FPS counter (a child of the Settings autoload, so it
+## stays on screen through every scene change).
+static func _apply_fps_counter() -> void:
+	var tree := Engine.get_main_loop() as SceneTree
+	var host := tree.root.get_node_or_null("Settings") if tree != null else null
+	if host == null:
+		return
+	var counter := host.get_node_or_null("FpsCounter")
+	var wanted := show_fps or dev_stats
+	if wanted and counter == null:
+		counter = FpsCounter.new()
+		counter.name = "FpsCounter"
+		host.add_child(counter)
+	elif not wanted and counter != null:
+		counter.queue_free()
+		return
+	if counter != null:
+		counter.detailed = dev_stats
 
 
 static func _set_bus_volume(bus_name: String, volume: float) -> void:
