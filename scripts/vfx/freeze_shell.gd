@@ -72,11 +72,10 @@ func _body_rect() -> Rect2:
 	if sprite == null or sprite.texture == null:
 		return Rect2(-8, -20, 16, 24)
 	var rect := sprite.get_rect()
-	var image := sprite.texture.get_image()
-	if image != null:
-		var used := image.get_used_rect()
+	var used := Rect2i(BaseCharacter._visible_rect(sprite.texture))  # read back once per texture
+	if true:
 		if used.size.x > 0:
-			var frame_size := Vector2(image.get_size())
+			var frame_size := sprite.texture.get_size()
 			# Flipped art: mirror the used part.
 			var x := float(used.position.x)
 			if sprite.flip_h:

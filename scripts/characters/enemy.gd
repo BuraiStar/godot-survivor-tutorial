@@ -97,7 +97,9 @@ var freeze_buildup := 0.0
 ## Seconds left in which chill and freeze don't take (after a freeze).
 var freeze_immune_time := 0.0
 var _size := 1.0
-var _flash_tween: Tween
+## Hit flash: seconds left of the white flash fading back (no tween per hit).
+var _flash_left := 0.0
+const FLASH_TIME := 0.15
 
 
 func _init() -> void:
@@ -246,6 +248,7 @@ func _update_enrage(delta: float) -> void:
 
 func character_update(delta: float) -> void:
 	_age += delta
+	_update_flash(delta)
 	if despawn_time >= 0.0:
 		despawn_time -= delta
 		if sprite != null:
@@ -253,7 +256,7 @@ func character_update(delta: float) -> void:
 		if despawn_time <= 0.0:
 			# Fades away: no loot, no experience.
 			health = 0.0
-			invalidate_living()
+			invalidate_living(true)
 			queue_free()
 			return
 	_update_enrage(delta)
@@ -588,9 +591,13 @@ func _drop_gold() -> void:
 func _flash() -> void:
 	if sprite == null or health <= 0.0:
 		return
-	if _flash_tween != null:
-		_flash_tween.kill()
-	var base_colour: Color = TYPE_STATS[enemy_type][3]
 	sprite.modulate = Color(3, 3, 3)
-	_flash_tween = create_tween()
-	_flash_tween.tween_property(sprite, "modulate", base_colour, 0.15)
+	_flash_left = FLASH_TIME
+
+
+func _update_flash(delta: float) -> void:
+	if _flash_left <= 0.0 or sprite == null:
+		return
+	_flash_left = maxf(_flash_left - delta, 0.0)
+	var base_colour: Color = TYPE_STATS[enemy_type][3]
+	sprite.modulate = base_colour.lerp(Color(3, 3, 3), _flash_left / FLASH_TIME)

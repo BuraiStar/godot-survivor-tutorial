@@ -24,20 +24,31 @@ static func attach(character_: BaseCharacter) -> void:
 	character_.add_child(stars)
 
 
+static var _unshaded: CanvasItemMaterial
+static var _tops := {}
+
+
 func _ready() -> void:
 	z_index = 3
-	material = CanvasItemMaterial.new()
-	material.light_mode = CanvasItemMaterial.LIGHT_MODE_UNSHADED  # visible in the dark
+	if _unshaded == null:
+		_unshaded = CanvasItemMaterial.new()
+		_unshaded.light_mode = CanvasItemMaterial.LIGHT_MODE_UNSHADED  # visible in the dark
+	material = _unshaded
 	# Just over the top of the sprite (one frame of it, if it's a sheet).
 	var sprite := character.sprite
 	if sprite != null and sprite.texture != null:
 		var frame_size := sprite.texture.get_size() / Vector2(sprite.hframes, sprite.vframes)
-		var top := 0.0
-		var image := sprite.texture.get_image()
-		if image != null:
-			var frame := image.get_region(Rect2i(Vector2i.ZERO, Vector2i(frame_size)))
-			if not frame.is_invisible():
-				top = frame.get_used_rect().position.y
+		# (pixels read back once per texture: a stun build stuns dozens a second)
+		var key := [sprite.texture, sprite.hframes, sprite.vframes]
+		var top = _tops.get(key)
+		if top == null:
+			top = 0.0
+			var image := sprite.texture.get_image()
+			if image != null:
+				var frame := image.get_region(Rect2i(Vector2i.ZERO, Vector2i(frame_size)))
+				if not frame.is_invisible():
+					top = float(frame.get_used_rect().position.y)
+			_tops[key] = top
 		_head = frame_size.y / 2.0 - top
 
 

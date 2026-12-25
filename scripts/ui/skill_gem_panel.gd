@@ -217,4 +217,4 @@ static func _describe(weapon: Weapon, with_name: bool) -> String:
 
 
 func _on_gem_ready(_gem: SkillGem) -> void:
-	refresh()
+	request_refresh()

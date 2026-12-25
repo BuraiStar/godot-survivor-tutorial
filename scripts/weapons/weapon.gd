@@ -128,7 +128,18 @@ func get_play_out_time() -> float:
 
 
 ## Support gems linked to this weapon (only for skills from skill gems).
-var support_gems: Array[SupportGem] = []
+var support_gems: Array[SupportGem] = []:
+	set(value):
+		# (held skills get theirs re-set every tick: only a real change counts)
+		if value != support_gems:
+			_fx_ready = false
+		support_gems = value
+
+## The supports' generic effects added up, and their multipliers multiplied,
+## worked out once per change of supports (hits ask for them constantly).
+var _fx := {}
+var _fx_products := {}
+var _fx_ready := false
 
 var _cooldown_left: float = 0.0
 ## Whether the last get_damage() roll was a critical strike.
@@ -165,18 +176,30 @@ func get_total_damage_multiplier() -> float:
 ## Added damage supports (Added Fire Damage...): extra damage on every hit
 ## as a share of it.
 func get_added_damage_share() -> float:
-	var total := 0.0
-	for key in ["added_fire", "added_cold", "added_lightning", "added_chaos", "added_physical"]:
-		total += support_sum(key)
-	return total
+	return get_support_effects().get("_added", 0.0)
 
 
 ## Total of a generic support effect (SupportGem.effects) on this skill.
 func support_sum(key: String) -> float:
-	var total := 0.0
-	for gem in support_gems:
-		total += gem.effects.get(key, 0.0)
-	return total
+	return get_support_effects().get(key, 0.0)
+
+
+## Every generic effect of this skill's supports, added up (key -> total).
+## "_added" holds the added damage total. Read-only.
+func get_support_effects() -> Dictionary:
+	if not _fx_ready:
+		_fx_ready = true
+		_fx = {}
+		_fx_products = {}
+		for gem in support_gems:
+			for key in gem.effects:
+				_fx[key] = _fx.get(key, 0.0) + gem.effects[key]
+		var added := 0.0
+		for key in ["added_fire", "added_cold", "added_lightning", "added_chaos", "added_physical"]:
+			added += _fx.get(key, 0.0)
+		if added != 0.0:
+			_fx["_added"] = added
+	return _fx
 
 
 func get_wielder() -> BaseCharacter:
@@ -573,9 +596,14 @@ func _super_slam(at: Vector2, ground: Vector2, radius: float, share: float) -> v
 
 
 func _support_product(property: StringName) -> float:
+	get_support_effects()  # (clears the products if the supports changed)
+	var cached = _fx_products.get(property)
+	if cached != null:
+		return cached
 	var result := 1.0
 	for gem in support_gems:
 		result *= gem.get(property)
+	_fx_products[property] = result
 	return result
 
 

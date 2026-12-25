@@ -26,12 +26,40 @@ func setup(character_: BaseCharacter, title: String) -> void:
 
 	build()
 	refresh()
-	character.gear_changed.connect(refresh)
+	character.gear_changed.connect(request_refresh)
 	character.leveled_up.connect(_on_leveled_up)
+	visibility_changed.connect(_on_visibility_changed)
 
 
 func _on_leveled_up(_level: int) -> void:
-	refresh()
+	request_refresh()
+
+
+## Something changed: refresh at the end of this frame (once, however many
+## changes came in), or, while the panel is closed, when it's next opened.
+## (Kills in a big fight level gems and pick up gear many times a second;
+## rebuilding closed panels each time stalled the game.)
+var _dirty := false
+var _refresh_queued := false
+
+
+func request_refresh() -> void:
+	_dirty = true
+	if is_visible_in_tree() and not _refresh_queued:
+		_refresh_queued = true
+		_do_refresh.call_deferred()
+
+
+func _do_refresh() -> void:
+	_refresh_queued = false
+	if _dirty and is_inside_tree():
+		_dirty = false
+		refresh()
+
+
+func _on_visibility_changed() -> void:
+	if _dirty and is_visible_in_tree():
+		request_refresh()
 
 
 ## Override: create the panel's controls.

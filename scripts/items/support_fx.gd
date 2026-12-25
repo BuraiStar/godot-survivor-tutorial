@@ -46,17 +46,11 @@ const BUFFS := {
 static func sum(skill: Weapon, key: String) -> float:
 	if skill == null:
 		return 0.0
-	var total := 0.0
-	for gem in skill.support_gems:
-		total += gem.effects.get(key, 0.0)
-	return total
+	return skill.get_support_effects().get(key, 0.0)
 
 
 static func has_any(skill: Weapon) -> bool:
-	for gem in skill.support_gems:
-		if not gem.effects.is_empty():
-			return true
-	return false
+	return not skill.get_support_effects().is_empty()
 
 
 ## A hit of `skill` (wielded by `owner`) landed on `target`.
@@ -72,21 +66,11 @@ static func on_hit(owner: BaseCharacter, skill: Weapon, target: BaseCharacter, d
 	# Extra damage against some enemies: one more hit for a share of this one.
 	var extra := 0.0
 	if alive:
-		var life := target.health / maxf(target.max_health, 1.0)
-		var distance := owner.global_position.distance_to(target.global_position)
-		var checks := {
-			"vs_elite": elite, "vs_boss": boss,
-			"vs_burning": target.ignite_time > 0.0, "vs_chilled": target.chill_time > 0.0,
-			"vs_shocked": target.shock_time > 0.0, "vs_frozen": target.frozen_time > 0.0,
-			"vs_bleeding": target.dots.has("bleed"), "vs_poisoned": target.dots.has("poison"),
-			"vs_stunned": target.stun_time > 0.0,
-			"vs_full_life": life >= 0.999 or target.health + damage >= target.max_health * 0.999,
-			"vs_low_life": life <= LOW_LIFE,
-			"vs_close": distance <= CLOSE, "vs_far": distance >= FAR,
-		}
-		for key in checks:
-			if checks[key]:
-				extra += sum(skill, key)
+		# Only the conditions this skill's supports have are checked.
+		var fx := skill.get_support_effects()
+		for key: String in fx:
+			if key.begins_with("vs_") and _condition_met(key, owner, target, damage, elite, boss):
+				extra += fx[key]
 	if extra > 0.0:
 		target.take_damage(damage * extra, type, crit)
 		alive = target.health > 0.0
@@ -122,6 +106,38 @@ static func on_hit(owner: BaseCharacter, skill: Weapon, target: BaseCharacter, d
 	_area_effects(owner, skill, target, damage, crit, type)
 	if not alive or target.health <= 0.0:
 		_on_kill(owner, skill, target, damage, crit)
+
+
+static func _condition_met(key: String, owner: BaseCharacter, target: BaseCharacter, damage: float,
+		elite: bool, boss: bool) -> bool:
+	match key:
+		"vs_elite":
+			return elite
+		"vs_boss":
+			return boss
+		"vs_burning":
+			return target.ignite_time > 0.0
+		"vs_chilled":
+			return target.chill_time > 0.0
+		"vs_shocked":
+			return target.shock_time > 0.0
+		"vs_frozen":
+			return target.frozen_time > 0.0
+		"vs_bleeding":
+			return target.dots.has("bleed")
+		"vs_poisoned":
+			return target.dots.has("poison")
+		"vs_stunned":
+			return target.stun_time > 0.0
+		"vs_full_life":
+			return target.health + damage >= target.max_health * 0.999
+		"vs_low_life":
+			return target.health <= target.max_health * LOW_LIFE
+		"vs_close":
+			return owner.global_position.distance_squared_to(target.global_position) <= CLOSE * CLOSE
+		"vs_far":
+			return owner.global_position.distance_squared_to(target.global_position) >= FAR * FAR
+	return false
 
 
 static func _ailments(owner: BaseCharacter, skill: Weapon, target: BaseCharacter, damage: float, crit: bool) -> void:

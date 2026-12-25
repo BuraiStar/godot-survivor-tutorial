@@ -1512,6 +1512,24 @@ var _shadow: CharacterShadow
 ## the dash (left/right by the dash direction; straight up/down leans the way
 ## the sprite faces). Standing: it settles back upright. Also keeps a small
 ## shadow under the character's feet (the shadow itself never moves).
+## The visible (non-transparent) part of a texture. Reading a texture's
+## pixels back from the graphics card stalls the frame, so it's done once per
+## texture and remembered (enemies of a kind share their frames).
+static var _visible_rects := {}
+
+
+static func _visible_rect(texture: Texture2D) -> Rect2:
+	var cached = _visible_rects.get(texture)
+	if cached != null:
+		return cached
+	var used := Rect2(Vector2.ZERO, texture.get_size())
+	var image := texture.get_image()
+	if image != null:
+		used = Rect2(image.get_used_rect())
+	_visible_rects[texture] = used
+	return used
+
+
 func _animate_sprite(delta: float) -> void:
 	if sprite == null:
 		return
@@ -1522,10 +1540,7 @@ func _animate_sprite(delta: float) -> void:
 		_shadow = CharacterShadow.new()
 		# Sized from the visible pixels (hero art has empty space around it).
 		var texture_size := sprite.texture.get_size()
-		var used := Rect2(Vector2.ZERO, texture_size)
-		var image := sprite.texture.get_image()
-		if image != null:
-			used = Rect2(image.get_used_rect())
+		var used := _visible_rect(sprite.texture)
 		var scale_ := sprite.scale.abs()
 		var width := used.size.x * scale_.x * (0.6 if texture_size.x > 32 else 0.92)
 		_shadow.radius = Vector2(width * 0.5, width * 0.2)
@@ -1683,9 +1698,13 @@ static func find_living(tree: SceneTree, groups: Array) -> Array[BaseCharacter]:
 
 ## Someone died, appeared, left or became untargetable: find_living works
 ## its lists out again.
-static func invalidate_living() -> void:
+## keep_grids: deaths and arrivals keep find_living_near's grids for the
+## rest of the frame (they skip the dead themselves; a newcomer shows up
+## next frame). A mass kill used to rebuild them after every single death.
+static func invalidate_living(keep_grids: bool = false) -> void:
 	_living_cache.clear()
-	_near_grids.clear()
+	if not keep_grids:
+		_near_grids.clear()
 
 
 ## The living characters in groups within radius of at (exact distances),
@@ -1701,16 +1720,19 @@ static var _near_grids := {}
 
 
 static func find_living_near(tree: SceneTree, groups: Array, at: Vector2, radius: float) -> Array[BaseCharacter]:
-	var living := find_living(tree, groups)  # (also clears last frame's grids)
+	var frame := Engine.get_physics_frames()
+	if frame != _living_frame:
+		find_living(tree, groups)  # clears last frame's lists and grids
 	var result: Array[BaseCharacter] = []
 	var radius_sq := radius * radius
-	if radius > NEAR_MAX_RADIUS or living.size() < 24:
-		for c in living:
-			if c.global_position.distance_squared_to(at) <= radius_sq:
-				result.append(c)
-		return result
-	var grid = _near_grids.get(groups)
+	var grid = _near_grids.get(groups) if radius <= NEAR_MAX_RADIUS else null
 	if grid == null:
+		var living := find_living(tree, groups)
+		if radius > NEAR_MAX_RADIUS or living.size() < 24:
+			for c in living:
+				if c.global_position.distance_squared_to(at) <= radius_sq:
+					result.append(c)
+			return result
 		grid = {}
 		for c in living:
 			var cell := Vector2i((c.global_position / NEAR_CELL).floor())
@@ -1736,7 +1758,7 @@ static func find_living_near(tree: SceneTree, groups: Array, at: Vector2, radius
 
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_ENTER_TREE or what == NOTIFICATION_EXIT_TREE or what == NOTIFICATION_READY:
-		invalidate_living()
+		invalidate_living(true)
 
 
 ## Everyone this character fights that is still alive.
@@ -1857,7 +1879,7 @@ func add_shield(amount: float) -> void:
 
 
 func die() -> void:
-	invalidate_living()  # out of everyone's target lists from now on
+	invalidate_living(true)  # out of everyone's target lists from now on
 	if is_in_group("player"):
 		Sfx.play("player_die")
 	if contagion_time > 0.0:
