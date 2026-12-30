@@ -16,6 +16,7 @@ run/main_scene="res://scenes/main_menu.tscn"
 config/use_custom_user_dir=true
 config/custom_user_dir_name="survivorTutorial"
 config/features=PackedStringArray("4.7", "Forward Plus")
+config/quit_on_go_back=false
 boot_splash/bg_color=Color(0.247059, 0.14902, 0.192157, 1)
 boot_splash/image="res://icon.png"
 boot_splash/fullsize=false
@@ -30,6 +31,7 @@ SceneTransition="*res://scripts/autoload/scene_transition.gd"
 RunState="*res://scripts/autoload/run_state.gd"
 Settings="*res://scripts/autoload/settings.gd"
 UiSounds="*res://scripts/audio/ui_sounds.gd"
+Touch="*res://scripts/ui/touch_controls.gd"
 
 [debug]
 
@@ -43,6 +45,8 @@ window/size/mode=3
 window/size/window_width_override=1920
 window/size/window_height_override=1080
 window/stretch/mode="canvas_items"
+window/stretch/aspect="expand"
+window/handheld/orientation=4
 window/size/mode.debug=0
 
 [gui]
@@ -151,6 +155,7 @@ mana_potion={
 [rendering]
 
 textures/canvas_textures/default_texture_filter=0
+renderer/rendering_method.mobile="gl_compatibility"
 
 [physics]
 

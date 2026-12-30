@@ -70,6 +70,7 @@ static func hero_name_of(index: int) -> String:
 
 
 func _ready() -> void:
+	add_to_group("interactable")  # the touch controls' Use button
 	RunState.end_run()
 	y_sort_enabled = true
 
@@ -190,7 +191,7 @@ func _update_focus() -> void:
 			_prompt.position = WAYPOINT + Vector2(-80, -34)
 		return
 	_prompt.visible = true
-	_prompt.text = _focus["prompt"]
+	_prompt.text = TouchControls.prompt(_focus["prompt"])
 	_prompt.position = (_focus["pos"] as Vector2) + Vector2(-80, -46)
 
 
@@ -202,6 +203,11 @@ func _interactables() -> Array[Dictionary]:
 	for npc in npcs:
 		list.append({"pos": npc.position, "prompt": "E: Play as " + npc.hero_name, "action": _swap_with.bind(npc)})
 	return list
+
+
+## Whether "interact" (E / Use) would do something now.
+func can_interact() -> bool:
+	return not _leaving and _popup == null and not _focus.is_empty()
 
 
 func _unhandled_input(event: InputEvent) -> void:

@@ -45,7 +45,7 @@ func _ready() -> void:
 
 
 func _layout() -> void:
-	_label.offset_bottom = 150 if detailed else 14
+	_label.offset_bottom = _label.offset_top + (150 if detailed else 12)
 	_label.vertical_alignment = VERTICAL_ALIGNMENT_TOP
 
 
@@ -63,6 +63,9 @@ func _process(delta: float) -> void:
 	if detailed:
 		text += "\n" + _detail_text(enemies)
 	_label.text = text
+	# Below the touch controls' menu bar while that's on.
+	_label.offset_top = 29.0 if TouchControls.is_active() else 2.0
+	_layout()
 	_label.modulate = GOOD if fps >= 55.0 else (OK if fps >= 30.0 else BAD)
 	_time = 0.0
 	_frames = 0

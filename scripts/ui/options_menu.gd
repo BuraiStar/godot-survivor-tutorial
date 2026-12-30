@@ -43,6 +43,17 @@ func _ready() -> void:
 	_add_volume_slider(box, "Music", "music_volume")
 	_add_volume_slider(box, "Sound effects", "sfx_volume")
 
+	var touch_label := Label.new()
+	touch_label.text = "Touch controls"
+	box.add_child(touch_label)
+	var touch := OptionButton.new()
+	for name in GameSettings.TOUCH_NAMES:
+		touch.add_item(name)
+	touch.selected = GameSettings.touch_controls
+	touch.tooltip_text = "On-screen joystick and buttons.\nAuto: on when the device has a touch screen."
+	touch.item_selected.connect(func(index: int): GameSettings.set_value("touch_controls", index))
+	box.add_child(touch)
+
 	var auto_pickup := CheckButton.new()
 	auto_pickup.text = "Auto pick up items"
 	auto_pickup.tooltip_text = "On: walk over items to pick them up.\nOff: pick them up from the list next to you (or press F)."

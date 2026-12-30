@@ -49,6 +49,7 @@ func get_status_text() -> String:
 
 func _ready() -> void:
 	super()
+	add_to_group("interactable")  # the touch controls' Use button
 	_prompt = make_label("", _gem_colour().lightened(0.3), -30)
 
 
@@ -66,11 +67,16 @@ func _physics_process(delta: float) -> void:
 	queue_redraw()
 	if state == State.DORMANT:
 		var near := player_distance() <= INTERACT_RADIUS
-		_prompt.text = "E: Challenge (%d %s)" % [wave_size(tier, floor_number), TIER_NAMES[tier]] if near else TIER_NAMES[tier] + " Challenge"
+		_prompt.text = TouchControls.prompt("E: Challenge (%d %s)" % [wave_size(tier, floor_number), TIER_NAMES[tier]]) if near else TIER_NAMES[tier] + " Challenge"
 	elif state == State.ACTIVE and mobs.is_empty():
 		spawn_chest(global_position + Vector2(0, 18))
 		finish()
 		_prompt.text = "Challenge complete"
+
+
+## Whether "interact" (E / Use) would start it now.
+func can_interact() -> bool:
+	return state == State.DORMANT and player_distance() <= INTERACT_RADIUS
 
 
 func _unhandled_input(event: InputEvent) -> void:

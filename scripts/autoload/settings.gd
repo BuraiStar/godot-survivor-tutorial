@@ -26,6 +26,10 @@ static var graphics_quality := 2
 static var show_fps := false
 ## Developer stats: the FPS counter grows into a panel of timings and counts.
 static var dev_stats := false
+## On-screen touch controls (TouchControls): 0 Auto (on with a touch
+## screen), 1 On, 2 Off.
+static var touch_controls := 0
+const TOUCH_NAMES := ["Auto", "On", "Off"]
 static var torch_particles := true
 const QUALITY_NAMES := ["Low", "Medium", "High"]
 ## Per quality: damage numbers, optional hit effects, lightning bolts,
@@ -54,6 +58,7 @@ static func load_from_disk() -> void:
 		graphics_quality = clampi(config.get_value("display", "graphics_quality", graphics_quality), 0, 2)
 		show_fps = config.get_value("display", "show_fps", show_fps)
 		dev_stats = config.get_value("display", "dev_stats", dev_stats)
+		touch_controls = clampi(config.get_value("gameplay", "touch_controls", touch_controls), 0, 2)
 		if config.has_section_key("display", "fullscreen"):
 			fullscreen = config.get_value("display", "fullscreen")
 	# Run from the Godot editor: keep the editor's windowed debug mode so the
@@ -81,6 +86,8 @@ static func set_value(setting: String, value: Variant) -> void:
 			show_fps = value
 		"dev_stats":
 			dev_stats = value
+		"touch_controls":
+			touch_controls = clampi(value, 0, 2)
 	apply()
 	save()
 
@@ -101,6 +108,8 @@ static func get_value(setting: String) -> Variant:
 			return show_fps
 		"dev_stats":
 			return dev_stats
+		"touch_controls":
+			return touch_controls
 	return fullscreen
 
 
@@ -113,6 +122,7 @@ static func save() -> void:
 	config.set_value("display", "graphics_quality", graphics_quality)
 	config.set_value("display", "show_fps", show_fps)
 	config.set_value("display", "dev_stats", dev_stats)
+	config.set_value("gameplay", "touch_controls", touch_controls)
 	if fullscreen != null:
 		config.set_value("display", "fullscreen", fullscreen)
 	config.save(PATH)
