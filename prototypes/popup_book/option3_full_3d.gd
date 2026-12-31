@@ -1,16 +1,25 @@
 extends Node3D
 ## Option 3: a real 3D room (stone walls, pillars, torch light with moving
-## shadows) with the 2D sprites standing in it, turned to face the camera.
-## The camera swings round the room, and the props switch between their 8
-## drawn facings as it does, so they read as solid objects.
-## Run this scene (F6) to watch it.
+## shadows) with the 2D sprites standing in it, like a 2.5D game.
+##
+## The camera follows the hero at a fixed angle, and every sprite faces it.
+## Q / E turn the view 90 degrees: the camera glides round, and halfway
+## (at 45 degrees) every sprite flips like a page to the drawn facing for the
+## new side, and the wall that would block the view hides.
+## Run this scene (F6) to watch it; it turns by itself until you press Q or E.
 
 const PX := 1.0 / 32.0
 const WALL_TILE := "res://assets/environment/stage/tilesets/temple_stairs/tile_00.png"
 const BRAZIER := "res://assets/environment/torches/tripod_brazier.png"
 const WALL_HEIGHT := 2.6
 ## Torches: room-pixel positions.
-const TORCHES := [Vector2(150, 40), Vector2(490, 40), Vector2(40, 250), Vector2(600, 250)]
+const TORCHES := [Vector2(150, 40), Vector2(490, 40), Vector2(40, 250), Vector2(600, 250), Vector2(320, 350)]
+const CAMERA_DISTANCE := 6.5
+const CAMERA_HEIGHT := 4.6
+## Seconds a 90 degree turn takes.
+const TURN_TIME := 0.9
+## Turns the demo makes by itself: [at second, +1 = E / -1 = Q].
+const DEMO_TURNS := [[3.5, 1], [6.5, 1], [9.5, -1], [11.2, -1]]
 
 var sim := PopupSim.new()
 var _camera: Camera3D
@@ -26,6 +35,16 @@ var _hero_info: Dictionary
 var _zombie_info: Dictionary
 var _look := Vector3.ZERO
 var _stone: StandardMaterial3D
+## The view: yaw of the side the camera looks from (0 = from the south).
+var _yaw_from := 0.0
+var _yaw_to := 0.0
+var _turn := 1.0  # 0..1 through the current turn
+## The side the sprites are drawn for; switches halfway through a turn.
+var _shown_yaw := 0.0
+var _demo := true
+var _demo_next := 0
+## Walls by the side they're on (0 south, 90 east, 180 north, 270 west).
+var _walls := {}
 
 
 static func to_3d(p: Vector2, height: float = 0.0) -> Vector3:
@@ -81,10 +100,10 @@ func _ready() -> void:
 	_camera.fov = 42.0
 	add_child(_camera)
 	_look = to_3d(sim.hero_pos)
-	PopupArt.caption(self, "Option 3: full 3D room (stone walls, torch shadows, 8-facing props, orbiting camera)")
+	PopupArt.caption(self, "Option 3: 2.5D room, fixed camera. Q / E turn the view 90 (sprites flip halfway)")
 
 
-func _block(size: Vector3, centre: Vector3) -> void:
+func _block(size: Vector3, centre: Vector3) -> MeshInstance3D:
 	var mesh := MeshInstance3D.new()
 	var box := BoxMesh.new()
 	box.size = size
@@ -92,6 +111,7 @@ func _block(size: Vector3, centre: Vector3) -> void:
 	mesh.position = centre
 	mesh.material_override = _stone
 	add_child(mesh)
+	return mesh
 
 
 func _build_room() -> void:
@@ -108,14 +128,15 @@ func _build_room() -> void:
 	mat.albedo_color = Color(0.8, 0.78, 0.85)
 	floor_mesh.material_override = mat
 	add_child(floor_mesh)
-	# Back and side walls (the front is left open for the camera), a raised
-	# step round the fountain, and corner pillars.
-	_block(Vector3(w + 1.2, WALL_HEIGHT, 0.6), Vector3(w / 2.0, WALL_HEIGHT / 2.0, -0.3))
-	_block(Vector3(0.6, WALL_HEIGHT, d), Vector3(-0.3, WALL_HEIGHT / 2.0, d / 2.0))
-	_block(Vector3(0.6, WALL_HEIGHT, d), Vector3(w + 0.3, WALL_HEIGHT / 2.0, d / 2.0))
+	# Four walls (the one on the camera's side hides), a raised step round
+	# the fountain, and corner pillars.
+	_walls[180] = _block(Vector3(w + 1.2, WALL_HEIGHT, 0.6), Vector3(w / 2.0, WALL_HEIGHT / 2.0, -0.3))
+	_walls[0] = _block(Vector3(w + 1.2, WALL_HEIGHT, 0.6), Vector3(w / 2.0, WALL_HEIGHT / 2.0, d + 0.3))
+	_walls[270] = _block(Vector3(0.6, WALL_HEIGHT, d), Vector3(-0.3, WALL_HEIGHT / 2.0, d / 2.0))
+	_walls[90] = _block(Vector3(0.6, WALL_HEIGHT, d), Vector3(w + 0.3, WALL_HEIGHT / 2.0, d / 2.0))
 	_block(Vector3(4.2, 0.12, 3.0), to_3d(Vector2(320, 205), 0.06))
-	for p in [Vector2(20, 370), Vector2(620, 370)]:
-		_block(Vector3(0.8, WALL_HEIGHT * 0.8, 0.8), to_3d(p, WALL_HEIGHT * 0.4))
+	for p in [Vector2(20, 30), Vector2(620, 30), Vector2(20, 360), Vector2(620, 360)]:
+		_block(Vector3(0.8, WALL_HEIGHT * 1.1, 0.8), to_3d(p, WALL_HEIGHT * 0.55))
 
 
 func _build_torches() -> void:
@@ -132,6 +153,7 @@ func _build_torches() -> void:
 		sprite.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
 		sprite.alpha_cut = SpriteBase3D.ALPHA_CUT_DISCARD
 		sprite.billboard = BaseMaterial3D.BILLBOARD_FIXED_Y
+		sprite.shaded = false
 		sprite.offset = Vector2(0, 20 - 3)
 		sprite.position = to_3d(p)
 		add_child(sprite)
@@ -169,26 +191,62 @@ func _set_texture(card: Dictionary, texture: Texture2D) -> void:
 	sprite.offset = Vector2(0, texture.get_height() / 2.0 - PopupArt.bottom_padding(texture))
 
 
-## Turns a sprite to the camera; for props, picks the drawn facing that
-## matches the angle it's seen from.
+## Every sprite faces the side being shown (all the same way, like cards
+## stood up for the reader); props show the facing drawn for that side.
+## Round the halfway point of a turn they flip edge-on and back, like a page.
 func _face_camera(card: Dictionary) -> void:
 	var holder: Node3D = card["holder"]
-	var to_cam := _camera.global_position - holder.global_position
-	holder.rotation.y = atan2(to_cam.x, to_cam.z)
+	holder.rotation.y = deg_to_rad(_shown_yaw)
+	var flip := clampf(absf(_turn - 0.5) / 0.12, 0.0, 1.0) if _turn < 1.0 else 1.0
+	holder.scale.x = maxf(flip, 0.02)
 	if card.has("name"):
-		var seen_from := rad_to_deg(atan2(to_cam.x, to_cam.z))
-		var shown := fposmod(float(card["facing"]) - seen_from, 360.0)
+		var shown := fposmod(float(card["facing"]) - _shown_yaw, 360.0)
 		var index := int(round(shown / 45.0)) % 8
-		_set_texture(card, PopupArt.prop_texture(card["name"], PopupArt.DIRS[index]))
+		var key := "%s/%d" % [card["name"], index]
+		if card.get("shown", "") != key:
+			card["shown"] = key
+			_set_texture(card, PopupArt.prop_texture(card["name"], PopupArt.DIRS[index]))
+
+
+## Q / E: turn the view 90 degrees left / right.
+func _unhandled_input(event: InputEvent) -> void:
+	var key := event as InputEventKey
+	if key == null or not key.pressed or key.echo:
+		return
+	if key.physical_keycode == KEY_Q:
+		_demo = false
+		turn_view(-1)
+	elif key.physical_keycode == KEY_E:
+		_demo = false
+		turn_view(1)
+
+
+func turn_view(direction: int) -> void:
+	if _turn < 1.0:
+		return  # one turn at a time
+	_yaw_from = _yaw_to
+	_yaw_to += 90.0 * direction
+	_turn = 0.0
 
 
 func _process(delta: float) -> void:
 	sim.step(delta)
-	# The camera swings round the hero, left to right and back.
+	# The demo presses Q / E by itself at set times.
+	if _demo and _demo_next < DEMO_TURNS.size() and sim.time >= float(DEMO_TURNS[_demo_next][0]):
+		turn_view(int(DEMO_TURNS[_demo_next][1]))
+		_demo_next += 1
+	if _turn < 1.0:
+		_turn = minf(_turn + delta / TURN_TIME, 1.0)
+	# Halfway round, everything switches to the new side.
+	_shown_yaw = _yaw_to if _turn >= 0.5 else _yaw_from
+	var side := int(fposmod(_shown_yaw, 360.0)) % 360
+	for wall_side in _walls:
+		(_walls[wall_side] as Node3D).visible = wall_side != side
+	# The camera follows the hero from a fixed angle, gliding round on a turn.
 	var target := to_3d(sim.hero_pos)
-	_look = _look.lerp(target, 1.0 - exp(-delta * 3.0))
-	var yaw := sin(sim.time * 0.45) * deg_to_rad(55.0)
-	var arm := Vector3(sin(yaw), 0.0, cos(yaw)) * 6.5 + Vector3(0, 4.2, 0)
+	_look = _look.lerp(target, 1.0 - exp(-delta * 4.0))
+	var yaw := deg_to_rad(lerpf(_yaw_from, _yaw_to, smoothstep(0.0, 1.0, _turn)))
+	var arm := Vector3(sin(yaw), 0.0, cos(yaw)) * CAMERA_DISTANCE + Vector3(0, CAMERA_HEIGHT, 0)
 	_camera.position = _look + arm
 	_camera.look_at(_look + Vector3(0, 0.7, 0))
 	# Flickering torches.
@@ -198,11 +256,30 @@ func _process(delta: float) -> void:
 	for card in _props:
 		var age := sim.time - 0.0
 		(card["holder"] as Node3D).visible = age >= 0.0
+		# Props standing between the camera and the hero fade so they never
+		# hide the hero.
+		var prop_pos: Vector3 = (card["holder"] as Node3D).position
+		var hero_pos := to_3d(sim.hero_pos)
+		var view := Vector3(sin(deg_to_rad(_shown_yaw)), 0.0, cos(deg_to_rad(_shown_yaw)))
+		var offset := prop_pos - hero_pos
+		var in_front := offset.dot(view)  # towards the camera
+		var aside := absf(offset.dot(Vector3(view.z, 0.0, -view.x)))
+		var target_fade := 0.65 if in_front > 0.05 and in_front < 4.0 and aside < 1.3 else 0.0
+		var sprite_prop: Sprite3D = card["sprite"]
+		var fade := move_toward(1.0 - sprite_prop.modulate.a, target_fade, delta * 4.0)
+		sprite_prop.modulate.a = 1.0 - fade
+		# Cut-out sprites can't be see-through: blend while faded.
+		sprite_prop.alpha_cut = SpriteBase3D.ALPHA_CUT_DISABLED if fade > 0.01 else SpriteBase3D.ALPHA_CUT_DISCARD
 		_face_camera(card)
 	_set_texture(_hero, PopupArt.frame(_hero_info, sim.hero_anim(), sim.time))
 	_hero["holder"].position = to_3d(sim.hero_pos)
 	_face_camera(_hero)
-	(_hero["sprite"] as Sprite3D).flip_h = _screen_left(sim.hero_left) == not bool(_hero_info["faces_left"])
+	var aim: Vector2 = sim.hero_pos - _hero.get("last", sim.hero_pos)
+	if sim.time < sim.hero_shooting_until and not sim.shots.is_empty():
+		var shot: Dictionary = sim.shots[-1]
+		aim = (shot["to"] as Vector2) - (shot["from"] as Vector2)
+	_hero["last"] = sim.hero_pos
+	(_hero["sprite"] as Sprite3D).flip_h = _screen_left(_hero, aim) == not bool(_hero_info["faces_left"])
 	var seen := {}
 	for z in sim.zombies:
 		var id: int = z["id"]
@@ -217,7 +294,9 @@ func _process(delta: float) -> void:
 		_set_texture(card, PopupArt.frame(_zombie_info, "move", age))
 		_face_camera(card)
 		var sprite: Sprite3D = card["sprite"]
-		sprite.flip_h = _screen_left(z["left"]) == not bool(_zombie_info["faces_left"])
+		var zpos: Vector2 = z["pos"]
+		sprite.flip_h = _screen_left(card, zpos - card.get("last", zpos)) == not bool(_zombie_info["faces_left"])
+		card["last"] = zpos
 		var died: float = z["died"]
 		if died >= 0.0 and sim.time >= died:
 			var fall := ease(clampf((sim.time - died) / 0.4, 0.0, 1.0), 2.0)
@@ -230,10 +309,15 @@ func _process(delta: float) -> void:
 	_update_arrows()
 
 
-## Movement left/right in the room, turned into left/right on screen.
-func _screen_left(room_left: bool) -> bool:
-	var right := _camera.global_basis.x
-	return room_left if right.x >= 0.0 else not room_left
+## Whether a sprite moving by `motion` (room pixels) goes left on screen.
+## Keeps its last look while standing still.
+func _screen_left(card: Dictionary, motion: Vector2) -> bool:
+	var yaw := deg_to_rad(_shown_yaw)
+	var screen_right := Vector2(cos(yaw), -sin(yaw))
+	var along := motion.dot(screen_right)
+	if absf(along) > 0.05:
+		card["left"] = along < 0.0
+	return card.get("left", false)
 
 
 func _update_arrows() -> void:
