@@ -297,7 +297,10 @@ func _process(delta: float) -> void:
 		# Zombies claw up out of the ground, and topple when shot.
 		var rise := clampf(age / 0.6, 0.0, 1.0)
 		card["holder"].position = to_3d(z["pos"], -1.4 * (1.0 - ease(rise, 0.4)))
-		_set_texture(card, PopupArt.frame(_zombie_info, "move", age))
+		var anim_age := age
+		if float(z["died"]) >= 0.0 and sim.time >= float(z["died"]):
+			anim_age = float(z["died"]) - float(z["born"])  # frozen on the frame it was hit
+		_set_texture(card, PopupArt.frame(_zombie_info, "move", anim_age))
 		_face_camera(card)
 		var sprite: Sprite3D = card["sprite"]
 		var zpos: Vector2 = z["pos"]
@@ -305,14 +308,79 @@ func _process(delta: float) -> void:
 		card["last"] = zpos
 		var died: float = z["died"]
 		if died >= 0.0 and sim.time >= died:
-			var fall := ease(clampf((sim.time - died) / 0.4, 0.0, 1.0), 2.0)
-			sprite.rotation.x = -PI / 2.0 * fall
-			sprite.modulate = Color(1, 1 - fall * 0.5, 1 - fall * 0.5)
+			_pose_death(card, zpos, sim.time - died)
 	for id in _zombies.keys():
 		if not seen.has(id):
 			(_zombies[id]["holder"] as Node).queue_free()
 			_zombies.erase(id)
 	_update_arrows()
+
+
+## A shot zombie: white hit flash, a hop back away from the hero, a topple
+## sideways (in the screen's plane, so the sprite never goes paper-thin),
+## then a puff of dust as it sinks back into the ground it rose from.
+func _pose_death(card: Dictionary, pos: Vector2, t: float) -> void:
+	var holder: Node3D = card["holder"]
+	var sprite: Sprite3D = card["sprite"]
+	if not card.has("death_dir"):
+		var away := (pos - sim.hero_pos).normalized()
+		card["death_dir"] = away
+		var yaw := deg_to_rad(_shown_yaw)
+		# Topple the way it was knocked, as seen on screen.
+		card["death_side"] = -1.0 if away.dot(Vector2(cos(yaw), -sin(yaw))) >= 0.0 else 1.0
+		_dust(holder.position)
+	var away: Vector2 = card["death_dir"]
+	var knock := ease(clampf(t / 0.25, 0.0, 1.0), 0.4) * 12.0
+	var hop := sin(clampf(t / 0.3, 0.0, 1.0) * PI) * 0.25
+	var sink := ease(clampf((t - 0.45) / 0.45, 0.0, 1.0), 1.6) * 0.9
+	holder.position = to_3d(pos + away * knock, hop - sink)
+	sprite.rotation.z = float(card["death_side"]) * PI * 0.44 * ease(clampf((t - 0.05) / 0.3, 0.0, 1.0), 2.4)
+	# Hit flash: for a moment the sprite ignores the room's light, so it
+	# shows at full brightness against the dark.
+	sprite.shaded = t >= 0.1
+	if t < 0.1:
+		sprite.modulate = Color(1.0, 0.92, 0.85)
+	else:
+		var fade := clampf((t - 0.5) / 0.4, 0.0, 1.0)
+		sprite.modulate = Color(0.9, 0.8, 0.8, 1.0 - fade)
+		sprite.alpha_cut = SpriteBase3D.ALPHA_CUT_DISABLED if fade > 0.0 else SpriteBase3D.ALPHA_CUT_DISCARD
+	if t > 0.45 and not card.has("dusted"):
+		card["dusted"] = true
+		_dust(holder.position)
+
+
+## A small one-shot puff of grave dust.
+func _dust(at: Vector3) -> void:
+	var puff := CPUParticles3D.new()
+	puff.one_shot = true
+	puff.emitting = true
+	puff.amount = 14
+	puff.lifetime = 0.6
+	puff.explosiveness = 0.9
+	puff.direction = Vector3.UP
+	puff.spread = 70.0
+	puff.initial_velocity_min = 0.6
+	puff.initial_velocity_max = 1.4
+	puff.gravity = Vector3(0, -1.5, 0)
+	puff.scale_amount_min = 0.6
+	puff.scale_amount_max = 1.2
+	var quad := QuadMesh.new()
+	quad.size = Vector2(0.09, 0.09)
+	var m := StandardMaterial3D.new()
+	m.albedo_color = Color(0.55, 0.5, 0.45, 0.8)
+	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	m.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
+	m.vertex_color_use_as_albedo = true
+	quad.material = m
+	puff.mesh = quad
+	var fade := Gradient.new()
+	fade.set_color(0, Color(1, 1, 1, 0.9))
+	fade.set_color(1, Color(1, 1, 1, 0.0))
+	puff.color_ramp = fade
+	puff.position = at + Vector3(0, 0.15, 0)
+	add_child(puff)
+	get_tree().create_timer(1.2).timeout.connect(puff.queue_free)
 
 
 ## Keeps the outline sprite matching the hero's current frame.
