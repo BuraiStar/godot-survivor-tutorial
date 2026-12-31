@@ -3,9 +3,10 @@ extends Node3D
 ## shadows) with the 2D sprites standing in it, like a 2.5D game.
 ##
 ## The camera follows the hero at a fixed angle, and every sprite faces it.
-## Q / E turn the view 90 degrees: the camera glides round, and halfway
-## (at 45 degrees) every prop swaps to the picture drawn for the new side,
-## and the wall that would block the view hides.
+## Q / E turn the view 45 degrees (8 views, matching the props' 8 drawn
+## facings): the camera glides round, and halfway every prop swaps to the
+## picture drawn for the new side, and walls that would block the view hide.
+## When the hero is behind something, their outline shows through it.
 ## Run this scene (F6) to watch it; it turns by itself until you press Q or E.
 
 const PX := 1.0 / 32.0
@@ -16,10 +17,12 @@ const WALL_HEIGHT := 2.6
 const TORCHES := [Vector2(150, 40), Vector2(490, 40), Vector2(40, 250), Vector2(600, 250), Vector2(320, 350)]
 const CAMERA_DISTANCE := 6.5
 const CAMERA_HEIGHT := 4.6
-## Seconds a 90 degree turn takes.
-const TURN_TIME := 0.9
+const BEHIND := preload("res://prototypes/popup_book/behind.gdshader")
+## Degrees per Q / E press, and how long the glide takes.
+const TURN_STEP := 45.0
+const TURN_TIME := 0.6
 ## Turns the demo makes by itself: [at second, +1 = E / -1 = Q].
-const DEMO_TURNS := [[3.5, 1], [6.5, 1], [9.5, -1], [11.2, -1]]
+const DEMO_TURNS := [[2.6, 1], [4.0, 1], [5.4, 1], [6.8, 1], [8.6, -1], [10.0, -1], [11.4, -1]]
 
 var sim := PopupSim.new()
 var _camera: Camera3D
@@ -47,6 +50,9 @@ var _demo := true
 var _demo_next := 0
 ## Walls by the side they're on (0 south, 90 east, 180 north, 270 west).
 var _walls := {}
+## The hero's see-through outline (drawn only where something hides them).
+var _hero_ghost: Sprite3D
+var _ghost_mat: ShaderMaterial
 
 
 static func to_3d(p: Vector2, height: float = 0.0) -> Vector3:
@@ -98,11 +104,21 @@ func _ready() -> void:
 	_hero_light.omni_range = 3.0
 	_hero_light.position = Vector3(0, 1.2, 0.3)
 	_hero["holder"].add_child(_hero_light)
+	_ghost_mat = ShaderMaterial.new()
+	_ghost_mat.shader = BEHIND
+	_ghost_mat.set_shader_parameter("colour", Color(0.45, 0.85, 1.0, 0.75))
+	_ghost_mat.render_priority = 10
+	_hero_ghost = Sprite3D.new()
+	_hero_ghost.pixel_size = PX
+	_hero_ghost.material_override = _ghost_mat
+	_hero_ghost.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_hero_ghost.position.z = 0.03  # a hair nearer the camera than the hero
+	_hero["holder"].add_child(_hero_ghost)
 	_camera = Camera3D.new()
 	_camera.fov = 42.0
 	add_child(_camera)
 	_look = to_3d(sim.hero_pos)
-	PopupArt.caption(self, "Option 3: 2.5D room, fixed camera. Q / E turn the view 90 (sprites swap halfway)")
+	PopupArt.caption(self, "Option 3: 2.5D room, fixed camera. Q / E turn the view 45 (8 ways). Hero outline shows behind objects")
 
 
 func _block(size: Vector3, centre: Vector3) -> MeshInstance3D:
@@ -225,7 +241,7 @@ func turn_view(direction: int) -> void:
 	if _turn < 1.0:
 		return  # one turn at a time
 	_yaw_from = _yaw_to
-	_yaw_to += 90.0 * direction
+	_yaw_to += TURN_STEP * direction
 	_turn = 0.0
 
 
@@ -239,9 +255,10 @@ func _process(delta: float) -> void:
 		_turn = minf(_turn + delta / TURN_TIME, 1.0)
 	# Halfway round, everything switches to the new side.
 	_shown_yaw = _yaw_to if _turn >= 0.5 else _yaw_from
-	var side := int(fposmod(_shown_yaw, 360.0)) % 360
+	# Walls on the camera's side (one, or two on a diagonal view) hide.
 	for wall_side in _walls:
-		(_walls[wall_side] as Node3D).visible = wall_side != side
+		var off := absf(angle_difference(deg_to_rad(float(wall_side)), deg_to_rad(_shown_yaw)))
+		(_walls[wall_side] as Node3D).visible = off > deg_to_rad(50.0)
 	# The camera follows the hero from a fixed angle, gliding round on a turn.
 	var target := to_3d(sim.hero_pos)
 	_look = _look.lerp(target, 1.0 - exp(-delta * 4.0))
@@ -257,20 +274,6 @@ func _process(delta: float) -> void:
 	for card in _props:
 		var age := sim.time - 0.0
 		(card["holder"] as Node3D).visible = age >= 0.0
-		# Props standing between the camera and the hero fade so they never
-		# hide the hero.
-		var prop_pos: Vector3 = (card["holder"] as Node3D).position
-		var hero_pos := to_3d(sim.hero_pos)
-		var view := Vector3(sin(deg_to_rad(_shown_yaw)), 0.0, cos(deg_to_rad(_shown_yaw)))
-		var offset := prop_pos - hero_pos
-		var in_front := offset.dot(view)  # towards the camera
-		var aside := absf(offset.dot(Vector3(view.z, 0.0, -view.x)))
-		var target_fade := 0.65 if in_front > 0.05 and in_front < 4.0 and aside < 1.3 else 0.0
-		var sprite_prop: Sprite3D = card["sprite"]
-		var fade := move_toward(1.0 - sprite_prop.modulate.a, target_fade, delta * 4.0)
-		sprite_prop.modulate.a = 1.0 - fade
-		# Cut-out sprites can't be see-through: blend while faded.
-		sprite_prop.alpha_cut = SpriteBase3D.ALPHA_CUT_DISABLED if fade > 0.01 else SpriteBase3D.ALPHA_CUT_DISCARD
 		_face_camera(card)
 	_set_texture(_hero, PopupArt.frame(_hero_info, sim.hero_anim(), sim.time))
 	_hero["holder"].position = to_3d(sim.hero_pos)
@@ -280,7 +283,9 @@ func _process(delta: float) -> void:
 		var shot: Dictionary = sim.shots[-1]
 		aim = (shot["to"] as Vector2) - (shot["from"] as Vector2)
 	_hero["last"] = sim.hero_pos
-	(_hero["sprite"] as Sprite3D).flip_h = _screen_left(_hero, aim) == not bool(_hero_info["faces_left"])
+	var hero_sprite: Sprite3D = _hero["sprite"]
+	hero_sprite.flip_h = _screen_left(_hero, aim) == not bool(_hero_info["faces_left"])
+	_update_ghost(hero_sprite)
 	var seen := {}
 	for z in sim.zombies:
 		var id: int = z["id"]
@@ -308,6 +313,16 @@ func _process(delta: float) -> void:
 			(_zombies[id]["holder"] as Node).queue_free()
 			_zombies.erase(id)
 	_update_arrows()
+
+
+## Keeps the outline sprite matching the hero's current frame.
+func _update_ghost(sprite: Sprite3D) -> void:
+	_hero_ghost.texture = sprite.texture
+	_hero_ghost.offset = sprite.offset
+	_hero_ghost.flip_h = sprite.flip_h
+	var atlas := sprite.texture as AtlasTexture
+	# The sprite's UVs point into the whole sheet, so the shader reads that.
+	_ghost_mat.set_shader_parameter("sheet", atlas.atlas if atlas != null else sprite.texture)
 
 
 ## Whether a sprite moving by `motion` (room pixels) goes left on screen.
