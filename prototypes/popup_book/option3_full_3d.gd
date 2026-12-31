@@ -4,8 +4,8 @@ extends Node3D
 ##
 ## The camera follows the hero at a fixed angle, and every sprite faces it.
 ## Q / E turn the view 90 degrees: the camera glides round, and halfway
-## (at 45 degrees) every sprite flips like a page to the drawn facing for the
-## new side, and the wall that would block the view hides.
+## (at 45 degrees) every prop swaps to the picture drawn for the new side,
+## and the wall that would block the view hides.
 ## Run this scene (F6) to watch it; it turns by itself until you press Q or E.
 
 const PX := 1.0 / 32.0
@@ -41,6 +41,8 @@ var _yaw_to := 0.0
 var _turn := 1.0  # 0..1 through the current turn
 ## The side the sprites are drawn for; switches halfway through a turn.
 var _shown_yaw := 0.0
+## Where the camera is right now (radians), sliding during a turn.
+var _camera_yaw := 0.0
 var _demo := true
 var _demo_next := 0
 ## Walls by the side they're on (0 south, 90 east, 180 north, 270 west).
@@ -100,7 +102,7 @@ func _ready() -> void:
 	_camera.fov = 42.0
 	add_child(_camera)
 	_look = to_3d(sim.hero_pos)
-	PopupArt.caption(self, "Option 3: 2.5D room, fixed camera. Q / E turn the view 90 (sprites flip halfway)")
+	PopupArt.caption(self, "Option 3: 2.5D room, fixed camera. Q / E turn the view 90 (sprites swap halfway)")
 
 
 func _block(size: Vector3, centre: Vector3) -> MeshInstance3D:
@@ -191,14 +193,12 @@ func _set_texture(card: Dictionary, texture: Texture2D) -> void:
 	sprite.offset = Vector2(0, texture.get_height() / 2.0 - PopupArt.bottom_padding(texture))
 
 
-## Every sprite faces the side being shown (all the same way, like cards
-## stood up for the reader); props show the facing drawn for that side.
-## Round the halfway point of a turn they flip edge-on and back, like a page.
+## Every sprite stays turned to the camera (all the same way, like cards
+## stood up for the reader), following it round during a turn. Props show
+## the picture drawn for the side being viewed, swapped halfway round.
 func _face_camera(card: Dictionary) -> void:
 	var holder: Node3D = card["holder"]
-	holder.rotation.y = deg_to_rad(_shown_yaw)
-	var flip := clampf(absf(_turn - 0.5) / 0.12, 0.0, 1.0) if _turn < 1.0 else 1.0
-	holder.scale.x = maxf(flip, 0.02)
+	holder.rotation.y = _camera_yaw
 	if card.has("name"):
 		var shown := fposmod(float(card["facing"]) - _shown_yaw, 360.0)
 		var index := int(round(shown / 45.0)) % 8
@@ -246,6 +246,7 @@ func _process(delta: float) -> void:
 	var target := to_3d(sim.hero_pos)
 	_look = _look.lerp(target, 1.0 - exp(-delta * 4.0))
 	var yaw := deg_to_rad(lerpf(_yaw_from, _yaw_to, smoothstep(0.0, 1.0, _turn)))
+	_camera_yaw = yaw
 	var arm := Vector3(sin(yaw), 0.0, cos(yaw)) * CAMERA_DISTANCE + Vector3(0, CAMERA_HEIGHT, 0)
 	_camera.position = _look + arm
 	_camera.look_at(_look + Vector3(0, 0.7, 0))
